@@ -1,0 +1,647 @@
+// Edgebuds — 화면(렌더러) 로직
+(function () {
+  const { ANIMALS, ITEMS, ITEM_PAL, sprite } = window.EB_SPRITES;
+  const N = window.EB_NET;
+  const eb = window.eb || { setIgnore() {}, focus() {}, setQuiet() {}, on() {}, platform: 'web' };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const hhmm = (ts) => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let PX = [2, 3, 4].includes(load('eb_size', 3)) ? load('eb_size', 3) : 3;
+  let moveMode = load('eb_move', 'walk') === 'still' ? 'still' : 'walk';
+  let draggingAny = false;
+  let unlocked = load('eb_unlocked', []);
+  if (!Array.isArray(unlocked)) unlocked = [];
+  const isLocked = (k) => !!(ANIMALS[k] && ANIMALS[k].locked && !unlocked.includes(k));
+  const myItems = () => (me.animal === 'sunmu' ? ['heart', 'rock', 'cookie'] : ['heart', 'snow', 'cookie']);
+  const MAX_MEMBERS = 12;
+
+  // ---------- 상태 ----------
+  let profile = load('eb_profile', null);
+  if (!profile || !profile.id) profile = { id: N.newId(), name: '', animal: 'deer' };
+  store('eb_profile', profile);
+  let group = load('eb_group', null);
+  let room = null;
+  let connected = false;
+  let quiet = false;
+  let manualAway = !!load('eb_away', false);
+  let autoAway = false;
+  let curItem = 'heart';
+  let unread = 0;
+  let panelOpen = false;
+  let hist = [];
+  let joinedAt = 0;
+  let lastTypingSent = 0;
+  const peers = new Map();
+
+  const me = { id: profile.id, name: profile.name || '나', animal: profile.animal || 'deer', status: 'on', me: true, el: null };
+  const myStatus = () => (manualAway || autoAway ? 'away' : 'on');
+  me.status = myStatus();
+
+  // ---------- 캐릭터 ----------
+  const dock = $('dock');
+
+  function makePal(rec) {
+    const isMe = !!rec.me;
+    const b = document.createElement(isMe ? 'div' : 'button');
+    b.className = 'pal' + (isMe ? ' me' : '');
+    if (isMe) { b.tabIndex = 0; b.setAttribute('role', 'button'); b.setAttribute('aria-label', '내 캐릭터 — 채팅 열기'); }
+    else b.type = 'button';
+    b.innerHTML = '<div class="bub"></div><span class="zz">z</span>' + (isMe ? '<span class="badge"></span>' : '') +
+      '<span class="nm"><i class="st" aria-hidden="true"></i><span class="t"></span></span><div class="body"></div>';
+    b.addEventListener('click', () => {
+      if (rec.noClick) { rec.noClick = false; return; }
+      if (isMe) togglePanel(); else throwTo(rec.id);
+    });
+    if (!isMe) {
+      // 돌을 든 채로 꾹 누르면 메테오
+      let lp = null;
+      const cancel = () => { if (lp) { clearTimeout(lp.t); b.classList.remove('charging'); if (!lp.fired && me.walker) me.walker.charge(false); } };
+      b.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || curItem !== 'rock' || me.animal !== 'sunmu') return;
+        b.classList.add('charging');
+        if (me.walker) me.walker.charge(true);
+        lp = { sx: e.clientX, sy: e.clientY, fired: false };
+        lp.t = setTimeout(() => { lp.fired = true; b.classList.remove('charging'); meteorAt(rec); }, 600);
+        const mv = (ev) => { if (lp && Math.hypot(ev.clientX - lp.sx, ev.clientY - lp.sy) > 6) cancel(); };
+        const up = () => {
+          window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+          if (lp && lp.fired) rec.noClick = true;
+          cancel(); lp = null;
+        };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+      });
+    }
+    if (isMe) b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePanel(); } });
+    rec.el = b;
+    return b;
+  }
+
+  function renderPal(rec) {
+    if (!rec.el) makePal(rec);
+    const away = rec.status === 'away';
+    if (!rec.walker) {
+      const startX = rec.me ? window.innerWidth - 140 : 40 + Math.random() * Math.max(100, window.innerWidth - 240);
+      rec.walker = new window.EB_WALK.Walker(rec.el, rec.animal, PX, startX);
+      rec.el.addEventListener('mouseenter', () => { rec.walker.hover = true; });
+      rec.el.addEventListener('mouseleave', () => { rec.walker.hover = false; });
+      window.EB_WALK.draggable(rec, {
+        ground: () => window.innerHeight,
+        onStart: () => { draggingAny = true; eb.setIgnore(false); },
+        onEnd: () => { draggingAny = false; }
+      });
+    } else if (rec.walker.animal !== rec.animal) rec.walker.setAnimal(rec.animal);
+    rec.walker.setPx(PX);
+    rec.walker.setAway(away);
+    rec.walker.still = moveMode === 'still';
+    rec.el.classList.toggle('away', away);
+    rec.el.querySelector('.t').textContent = rec.name;
+    const st = away ? '자리 비움' : '온라인';
+    rec.el.setAttribute('aria-label', rec.me
+      ? '나, ' + rec.name + ', ' + st + '. 누르면 채팅 열기, 끌어서 옮기기'
+      : rec.name + ', ' + st + '. 누르면 ' + ITEMS[curItem].label + ' 던지기, 끌어서 옮기기');
+    rec.el.title = rec.name + ' · ' + st;
+  }
+
+  function renderDock() {
+    peers.forEach((p) => { renderPal(p); if (!p.el.isConnected) dock.appendChild(p.el); });
+    renderPal(me); if (!me.el.isConnected) dock.appendChild(me.el);
+    updateGroupLine();
+  }
+
+  // 움직임 루프
+  let lastT = performance.now();
+  function loop(t) {
+    const dt = Math.min(0.1, (t - lastT) / 1000);
+    lastT = t;
+    const maxW = window.innerWidth, maxH = window.innerHeight;
+    const all = [me].concat(Array.from(peers.values()));
+    all.forEach((r) => {
+      if (!r.walker) return;
+      r.walker.hold = !!(r.me && panelOpen);
+      r.walker.tick(reduceMotion ? 0 : dt, 8, maxW - r.walker.width() - 8, maxH - 160, maxW);
+    });
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  function bubble(rec, html, ms) {
+    if (!rec || !rec.el) return;
+    if (quiet && !rec.me) return;
+    const b = rec.el.querySelector('.bub');
+    b.innerHTML = html;
+    b.classList.add('on');
+    clearTimeout(rec.bt);
+    if (ms) rec.bt = setTimeout(() => b.classList.remove('on'), ms);
+  }
+  function hideBubble(rec) { if (!rec || !rec.el) return; clearTimeout(rec.bt); rec.el.querySelector('.bub').classList.remove('on'); }
+  const msgMs = (t) => Math.min(8000, 3500 + t.length * 60);
+
+  function setBadge() {
+    const bd = me.el && me.el.querySelector('.badge');
+    if (!bd) return;
+    bd.textContent = unread > 9 ? '9+' : String(unread);
+    bd.classList.toggle('on', unread > 0);
+  }
+
+  // ---------- 아이템 던지기 ----------
+  function animateThrow(from, to, item) {
+    if (!from || !to || !from.el || !to.el || !ITEMS[item]) return;
+    const a = from.el.querySelector('.body').getBoundingClientRect();
+    const b = to.el.querySelector('.body').getBoundingClientRect();
+    const x0 = a.left + a.width / 2, y0 = a.top + a.height * 0.3, x1 = b.left + b.width / 2, y1 = b.top + b.height * 0.4;
+    const it = document.createElement('div');
+    it.className = 'item';
+    it.innerHTML = sprite(ITEMS[item].rows, ITEM_PAL, PX - 1);
+    document.body.appendChild(it);
+    const hw = it.offsetWidth / 2, hh = it.offsetHeight / 2;
+    const peak = Math.min(y0, y1) - Math.max(90, Math.abs(x1 - x0) * 0.45), T = 650;
+    let t0 = null;
+    const step = (t) => {
+      if (t0 === null) t0 = t;
+      const k = reduceMotion ? 1 : Math.min(1, (t - t0) / T);
+      const x = x0 + (x1 - x0) * k, y = (1 - k) * (1 - k) * y0 + 2 * (1 - k) * k * peak + k * k * y1;
+      it.style.left = (x - hw) + 'px'; it.style.top = (y - hh) + 'px';
+      it.style.transform = 'rotate(' + Math.round(k * 540) + 'deg)';
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        it.remove();
+        to.el.classList.remove('hit'); void to.el.offsetWidth; to.el.classList.add('hit'); if (to.walker) to.walker.hit(from.walker && from.walker.x > to.walker.x);
+        setTimeout(() => to.el && to.el.classList.remove('hit'), 520);
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
+  function playMeteor(from, to) {
+    if (!to || !to.el) return;
+    const tr = to.el.querySelector('.body').getBoundingClientRect();
+    window.EB_FX.meteor({
+      layer: $('fx'), target: tr, shakeEl: document.body,
+      onImpact: () => {
+        const cx = tr.left + tr.width / 2;
+        [me].concat(Array.from(peers.values())).forEach((r) => {
+          if (!r.walker || !r.el) return;
+          const b = r.el.querySelector('.body').getBoundingClientRect();
+          const d = (b.left + b.width / 2) - cx;
+          if (r === to) r.walker.blast(d >= 0 ? 1 : -1, 1);
+          else if (Math.abs(d) < 160) r.walker.blast(d >= 0 ? 1 : -1, 0.5);
+        });
+      }
+    });
+    if (from) sysLog(from.name + '의 메테오가 ' + to.name + '에게 떨어졌어요', true);
+  }
+  function meteorAt(rec) {
+    if (!connected || !room) { sysLog('연결이 안 돼서 메테오를 못 불렀어요.'); return; }
+    room.emit({ t: 'meteor', to: rec.id });
+    if (me.walker) me.walker.cast();
+    setTimeout(() => playMeteor(me, rec), 380);
+  }
+
+  function throwTo(id) {
+    const to = peers.get(id);
+    if (!to) return;
+    if (!connected) { sysLog('연결이 안 돼서 던지지 못했어요.'); return; }
+    animateThrow(me, to, curItem);
+    room.emit({ t: 'throw', to: id, item: curItem });
+    sysLog(me.name + ' → ' + to.name + ' ' + ITEMS[curItem].label, true);
+  }
+
+  // ---------- 기록 ----------
+  const logEl = $('log');
+  const histKey = () => 'eb_hist_' + (group ? group.code : 'none');
+
+  function pushHist(m) {
+    if (m.mid && hist.some((h) => h.mid === m.mid)) return false;
+    hist.push(m);
+    hist.sort((a, b) => a.ts - b.ts);
+    if (hist.length > 150) hist = hist.slice(-150);
+    store(histKey(), hist);
+    renderLog();
+    return true;
+  }
+  function sysLog(text, keep) {
+    const m = { mid: keep ? N.newId() : null, sys: true, text, ts: Date.now() };
+    if (keep) pushHist(m);
+    else { hist.push(m); renderLog(); }
+  }
+  const avatar = (k) => window.EB_SPRITES.frames(ANIMALS[k] ? k : 'deer', 1.5).idle;
+  function renderLog() {
+    const items = hist.slice(-80);
+    if (!items.length) { logEl.innerHTML = '<li class="empty">아직 메시지가 없어요.<br>첫 인사를 보내보세요.</li>'; return; }
+    logEl.innerHTML = items.map((m) => m.sys
+      ? '<li class="sys">' + esc(m.text) + ' · <time>' + hhmm(m.ts) + '</time></li>'
+      : '<li class="' + (m.from === me.id ? 'mine' : '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time></span><span class="txt">' + esc(m.text) + '</span></li>').join('');
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  // ---------- 네트워크 ----------
+  const connEl = $('conn');
+  function setConn(kind, detail) {
+    connected = kind === 'ok';
+    connEl.className = 'conn ' + (kind === 'ok' ? 'ok' : 'bad');
+    connEl.textContent = kind === 'ok' ? '연결됨' : kind === 'retry' ? '다시 연결하는 중…' : ('연결 끊김' + (detail ? ' (' + detail + ')' : ''));
+  }
+
+  function updateGroupLine() {
+    $('gline').textContent = group ? ('코드 ' + N.fmtCode(group.code) + ' · ' + (peers.size + 1) + '명') : '그룹 없음';
+  }
+
+  function clearPeers() {
+    peers.forEach((p) => p.el && p.el.remove());
+    peers.clear();
+  }
+
+  function onPresence(p) {
+    if (!ANIMALS[p.animal]) p.animal = 'deer';
+    let rec = peers.get(p.id);
+    const isNew = !rec;
+    if (isNew) rec = { id: p.id };
+    rec.name = String(p.name || '친구').slice(0, 12);
+    rec.animal = p.animal;
+    rec.status = p.status === 'away' ? 'away' : 'on';
+    rec.seen = Date.now();
+    peers.set(p.id, rec);
+    renderDock();
+    if (isNew && Date.now() - joinedAt > 4000) sysLog(rec.name + '님이 들어왔어요.');
+  }
+
+  function onLeave(id) {
+    const rec = peers.get(id);
+    if (!rec) return;
+    rec.el && rec.el.remove();
+    peers.delete(id);
+    renderDock();
+    sysLog(rec.name + '님이 나갔어요.');
+  }
+
+  function onEvent(ev) {
+    const from = peers.get(ev.from);
+    switch (ev.t) {
+      case 'msg': {
+        const text = String(ev.text || '').slice(0, 80);
+        if (!text) return;
+        const name = from ? from.name : String(ev.name || '친구').slice(0, 12);
+        const animal = from ? from.animal : (ANIMALS[ev.animal] ? ev.animal : 'deer');
+        if (pushHist({ mid: ev.mid, from: ev.from, name, animal, text, ts: ev.ts })) {
+          if (from) { from.el.classList.remove('typing'); bubble(from, esc(text), msgMs(text)); }
+          if (!panelOpen) { unread++; setBadge(); }
+        }
+        break;
+      }
+      case 'throw': {
+        const to = ev.to === me.id ? me : peers.get(ev.to);
+        if (!from || !to || !ITEMS[ev.item]) return;
+        animateThrow(from, to, ev.item);
+        if (to === me) setTimeout(() => bubble(me, '앗!', 1500), 650);
+        break;
+      }
+      case 'typing': {
+        if (!from) return;
+        from.el.classList.add('typing');
+        bubble(from, '<span class="dots" aria-label="입력 중"><i></i><i></i><i></i></span>', 0);
+        clearTimeout(from.tt);
+        from.tt = setTimeout(() => { from.el.classList.remove('typing'); hideBubble(from); }, 3500);
+        break;
+      }
+      case 'meteor': {
+        const to = ev.to === me.id ? me : peers.get(ev.to);
+        if (from && to) { if (from.walker) from.walker.cast(); setTimeout(() => playMeteor(from, to), 380); }
+        break;
+      }
+      case 'game':
+        game.onEvent(ev);
+        break;
+      case 'hreq': {
+        const msgs = hist.filter((h) => !h.sys || h.mid).slice(-30);
+        if (msgs.length) setTimeout(() => room && room.emit({ t: 'hres', to: ev.from, items: msgs }), 200 + Math.random() * 800);
+        break;
+      }
+      case 'hres': {
+        if (ev.to !== me.id || !Array.isArray(ev.items)) return;
+        ev.items.slice(-30).forEach((m) => {
+          if (m && m.mid && typeof m.ts === 'number' && typeof m.text === 'string') {
+            pushHist({ mid: String(m.mid), from: m.from, name: String(m.name || '').slice(0, 12), animal: ANIMALS[m.animal] ? m.animal : 'deer', text: m.text.slice(0, 80), ts: m.ts, sys: !!m.sys });
+          }
+        });
+        break;
+      }
+    }
+  }
+
+  async function joinGroup() {
+    if (room) { const r = room; room = null; await r.leave(); }
+    clearPeers();
+    hist = load(histKey(), []);
+    renderLog();
+    renderDock();
+    setConn('retry');
+    joinedAt = Date.now();
+    let firstOk = true;
+    room = new N.Room({
+      mqtt: window.mqtt,
+      code: group.code,
+      broker: load('eb_broker', null) || undefined, // 고급: 다른 MQTT 서버를 쓰려면 localStorage eb_broker
+
+      me: { id: me.id, name: me.name, animal: me.animal, status: me.status },
+      on: {
+        status: (kind, detail) => {
+          setConn(kind, detail);
+          if (kind === 'ok' && firstOk) {
+            firstOk = false;
+            room.emit({ t: 'hreq' });
+            setTimeout(() => {
+              if (peers.size >= MAX_MEMBERS) {
+                leaveGroup('이 그룹은 가득 찼어요 (최대 ' + MAX_MEMBERS + '명).');
+              }
+            }, 3000);
+          }
+        },
+        presence: onPresence,
+        leave: onLeave,
+        event: onEvent
+      }
+    });
+    try { await room.connect(); }
+    catch (e) { setConn('bad', e && e.message); }
+  }
+
+  async function leaveGroup(reason) {
+    if (room) { const r = room; room = null; await r.leave(); }
+    clearPeers();
+    group = null;
+    store('eb_group', null);
+    connected = false;
+    renderDock();
+    showView('setup');
+    $('sErr').textContent = reason || '';
+    if (reason) togglePanel(true);
+  }
+
+  function announceMe() {
+    if (room) { room.me.name = me.name; room.me.animal = me.animal; room.me.status = me.status; room.announce(); }
+  }
+
+  function updateMyStatus() {
+    const s = myStatus();
+    if (s === me.status) return;
+    me.status = s;
+    renderPal(me);
+    announceMe();
+  }
+
+  // ---------- 패널 ----------
+  const panel = $('panel');
+  const views = { setup: $('vSetup'), chat: $('vChat'), settings: $('vSettings') };
+  let view = 'setup';
+
+  function showView(v) {
+    view = v;
+    Object.entries(views).forEach(([k, el]) => { el.hidden = k !== v; });
+    if (v === 'setup') { $('sName').value = profile.name || ''; renderPick($('sPick'), pickSetup, $('sPickName')); }
+    if (v === 'settings') {
+      $('eName').value = me.name;
+      $('eAway').checked = manualAway;
+      $('eCode').textContent = group ? N.fmtCode(group.code) : '';
+      pickEdit.value = me.animal;
+      renderPick($('ePick'), pickEdit, $('ePickName'));
+      document.querySelectorAll('input[name=size]').forEach((r) => { r.checked = +r.value === PX; });
+      document.querySelectorAll('input[name=move]').forEach((r) => { r.checked = r.value === moveMode; });
+    }
+    if (v === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }
+  }
+
+  function togglePanel(force) {
+    panelOpen = typeof force === 'boolean' ? force : !panelOpen;
+    panel.hidden = !panelOpen;
+    if (panelOpen) {
+      showView(group ? 'chat' : 'setup');
+      unread = 0; setBadge();
+      eb.focus();
+    } else {
+      eb.setIgnore(true);
+      overUI = false;
+    }
+  }
+
+  const pickSetup = { value: profile.animal || 'deer' };
+  const pickEdit = { value: me.animal };
+  function renderPick(box, state, nameEl) {
+    if (!ANIMALS[state.value] || isLocked(state.value)) state.value = 'deer';
+    box.innerHTML = Object.entries(ANIMALS).map(([k, a]) => {
+      const lk = isLocked(k);
+      const lab = lk ? '잠김: 별 잡기에서 한 번 이기면 열려요' : a.label;
+      return '<button type="button" role="radio" class="' + (lk ? 'locked' : '') + '" aria-disabled="' + lk + '" aria-checked="' + (state.value === k) + '" tabindex="' + (state.value === k ? 0 : -1) + '" data-k="' + k + '" aria-label="' + lab + '" title="' + lab + '">' + (lk ? window.EB_SPRITES.frames(k, 2).shadow : window.EB_SPRITES.frames(k, 2).idle) + '</button>';
+    }).join('');
+    if (nameEl) nameEl.textContent = state.hint || ANIMALS[state.value].label;
+    state.hint = '';
+    const btns = Array.from(box.querySelectorAll('button'));
+    btns.forEach((b, i) => {
+      b.addEventListener('click', () => {
+        if (isLocked(b.dataset.k)) { state.hint = '??? · 별 잡기에서 한 번 이기면 열려요'; renderPick(box, state, nameEl); return; }
+        state.value = b.dataset.k; renderPick(box, state, nameEl); box.querySelector('[aria-checked=true]').focus();
+      });
+      b.addEventListener('keydown', (e) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 6, ArrowUp: -6 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const n = btns[Math.max(0, Math.min(btns.length - 1, i + step))];
+        if (isLocked(n.dataset.k)) { n.focus(); return; }
+        state.value = n.dataset.k; renderPick(box, state, nameEl); box.querySelector('[aria-checked=true]').focus();
+      });
+    });
+  }
+
+  function saveProfile(name, animal) {
+    profile.name = name; profile.animal = animal;
+    store('eb_profile', profile);
+    me.name = name; me.animal = animal;
+    renderPal(me);
+    renderItems();
+  }
+
+  function readName(input) {
+    const n = input.value.trim().slice(0, 12);
+    if (!n) { $('sErr').textContent = '이름을 먼저 적어주세요.'; input.focus(); return null; }
+    return n;
+  }
+
+  $('sCreate').addEventListener('click', () => {
+    const n = readName($('sName')); if (!n) return;
+    saveProfile(n, pickSetup.value);
+    group = { code: N.newCode() };
+    store('eb_group', group);
+    $('sErr').textContent = '';
+    joinGroup();
+    showView('chat');
+    sysLog('새 그룹을 만들었어요. 초대 코드 ' + N.fmtCode(group.code) + '를 친구에게 보내주세요. (설정에서 복사)', true);
+  });
+
+  $('sJoin').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = readName($('sName')); if (!n) return;
+    const code = N.normCode($('sCode').value);
+    if (code.length !== 8) { $('sErr').textContent = '초대 코드는 8자리예요. 예: ABCD-2345'; return; }
+    saveProfile(n, pickSetup.value);
+    group = { code };
+    store('eb_group', group);
+    $('sErr').textContent = '';
+    joinGroup();
+    showView('chat');
+  });
+
+  // 채팅
+  $('send').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = $('msg');
+    const text = inp.value.trim().slice(0, 80);
+    if (!text) return;
+    if (!connected || !room) { sysLog('연결이 안 돼서 보내지 못했어요. 잠시 후 다시 해보세요.'); return; }
+    const mid = N.newId();
+    pushHist({ mid, from: me.id, name: me.name, animal: me.animal, text, ts: Date.now() });
+    bubble(me, esc(text), msgMs(text));
+    room.emit({ t: 'msg', mid, text, name: me.name, animal: me.animal });
+    inp.value = '';
+  });
+  $('msg').addEventListener('input', () => {
+    if (!connected || !room) return;
+    const now = Date.now();
+    if (now - lastTypingSent > 2500) { lastTypingSent = now; room.emit({ t: 'typing' }); }
+  });
+
+  const itemsBox = $('items');
+  function renderItems() {
+    const list = myItems();
+    if (!list.includes(curItem)) curItem = curItem === 'rock' ? 'snow' : curItem === 'snow' ? 'rock' : 'heart';
+    itemsBox.innerHTML = list.map((k) => [k, ITEMS[k]]).map(([k, it]) =>
+      '<button type="button" role="radio" data-k="' + k + '" aria-checked="' + (curItem === k) + '">' + sprite(it.rows, ITEM_PAL, 2.5) + it.label + '</button>').join('');
+    itemsBox.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      curItem = b.dataset.k; renderItems(); peers.forEach(renderPal);
+    }));
+  }
+
+  function setQuiet(v) {
+    quiet = !!v;
+    $('quiet').checked = quiet;
+    document.body.classList.toggle('quiet', quiet);
+    if (quiet) peers.forEach(hideBubble);
+  }
+  $('quiet').addEventListener('change', (e) => { setQuiet(e.target.checked); eb.setQuiet(quiet); });
+
+  // 설정
+  $('toSettings').addEventListener('click', () => showView('settings'));
+  $('eBack').addEventListener('click', () => showView('chat'));
+  $('eSave').addEventListener('click', () => {
+    const n = $('eName').value.trim().slice(0, 12);
+    if (!n) { $('eName').focus(); return; }
+    saveProfile(n, pickEdit.value);
+    const sz = document.querySelector('input[name=size]:checked');
+    if (sz) { PX = +sz.value; store('eb_size', PX); }
+    const mv = document.querySelector('input[name=move]:checked');
+    if (mv) { moveMode = mv.value; store('eb_move', moveMode); }
+    peers.forEach(renderPal);
+    manualAway = $('eAway').checked;
+    store('eb_away', manualAway);
+    me.status = myStatus();
+    renderPal(me);
+    announceMe();
+    showView('chat');
+  });
+  $('eCopy').addEventListener('click', async () => {
+    if (!group) return;
+    try { await navigator.clipboard.writeText(N.fmtCode(group.code)); $('eCopy').textContent = '복사됨'; }
+    catch (e) { $('eCopy').textContent = '직접 복사해주세요'; }
+    setTimeout(() => { $('eCopy').textContent = '복사'; }, 1500);
+  });
+  $('eLeave').addEventListener('click', () => leaveGroup());
+  $('pclose').addEventListener('click', () => togglePanel(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelOpen) togglePanel(false); });
+
+  // ---------- 클릭 통과 ----------
+  let overUI = false;
+  document.addEventListener('mousemove', (e) => {
+    if (draggingAny) return;
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd'));
+    if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
+  });
+  document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
+
+  // ---------- 메인 프로세스 이벤트 ----------
+  eb.on('idle', (sec) => { const a = sec >= 300; if (a !== autoAway) { autoAway = a; updateMyStatus(); } });
+  eb.on('quiet', (v) => setQuiet(v));
+  eb.on('toggle-panel', (force) => togglePanel(force === true ? true : undefined));
+
+  // 오래 소식 없는 친구 정리
+  setInterval(() => {
+    const now = Date.now();
+    peers.forEach((p, id) => { if (now - p.seen > N.STALE_MS) onLeave(id); });
+  }, 10000);
+
+  window.addEventListener('beforeunload', () => { if (room) room.leave(); });
+
+  // ---------- 미니게임 ----------
+  const cheer = (id, act, t) => { const r = id === me.id ? me : peers.get(id); if (r && r.walker) { r.walker.start(act, t); if (act === 'cheer') r.walker.hop(380); } };
+  const game = new window.EB_GAME.StarGame({
+    host: $('game'),
+    me: () => ({ id: me.id, name: me.name, animal: me.animal }),
+    players: () => Array.from(peers.values()).map((p) => ({ id: p.id, name: p.name, animal: p.animal })),
+    send: (ev) => { if (room) room.emit(ev); },
+    avatar,
+    onPoint: (id) => cheer(id, 'cheer', 1.2),
+    onEnd: (ids) => {
+      ids.forEach((id) => cheer(id, 'dance', 3));
+      if (ids.includes(me.id) && !unlocked.includes('sunmu')) {
+        unlocked.push('sunmu'); store('eb_unlocked', unlocked);
+        setTimeout(() => {
+          game.toast('숨은 캐릭터 순무를 얻었어요!', 3500);
+          sysLog('숨은 캐릭터 순무를 얻었어요. 설정 > 캐릭터에서 고를 수 있어요. 돌을 던지고, 꾹 누르면 메테오!', true);
+        }, 1500);
+      }
+    }
+  });
+  $('gameBtn').addEventListener('click', () => {
+    if (!connected || !room) { sysLog('연결된 뒤에 게임을 열 수 있어요.'); return; }
+    if (game.active) return;
+    togglePanel(false);
+    game.start();
+  });
+
+  $('logo').innerHTML = window.EB_SPRITES.frames('deer', 1.5).idle;
+
+  // ---------- 업데이트 ----------
+  const chip = $('updChip');
+  const verText = $('verText');
+  const showVer = () => { if (eb.version) eb.version().then((v) => { verText.textContent = '지금 버전 ' + (v || '?'); }); };
+  showVer();
+  chip.addEventListener('click', () => { if (chip.dataset.state === 'ready') eb.applyUpdate && eb.applyUpdate(); else chip.hidden = true; });
+  $('checkUpd').addEventListener('click', () => { verText.textContent = '확인하는 중…'; eb.checkUpdate && eb.checkUpdate(); });
+  eb.on('update', (u) => {
+    if (!u) return;
+    if (u.state === 'ready') {
+      chip.dataset.state = 'ready';
+      chip.textContent = '새 버전 ' + u.version + ' 준비됨 · 지금 적용';
+      chip.hidden = false;
+      verText.textContent = '새 버전 ' + u.version + ' 준비됨';
+    } else if (u.state === 'shell') {
+      chip.dataset.state = 'shell';
+      chip.textContent = '새 버전 ' + u.version + '은 새 설치 파일이 필요해요';
+      chip.hidden = false;
+    } else if (u.state === 'latest') verText.textContent = '최신 버전이에요 (' + u.version + ')';
+    else if (u.state === 'off') verText.textContent = '자동 업데이트 주소가 아직 설정되지 않았어요';
+    else if (u.state === 'error') verText.textContent = '업데이트 확인 실패: 인터넷 연결을 확인해 주세요';
+  });
+
+  // ---------- 시작 ----------
+  renderItems();
+  renderDock();
+  renderLog();
+  if (group && group.code && profile.name) { joinGroup(); }
+  else { group = null; togglePanel(true); }
+
+  // 테스트용 훅
+  if (eb.appOk) eb.appOk();
+  window.__eb = { peers, me, get hist() { return hist; }, get connected() { return connected; } };
+})();

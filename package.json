@@ -1,0 +1,67 @@
+{
+  "name": "edgebuds",
+  "productName": "Edgebuds",
+  "version": "0.6.0",
+  "description": "화면 가장자리에 친구들이 사는 메신저",
+  "main": "main.js",
+  "author": "Peter Yoon",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "vendor": "node -e \"require('fs').copyFileSync('node_modules/mqtt/dist/mqtt.min.js','app/vendor/mqtt.min.js')\"",
+    "dist:win": "node tools/make-manifest.js && electron-builder --win",
+    "dist:mac": "node tools/make-manifest.js && electron-builder --mac --x64 --arm64",
+    "manifest": "node tools/make-manifest.js"
+  },
+  "devDependencies": {
+    "electron": "43.9.1",
+    "electron-builder": "26.18.0",
+    "mqtt": "5.17.0"
+  },
+  "build": {
+    "appId": "io.edgebuds.app",
+    "productName": "Edgebuds",
+    "files": [
+      "main.js",
+      "preload.js",
+      "updater.js",
+      "update-config.json",
+      "app/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        "zip"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Edgebuds-${version}-Windows.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.social-networking",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "minimumSystemVersion": "12.0",
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "dmg": {
+      "artifactName": "Edgebuds-${version}-Mac-${arch}.dmg"
+    },
+    "nsis": {
+      "oneClick": true,
+      "artifactName": "Edgebuds-Setup-${version}.exe"
+    }
+  }
+}

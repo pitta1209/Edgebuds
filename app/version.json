@@ -1,0 +1,16 @@
+{
+  "version": "0.6.0",
+  "shell": 1,
+  "date": "2026-12-07T03:58:02.455Z",
+  "files": {
+    "fx.js": "5021a4e4c0e58b0817dc6bc2d36129b005424cdba45eb8d08512c9d8d1559324",
+    "game.js": "da61b73240fc627ac9079a1878ae0ecc352106254a16e483c3abc236ecfa9b9f",
+    "net.js": "2516d9f3ac12ed15b5d2b821796e7b18972fcfaa83a0e98db32ca368c6b5519a",
+    "overlay.html": "a32dcebcb832fbaf087f5980bf798771fc5c816005d85ff11749c154bbeebf83",
+    "overlay.js": "5d1c0d2296640fad1dd3346561c8c90aea551eefa35dd64299309f773546a62e",
+    "sprites.js": "46dced887e0fd236a867f84b5d4757abb8577de28d78a9ee0ccb41281ad6cc4c",
+    "style.css": "dfcd68fe14dd632a5f5f76c88f6d181a03dc19fe820637504240661a0b81a66b",
+    "vendor/mqtt.min.js": "75edc7f9be6a86d5ed6e6dcb76037df682b289fa5db2cd2d927a61608f95b546",
+    "walker.js": "48a570360b2a4a4b86b24c531de96cef02d03a31354a62b77b77e09491e2a70f"
+  }
+}

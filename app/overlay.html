@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src wss: ws:; worker-src blob:">
+<title>Edgebuds</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="dock" id="dock"></div>
+<div class="game" id="game"></div>
+<div class="fx" id="fx"></div>
+<button type="button" class="upd" id="updChip" hidden></button>
+
+<section class="panel" id="panel" hidden role="dialog" aria-labelledby="pTitle">
+  <header class="ph">
+    <span class="logo" id="logo" aria-hidden="true"></span>
+    <div class="ttl"><b id="pTitle">Edgebuds</b><span id="gline" class="sub"></span></div>
+    <button type="button" class="icon-btn" id="pclose" aria-label="패널 닫기">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <!-- 처음 설정 / 그룹 참가 -->
+  <div id="vSetup" class="view" hidden>
+    <div>
+      <h2 class="h2">반가워요!</h2>
+      <p class="sub">이름과 캐릭터를 고르면 바로 시작할 수 있어요.</p>
+    </div>
+    <label class="field"><span class="lab">이름</span><input id="sName" maxlength="12" placeholder="예: 순무" autocomplete="off"></label>
+    <div class="field"><span class="lab" id="sPickLab">캐릭터 <em id="sPickName"></em></span><div class="pick" id="sPick" role="radiogroup" aria-labelledby="sPickLab"></div></div>
+    <button type="button" class="btn primary wide" id="sCreate">새 그룹 만들기</button>
+    <div class="divider"><span>또는 초대 코드로 참가</span></div>
+    <form id="sJoin" class="row">
+      <input id="sCode" maxlength="9" placeholder="ABCD-2345" autocomplete="off" aria-label="초대 코드" class="mono">
+      <button class="btn" type="submit">참가</button>
+    </form>
+    <p class="err" id="sErr" role="alert"></p>
+  </div>
+
+  <!-- 채팅 -->
+  <div id="vChat" class="view chat" hidden>
+    <ol class="log" id="log" aria-live="polite" aria-label="대화 기록"></ol>
+    <div class="throw">
+      <span class="lab" id="itemsLab">던질 것</span>
+      <div class="chips" id="items" role="radiogroup" aria-labelledby="itemsLab"></div>
+    </div>
+    <form id="send" class="composer">
+      <input id="msg" maxlength="80" placeholder="메시지 입력" autocomplete="off" aria-label="메시지">
+      <button class="btn primary" type="submit">보내기</button>
+    </form>
+    <footer class="pf">
+      <span id="conn" class="conn" role="status"></span>
+      <label class="switch"><input type="checkbox" id="quiet" role="switch"><span class="track" aria-hidden="true"></span>조용 모드</label>
+      <button type="button" class="btn sm" id="gameBtn">별 잡기</button>
+      <button type="button" class="btn ghost sm" id="toSettings">설정</button>
+    </footer>
+  </div>
+
+  <!-- 설정 -->
+  <div id="vSettings" class="view" hidden>
+    <label class="field"><span class="lab">이름</span><input id="eName" maxlength="12" autocomplete="off"></label>
+    <div class="field"><span class="lab" id="ePickLab">캐릭터 <em id="ePickName"></em></span><div class="pick" id="ePick" role="radiogroup" aria-labelledby="ePickLab"></div></div>
+    <fieldset class="field"><legend class="lab">캐릭터 크기</legend>
+      <div class="seg">
+        <label><input type="radio" name="size" value="2">작게</label>
+        <label><input type="radio" name="size" value="3">보통</label>
+        <label><input type="radio" name="size" value="4">크게</label>
+      </div>
+    </fieldset>
+    <fieldset class="field"><legend class="lab">움직임</legend>
+      <div class="seg">
+        <label><input type="radio" name="move" value="walk">돌아다니기</label>
+        <label><input type="radio" name="move" value="still">제자리에 있기</label>
+      </div>
+    </fieldset>
+    <label class="switch"><input type="checkbox" id="eAway" role="switch"><span class="track" aria-hidden="true"></span>자리 비움으로 표시</label>
+    <div class="code">
+      <div><span class="lab">초대 코드</span><b id="eCode" class="mono"></b></div>
+      <button type="button" class="btn sm" id="eCopy">복사</button>
+    </div>
+    <p class="sub">친구에게 이 코드를 보내면 같은 그룹에 들어와요. 한 그룹은 최대 12명이에요.</p>
+    <div class="row">
+      <button type="button" class="btn primary" id="eSave">저장</button>
+      <button type="button" class="btn ghost" id="eBack">취소</button>
+    </div>
+    <div class="verrow"><span class="sub" id="verText">버전</span><button type="button" class="btn ghost sm" id="checkUpd">업데이트 확인</button></div>
+    <div class="danger-zone"><button type="button" class="link danger" id="eLeave">이 그룹에서 나가기</button></div>
+  </div>
+</section>
+
+<script src="vendor/mqtt.min.js"></script>
+<script src="sprites.js"></script>
+<script src="walker.js"></script>
+<script src="net.js"></script>
+<script src="game.js"></script>
+<script src="fx.js"></script>
+<script src="overlay.js"></script>
+</body>
+</html>

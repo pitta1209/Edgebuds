@@ -1,0 +1,379 @@
+// 캐릭터 움직임과 간단한 물리.
+// - 바닥: 걷기, 쉬기, 깡총, 두리번, 춤, 한 바퀴, 낮잠, 만세 중에서 골라서 해요
+// - 공중: 중력, 공기 저항, 바닥·천장·벽 튕김, 던진 속도만큼 날아가며 빙글빙글
+// - 벽: 화면 옆으로 세게 던지거나 옆에 놓으면 벽에 매달려서 오르락내리락
+(function (root) {
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const G = 1900;            // 중력 px/s²
+  const AIR = 0.85;          // 공기 저항: 1초 뒤 남는 속도 비율
+  const REST = 0.55;         // 바닥 튕김 (반발 계수)
+  const FRICTION = 5.5;      // 바닥에서 미끄러질 때 감속 (1/s)
+  const WALL_STICK = 900;    // 이보다 빠르게 벽에 부딪혀야 매달림
+  const MAXV = 2600;
+  const STEP = 1 / 120;      // 물리 계산 간격 (작게 쪼개서 부드럽게)
+  const ease = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);   // a를 b로 부드럽게
+
+  class Walker {
+    constructor(el, animal, px, x) {
+      this.el = el;
+      this.px = px;
+      this.x = x; this.y = 0;
+      this.vx = 0; this.vy = 0;
+      this.rot = 0; this.spin = 0;
+      this.sq = 0; this.sqv = 0;      // 찌그러짐 스프링 (음수 = 납작)
+      this.mode = 'ground';            // ground | air | held | wall
+      this.side = 0;
+      this.dir = Math.random() < 0.5 ? -1 : 1;
+      this.act = 'idle'; this.actT = rnd(0.5, 3);
+      this.phase = 0; this.ft = 0;
+      this.walkV = 0;
+      this.blinkIn = rnd(2, 5); this.blinkT = 0;
+      this.away = false; this.still = false; this.hold = false; this.hover = false;
+      this.acc = 0;
+      this.shown = null;
+      this.bounds = { minX: 0, maxX: 800, maxY: 600, W: 900 };
+      this.setAnimal(animal);
+    }
+
+    setAnimal(animal) {
+      this.animal = animal;
+      this.f = root.EB_SPRITES.frames(animal, this.px);
+      this.floats = this.f.whale;
+      this.el.classList.toggle('whale', this.floats);
+      this.shown = null;
+      this.draw();
+    }
+    setPx(px) { if (px !== this.px) { this.px = px; this.setAnimal(this.animal); } }
+    setAway(v) { if (this.away !== v) { this.away = v; if (v && this.mode === 'ground') this.start('nap', 1e9); else if (!v && this.act === 'nap') this.start('idle', rnd(0.5, 2)); } }
+    start(act, t) { this.act = act; this.actT = t; this.ft = 0; this.phase = 0; }
+    poke(amount) { this.sqv += amount; }   // 찌그러짐 자극
+
+    // 공격 모션 (순무 메테오): 꾹 누르는 동안 화나서 부들부들, 놓으면 펄쩍 뛰었다 쿵
+    charge(on) {
+      this.charging = !!on;
+      if (on) this.angryT = 99; else if (!this.casting) this.angryT = 0.4;
+    }
+    cast() {
+      this.charging = false; this.casting = true;
+      this.angryT = 2.2;
+      if (this.mode === 'ground') { this.mode = 'air'; this.vy = 620; this.spin = 0; this.poke(5); }
+      setTimeout(() => { this.casting = false; }, 1200);
+    }
+
+    // ---------- 외부 조작 ----------
+    grab() { this.mode = 'held'; this.vx = this.vy = 0; this.spin = 0; this.el.classList.add('held'); this.poke(4); }
+    dragTo(x, y) { this.x = x; this.y = Math.max(0, y); }
+    release(vx, vy) {
+      this.el.classList.remove('held');
+      this.vx = Math.max(-MAXV, Math.min(MAXV, vx));
+      this.vy = Math.max(-MAXV, Math.min(MAXV, vy));
+      this.spin = this.vx * 0.6;
+      const b = this.bounds;
+      // 벽 안쪽으로 밀어 넣은 채 놓았을 때만 매달리기
+      if (this.y > 60 && Math.abs(this.vx) < 300) {
+        if (this.x < b.minX - 12) return this.toWall(-1);
+        if (this.x > b.maxX + 12) return this.toWall(1);
+      }
+      this.mode = 'air';
+    }
+    hit(fromRight) {
+      if (this.mode === 'held') return;
+      if (this.mode === 'wall') { this.leaveWall(rnd(240, 320), 180); return; }
+      this.mode = 'air';
+      this.vy = rnd(340, 460);
+      this.vx = (fromRight ? -1 : 1) * rnd(140, 230);
+      this.spin = this.vx * 1.2;
+      this.poke(-3);
+    }
+    blast(dirX, power) {
+      if (this.mode === 'held') return;
+      if (this.mode === 'wall') this.rot = 0;
+      this.mode = 'air';
+      this.vy = (620 + Math.random() * 320) * power;
+      this.vx = dirX * (260 + Math.random() * 240) * power;
+      this.spin = this.vx * 1.6;
+      this.poke(-6);
+    }
+    hop(v) { if (this.mode === 'ground') { this.mode = 'air'; this.vy = v || rnd(380, 500); this.spin = 0; this.poke(3); } }
+    toWall(side) {
+      const b = this.bounds;
+      this.mode = 'wall'; this.side = side; this.vx = this.vy = 0; this.spin = 0;
+      this.x = side < 0 ? b.minX : b.maxX;
+      this.rotTarget = side < 0 ? 90 : -90;
+      this.poke(-5);
+      this.start('cling', rnd(3, 6));
+    }
+    leaveWall(vx, vy) {
+      this.mode = 'air';
+      this.vx = -this.side * vx; this.vy = vy;
+      this.spin = this.vx * 0.8;
+    }
+
+    width() { return this.el.offsetWidth || 50; }
+
+    // ---------- 그림 ----------
+    frame() {
+      const f = this.f;
+      const mad = this.angryT > 0 && f.angry;
+      if (this.mode === 'held') return f.held[Math.floor(this.ft * 8) % 2];
+      if (this.mode === 'air') return (mad ? f.angryHeld : f.held)[Math.floor(this.ft * 10) % 2];
+      if (mad && this.mode === 'ground') return f.angry;
+      if (this.mode === 'wall') {
+        if (this.act === 'climb') return f.walk[this.phase];
+        return this.blinkT > 0 ? f.blink : f.idle;
+      }
+      if (this.landT > 0) return f.sit;
+      switch (this.act) {
+        case 'walk': return Math.abs(this.walkV) > 4 ? f.walk[this.phase] : f.idle;
+        case 'dance': return f.walk[this.phase];
+        case 'cheer': return f.held[this.phase % 2];
+        case 'nap': return f.sit;
+        default: return this.blinkT > 0 ? f.blink : f.idle;
+      }
+    }
+
+    draw() {
+      const svg = this.frame();
+      if (svg !== this.shown) {
+        this.el.querySelector('.body').innerHTML = '<div class="fl">' + svg + '</div>';
+        this.fl = this.el.querySelector('.fl');
+        this.shown = svg;
+      }
+      // 찌그러짐: 납작하면 옆으로 퍼지고, 늘어나면 홀쭉해짐 (부피 유지 느낌)
+      const sq = Math.max(-0.35, Math.min(0.35, this.sq));
+      const sy = 1 + sq, sx = 1 - sq * 0.7;
+      if (this.fl) this.fl.style.transform = 'scale(' + (this.dir * sx).toFixed(3) + ',' + sy.toFixed(3) + ')';
+      const w = this.width();
+      let tx = this.x, ty = this.y;
+      if (this.charging) { tx += (Math.random() - 0.5) * 3; ty += Math.random() * 1.5; }   // 부들부들
+      if (this.mode === 'wall') tx = this.side < 0 ? -w / 2 : this.bounds.W - w / 2;
+      this.el.style.transform = 'translate(' + tx.toFixed(2) + 'px,' + (-ty).toFixed(2) + 'px) rotate(' + this.rot.toFixed(1) + 'deg)';
+      const cl = this.el.classList;
+      cl.toggle('walking', this.mode === 'ground' && ((this.act === 'walk' && Math.abs(this.walkV) > 4) || this.act === 'dance'));
+      cl.toggle('lifted', this.mode === 'held' || this.mode === 'air');
+      cl.toggle('onwall', this.mode === 'wall');
+      cl.toggle('napping', this.act === 'nap' && this.mode === 'ground');
+      cl.toggle('angry', this.angryT > 0 || !!this.charging);
+    }
+
+    // ---------- 행동 고르기 ----------
+    nextAct() {
+      if (this.away) return this.start('nap', 1e9);
+      if (this.still) return this.start('idle', rnd(2, 6));
+      if (Math.random() < 0.45) {
+        const b = this.bounds;
+        let t = rnd(b.minX, b.maxX);
+        if (Math.abs(t - this.x) < 80) t = this.x + (t >= this.x ? 120 : -120);
+        this.target = Math.max(b.minX, Math.min(b.maxX, t));
+        this.speed = this.floats ? rnd(16, 24) : rnd(22, 34);
+        this.dir = this.target > this.x ? 1 : -1;
+        return this.start('walk', 30);
+      }
+      const acts = this.floats ? ['idle', 'look', 'spin', 'idle'] : ['idle', 'idle', 'hop', 'look', 'dance', 'spin', 'nap', 'cheer'];
+      const a = pick(acts);
+      const dur = { idle: rnd(2, 6), hop: 0.1, look: 1.6, dance: 2.4, spin: 0.9, nap: rnd(4, 8), cheer: 1.2 }[a];
+      this.start(a, dur);
+      if (a === 'hop') this.hop();
+    }
+
+    // 작은 간격으로 나눠 계산 (빠르게 던져도 벽을 뚫거나 덜컹거리지 않게)
+    tick(dt, minX, maxX, maxY, W) {
+      const b = this.bounds;
+      b.minX = minX; b.maxX = maxX; b.maxY = maxY || 600; b.W = W || (maxX + this.width());
+      this.acc = Math.min(this.acc + dt, 0.1);
+      while (this.acc >= STEP) { this.step(STEP); this.acc -= STEP; }
+      this.draw();
+      const w = this.width();
+      this.el.classList.toggle('edgeR', this.mode !== 'wall' && this.x + w / 2 > maxX + w - 120);
+      this.el.classList.toggle('edgeL', this.mode !== 'wall' && this.x + w / 2 < minX + 120);
+    }
+
+    step(dt) {
+      const b = this.bounds, minX = b.minX, maxX = b.maxX;
+      this.ft += dt;
+      if (this.landT > 0) this.landT -= dt;
+      if (this.angryT > 0 && !this.charging) this.angryT -= dt;
+      if (this.charging) this.sq = ease(this.sq, -0.08 + Math.sin(this.ft * 70) * 0.04, 30, dt);
+      this.blinkIn -= dt;
+      if (this.blinkIn <= 0) { this.blinkT = 0.14; this.blinkIn = rnd(2.5, 6); }
+      if (this.blinkT > 0) this.blinkT -= dt;
+      // 찌그러짐 스프링 (살짝 출렁이다 멈춤)
+      this.sqv += (-170 * this.sq - 11 * this.sqv) * dt;
+      this.sq += this.sqv * dt;
+
+      if (this.mode === 'held') {
+        this.rot = ease(this.rot, 0, 10, dt);
+        return;
+      }
+
+      if (this.mode === 'air') {
+        this.vy -= G * dt;
+        const k = Math.pow(AIR, dt);
+        this.vx *= k; this.vy *= k;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.rot += this.spin * dt;
+        this.spin *= Math.pow(0.6, dt);
+        // 공중에서는 속도 방향으로 살짝 늘어남
+        this.sq = ease(this.sq, Math.min(0.15, Math.hypot(this.vx, this.vy) / 9000), 6, dt);
+        // 벽
+        if (this.x < minX || this.x > maxX) {
+          const side = this.x < minX ? -1 : 1;
+          if (Math.abs(this.vx) > WALL_STICK && this.y > 60) { this.toWall(side); return; }
+          this.x = side < 0 ? minX : maxX;
+          this.vx = -this.vx * 0.5;
+          this.spin = -this.spin * 0.5;
+          this.poke(-Math.min(4, Math.abs(this.vx) / 250));
+        }
+        // 천장
+        if (this.y > b.maxY) { this.y = b.maxY; this.vy = -Math.abs(this.vy) * 0.4; }
+        // 바닥
+        if (this.y <= 0) {
+          this.y = 0;
+          const impact = -this.vy;
+          this.poke(-Math.min(this.casting ? 12 : 9, impact / 160));
+          if (impact > 160) {
+            this.vy = impact * REST;
+            this.vx *= 0.8;
+            this.spin *= 0.6;
+          } else {
+            this.vy = 0;
+            this.mode = 'ground';
+            this.landT = impact > 60 ? 0.22 : 0;
+            if (this.act !== 'nap') this.start('idle', rnd(1.2, 2.5));
+          }
+        }
+        return;
+      }
+
+      if (this.mode === 'wall') {
+        this.rot = ease(this.rot, this.rotTarget, 14, dt);
+        if (this.hold || this.hover) return;
+        this.actT -= dt;
+        if (this.act === 'climb') {
+          this.y += this.climbV * dt;
+          if (this.ft > 0.18) { this.ft = 0; this.phase = (this.phase + 1) % 4; }
+          if (this.y >= b.maxY) { this.y = b.maxY; this.actT = 0; }
+          if (this.y <= 0) {
+            this.y = 0; this.mode = 'ground'; this.rot = 0;
+            this.x = this.side < 0 ? minX + 2 : maxX - 2;
+            this.dir = -this.side; this.start('idle', rnd(1, 2));
+            return;
+          }
+        }
+        if (this.actT <= 0) {
+          const r = Math.random();
+          if (r < 0.2 && !this.still) this.leaveWall(rnd(220, 360), rnd(160, 300));
+          else if (r < 0.65 && !this.still) { this.climbV = (Math.random() < 0.5 ? -1 : 1) * rnd(18, 34); this.start('climb', rnd(1.5, 4)); }
+          else this.start('cling', rnd(3, 8));
+        }
+        return;
+      }
+
+      // ---------- 바닥 ----------
+      // 착지 뒤 남은 속도는 마찰로 부드럽게 줄어들며 미끄러짐
+      if (Math.abs(this.vx) > 1) {
+        this.x += this.vx * dt;
+        this.vx *= Math.exp(-FRICTION * dt);
+        if (this.x < minX || this.x > maxX) { this.x = Math.max(minX, Math.min(maxX, this.x)); this.vx = -this.vx * 0.4; }
+      } else this.vx = 0;
+      // 회전은 가장 가까운 바로 선 자세로 천천히 돌아옴
+      if (this.act !== 'spin') {
+        const target = Math.round(this.rot / 360) * 360;
+        this.rot = ease(this.rot, target, 9, dt);
+        if (Math.abs(this.rot - target) < 0.5) this.rot = 0;
+      }
+      if (this.x > maxX) this.x = maxX;
+      if (this.x < minX) this.x = minX;
+      const paused = this.hold || this.hover || this.charging || this.landT > 0 || Math.abs(this.vx) > 8;
+      if (paused) { this.walkV = ease(this.walkV, 0, 10, dt); return; }
+      this.actT -= dt;
+      switch (this.act) {
+        case 'walk': {
+          const d = this.target - this.x;
+          // 출발할 때 천천히 빨라지고, 도착할 때 천천히 멈춤
+          const want = Math.sign(d) * Math.min(this.speed, Math.sqrt(2 * 60 * Math.abs(d)));
+          this.walkV = ease(this.walkV, want, 5, dt);
+          this.x += this.walkV * dt;
+          if (Math.abs(d) < 0.8 && Math.abs(this.walkV) < 3) { this.walkV = 0; this.actT = 0; }
+          if (this.ft > 0.16) { this.ft = 0; this.phase = (this.phase + 1) % 4; }
+          break;
+        }
+        case 'dance':
+          if (this.ft > 0.15) { this.ft = 0; this.phase = (this.phase + 1) % 4; if (this.phase % 2 === 0) { this.dir *= -1; this.poke(1.5); } }
+          break;
+        case 'cheer':
+          if (this.ft > 0.2) { this.ft = 0; this.phase = (this.phase + 1) % 2; }
+          break;
+        case 'look':
+          if (this.ft > 0.5) { this.ft = 0; this.dir *= -1; }
+          break;
+        case 'spin': {
+          const k = Math.min(1, 1 - this.actT / 0.9);
+          this.rot = 360 * (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);   // 천천히 시작해 천천히 끝남
+          break;
+        }
+      }
+      if (this.actT <= 0) { if (this.act === 'spin') this.rot = 0; this.nextAct(); }
+    }
+  }
+
+  // 잡아서 옮기고 던지기: 5px 넘게 움직이면 드래그, 아니면 클릭
+  function draggable(rec, opts) {
+    const el = rec.el;
+    let start = null, dragging = false, offX = 0, offY = 0, suppress = false, trail = [];
+    const move = (e) => {
+      if (!start) return;
+      if (!dragging && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5) {
+        dragging = true;
+        rec.walker.grab();
+        el.classList.add('grabbing');
+        opts.onStart && opts.onStart();
+      }
+      if (dragging) {
+        const ground = opts.ground(), left = opts.left ? opts.left() : 0;
+        const w = rec.walker.width();
+        rec.walker.dragTo(e.clientX - left - offX - w / 2, ground - e.clientY - offY);
+        trail.push({ t: performance.now(), x: e.clientX, y: e.clientY });
+        if (trail.length > 8) trail.shift();
+      }
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (!start) return;
+      if (dragging) {
+        let vx = 0, vy = 0;
+        const now = performance.now();
+        const recent = trail.filter((p) => now - p.t < 120);
+        if (recent.length >= 2) {
+          const a = recent[0], b = recent[recent.length - 1], dt = Math.max(0.016, (b.t - a.t) / 1000);
+          vx = (b.x - a.x) / dt; vy = -(b.y - a.y) / dt;
+        }
+        rec.walker.release(vx, vy);
+        el.classList.remove('grabbing');
+        suppress = true;
+        setTimeout(() => { suppress = false; }, 0);
+        opts.onEnd && opts.onEnd();
+      }
+      start = null; dragging = false;
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      start = { x: e.clientX, y: e.clientY };
+      const r = el.querySelector('.body').getBoundingClientRect();
+      offX = e.clientX - (r.left + r.width / 2);
+      offY = r.bottom - e.clientY;
+      dragging = false; trail = [];
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+    });
+    el.addEventListener('click', (e) => { if (suppress) { suppress = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  }
+
+  root.EB_WALK = { Walker, draggable };
+})(typeof window !== 'undefined' ? window : globalThis);

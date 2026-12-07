@@ -1,0 +1,4 @@
+{
+  "base": "https://raw.githubusercontent.com/pitta1209/edgebuds/main/app/",
+  "checkEveryMinutes": 30
+}

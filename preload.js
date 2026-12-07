@@ -1,0 +1,18 @@
+// 렌더러에 꼭 필요한 기능만 열어줍니다.
+const { contextBridge, ipcRenderer } = require('electron');
+
+const allowed = ['idle', 'toggle-panel', 'quiet', 'update'];
+
+contextBridge.exposeInMainWorld('eb', {
+  setIgnore: (v) => ipcRenderer.send('mouse', !!v),
+  focus: () => ipcRenderer.send('focus'),
+  setQuiet: (v) => ipcRenderer.send('quiet-state', !!v),
+  applyUpdate: () => ipcRenderer.send('apply-update'),
+  checkUpdate: () => ipcRenderer.send('check-update'),
+  appOk: () => ipcRenderer.send('app-ok'),
+  version: () => ipcRenderer.invoke('app-version'),
+  on: (ch, fn) => {
+    if (allowed.includes(ch)) ipcRenderer.on(ch, (_e, ...args) => fn(...args));
+  },
+  platform: process.platform
+});
