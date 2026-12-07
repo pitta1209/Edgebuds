@@ -1,9 +1,22 @@
-// 미니게임 더: 눈싸움 대전, 메테오 피하기, 가위바위보
+// 미니게임 더: 눈싸움 대전, 메테오 피하기, 가위바위보, 숨바꼭질, 달리기 경주, 끝말잇기
 // 게임을 연 사람(호스트)이 시작·끝·판정을 알리고, 모두 같은 순서로 같은 일을 보여줘요.
 (function (root) {
   const S = () => root.EB_SPRITES;
   const rid = () => Math.random().toString(36).slice(2, 10);
-  const NAMES = { snow: '눈싸움 대전', dodge: '메테오 피하기', rps: '가위바위보' };
+  const NAMES = { snow: '눈싸움 대전', dodge: '메테오 피하기', rps: '가위바위보', hide: '숨바꼭질', race: '달리기 경주', word: '끝말잇기' };
+  const START_WORDS = ['사과', '나무', '구름', '바다', '토끼', '자전거', '고양이', '우산', '기차', '노을', '연필', '하늘', '감자', '시계', '눈사람'];
+  const lastChar = (w) => w[w.length - 1];
+  // 두음법칙: 녀→여, 랴→야, 라→나 처럼 받침 없는 첫소리 바꾸기 허용
+  function headAlts(ch) {
+    const c = ch.charCodeAt(0) - 0xac00; if (c < 0 || c > 11171) return [ch];
+    const cho = Math.floor(c / 588), rest = c % 588, jung = Math.floor(rest / 28);
+    const mk = (cc) => String.fromCharCode(0xac00 + cc * 588 + rest);
+    const out = [ch];
+    const iy = [2, 6, 7, 12, 17, 20]; // ㅑ ㅕ ㅖ ㅛ ㅠ ㅣ
+    if (cho === 5) out.push(iy.includes(jung) ? mk(11) : mk(2));   // ㄹ → ㅇ / ㄴ
+    if (cho === 2 && iy.includes(jung)) out.push(mk(11));          // ㄴ → ㅇ
+    return out;
+  }
 
   function init(api) {
     const { me, peers, $, esc } = api;
@@ -29,7 +42,9 @@
       clearInterval(tick); tick = null;
       if (g) {
         clearTimeout(g.timer); clearTimeout(g.mtT);
-        everyone().forEach((id) => { const r = recOf(id); if (r && r.el) { r.el.classList.remove('teamA', 'teamB', 'ko'); if (r.walker && (r.walker.act === 'sad' || r.walker.act === 'nap')) r.walker.start('idle', 1); } });
+        if (g.bushEl) g.bushEl.remove();
+        if (g.g === 'hide') Object.keys(g.spots || {}).forEach((id) => { const r = recOf(id); if (r && r.walker && id !== me.id) r.walker.still = false; });
+        everyone().forEach((id) => { const r = recOf(id); if (r && r.el) { r.el.classList.remove('teamA', 'teamB', 'ko', 'hiding'); if (r.walker && (r.walker.act === 'sad' || r.walker.act === 'nap')) r.walker.start('idle', 1); } });
       }
       api.setStill(false);
       g = null; board.hidden = true;
@@ -43,7 +58,7 @@
     function start(kind) {
       if (g || api.busy()) { api.toast('이미 게임이 진행 중이에요'); return; }
       const ids = everyone();
-      if ((kind === 'snow' || kind === 'rps') && ids.length < 2) { api.toast('친구가 1명 이상 접속해 있어야 해요', 2200); return; }
+      if (['snow', 'rps', 'hide', 'word'].includes(kind) && ids.length < 2) { api.toast('친구가 1명 이상 접속해 있어야 해요', 2200); return; }
       const names = {}; ids.forEach((id) => { names[id] = id === me.id ? me.name : nameOf(id); });
       const base = { t: 'game', g: kind, gid: rid(), a: 'start', host: me.id, ids, names };
       if (kind === 'snow') {
@@ -52,6 +67,17 @@
         base.dur = 60;
       }
       if (kind === 'dodge') base.dur = 40;
+      if (kind === 'hide') {
+        base.dur = 45;
+        base.seeker = ids[Math.floor(Math.random() * ids.length)];
+        const hiders = ids.filter((id) => id !== base.seeker);
+        const nb = Math.min(9, hiders.length + 4);
+        base.bushes = []; for (let i = 0; i < nb; i++) base.bushes.push(+(0.06 + (0.88 * (i + 0.2 + Math.random() * 0.6)) / nb).toFixed(3));
+        const order = base.bushes.map((_, i) => i).sort(() => Math.random() - 0.5);
+        base.spots = {}; hiders.forEach((id, i) => { base.spots[id] = order[i]; });
+      }
+      if (kind === 'race') base.dur = 30;
+      if (kind === 'word') { base.order = ids.slice().sort(() => Math.random() - 0.5); base.first = START_WORDS[Math.floor(Math.random() * START_WORDS.length)]; }
       api.emit(base);
       onEvent(Object.assign({ from: me.id }, base));
     }
@@ -65,6 +91,9 @@
         if (ev.g === 'snow') startSnow(ev);
         if (ev.g === 'dodge') startDodge(ev);
         if (ev.g === 'rps') startRps(ev);
+        if (ev.g === 'hide') startHide(ev);
+        if (ev.g === 'race') startRace(ev);
+        if (ev.g === 'word') startWord(ev);
         api.played();
         return true;
       }
@@ -72,6 +101,9 @@
       if (g.g === 'snow') snowEvent(ev);
       if (g.g === 'dodge') dodgeEvent(ev);
       if (g.g === 'rps') rpsEvent(ev);
+      if (g.g === 'hide') hideEvent(ev);
+      if (g.g === 'race') raceEvent(ev);
+      if (g.g === 'word') wordEvent(ev);
       return true;
     }
 
@@ -272,6 +304,213 @@
         $s.textContent = '결과';
         $b.innerHTML = '<ol class="g-list">' + ids.map((id) => '<li class="' + (id === me.id ? 'mine' : '') + '"><span class="av">' + api.avatar(animalOf(id)) + '</span><span class="nm2">' + esc(nameOf(id)) + '</span><b>' + S().RPS[picks[id]].label + '</b>' + (winners.includes(id) ? '<i class="crown">승</i>' : '') + '</li>').join('') + '</ol>';
         finish(winners, winners.length ? '이긴 사람: ' + winners.map(nameOf).join(', ') : (ids.length ? '무승부!' : '아무도 안 골랐어요'));
+      }
+    }
+
+    // =============== 숨바꼭질 ===============
+    function startHide(ev) {
+      g.seeker = ev.seeker; g.spots = ev.spots || {}; g.bushes = Array.isArray(ev.bushes) ? ev.bushes : []; g.found = {}; g.peeked = {};
+      open('숨바꼭질');
+      const amSeeker = g.seeker === me.id;
+      api.toast(amSeeker ? '내가 술래! 덤불을 눌러서 친구들을 찾아요' : nameOf(g.seeker) + '이(가) 술래예요. 덤불 속에 숨었어요!', 3500);
+      Object.keys(g.spots).forEach((id) => { const r = recOf(id); if (r && r.el) { r.el.classList.add('hiding'); if (r.walker) r.walker.still = true; } });
+      if (g.spots[me.id] !== undefined) api.setStill(true);
+      const box = document.createElement('div'); box.className = 'bushes'; g.bushEl = box;
+      g.bushes.forEach((fx, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'bush'; b.dataset.i = i;
+        b.setAttribute('aria-label', '덤불 ' + (i + 1));
+        b.innerHTML = S().sprite(S().BUSH, S().ACC_PAL, 4);
+        b.style.left = (fx * 100) + '%';
+        if (g.spots[me.id] === i) b.classList.add('mine');
+        b.addEventListener('click', () => {
+          if (!g || g.g !== 'hide' || g.over) return;
+          if (g.seeker !== me.id) { api.toast('술래만 덤불을 열 수 있어요', 1200); return; }
+          if (g.peeked[i]) return;
+          send({ a: 'peek', b: i });
+        });
+        box.appendChild(b);
+      });
+      document.body.appendChild(box);
+      renderHide();
+      tick = setInterval(() => {
+        if (!g || g.g !== 'hide' || g.over) return;
+        timerText();
+        // 덤불이 가끔 바스락 (진짜든 가짜든)
+        const bs = box.querySelectorAll('.bush:not(.open)'); if (bs.length && Math.random() < 0.5) { const b = bs[Math.floor(Math.random() * bs.length)]; b.classList.remove('rustle'); void b.offsetWidth; b.classList.add('rustle'); }
+      }, 700);
+      if (isHost()) g.timer = setTimeout(() => { if (g && g.g === 'hide' && !g.over) send({ a: 'end', win: Object.keys(g.spots).filter((id) => !g.found[id]) }); }, g.dur * 1000);
+    }
+    function renderHide() {
+      const hiders = Object.keys(g.spots);
+      $b.innerHTML = '<p class="g2note">술래: <b>' + esc(nameOf(g.seeker)) + '</b> · 찾은 친구 ' + Object.keys(g.found).length + ' / ' + hiders.length + '</p><ol class="g-list">' +
+        hiders.map((id) => '<li class="' + (id === me.id ? 'mine' : '') + (g.found[id] ? ' out' : '') + '"><span class="av">' + api.avatar(animalOf(id)) + '</span><span class="nm2">' + esc(nameOf(id)) + '</span><b>' + (g.found[id] ? '찾음' : '숨는 중') + '</b></li>').join('') + '</ol>';
+    }
+    function hideEvent(ev) {
+      if (ev.a === 'peek') {
+        if (ev.from !== g.seeker || g.over) return;
+        const i = +ev.b; if (!(i >= 0 && i < g.bushes.length) || g.peeked[i]) return;
+        g.peeked[i] = true;
+        const bEl = g.bushEl && g.bushEl.querySelector('.bush[data-i="' + i + '"]');
+        if (bEl) bEl.classList.add('open');
+        const who = Object.keys(g.spots).filter((id) => g.spots[id] === i);
+        const sk = recOf(g.seeker);
+        if (sk && sk.walker) sk.walker.runTo(g.bushes[i] * window.innerWidth - 10);
+        if (!who.length) { if (sk) api.bubble(sk, '여긴 없네…', 1200); }
+        who.forEach((id) => {
+          g.found[id] = true;
+          const r = recOf(id);
+          if (r && r.el) {
+            r.el.classList.remove('hiding');
+            if (r.walker) { r.walker.still = id === me.id ? false : r.walker.still; r.walker.x = g.bushes[i] * window.innerWidth; r.walker.hop(420); }
+            api.bubble(r, '들켰다!', 1600);
+          }
+          if (id === me.id) api.setStill(false);
+        });
+        renderHide();
+        if (isHost() && Object.keys(g.spots).every((id) => g.found[id])) send({ a: 'end', win: [g.seeker] });
+      }
+      if (ev.a === 'end') {
+        g.over = true; clearTimeout(g.timer);
+        api.setStill(false);
+        Object.keys(g.spots).forEach((id) => { const r = recOf(id); if (r && r.el) { r.el.classList.remove('hiding'); if (r.walker && id !== me.id) r.walker.still = false; } });
+        if (g.bushEl) g.bushEl.classList.add('done');
+        const ids = Array.isArray(ev.win) ? ev.win : [];
+        $s.textContent = '끝';
+        finish(ids, ids.length === 1 && ids[0] === g.seeker ? '술래 ' + nameOf(g.seeker) + ' 승리! 모두 찾았어요' : '끝까지 숨은 사람: ' + (ids.map(nameOf).join(', ') || '없음'));
+      }
+    }
+
+    // =============== 달리기 경주 ===============
+    const RACE_GOAL = 100;
+    function startRace() {
+      g.pos = {}; g.ids.forEach((id) => { g.pos[id] = 0; });
+      g.go = g.t0 + 3000; g.lastSent = 0; g.dur = 33;
+      open('달리기 경주');
+      api.focus();
+      api.toast('스페이스바를 연타하거나 "달려!" 버튼을 마구 누르세요!', 3000);
+      $b.innerHTML = '<ol class="track">' + g.ids.map((id) =>
+        '<li class="' + (id === me.id ? 'mine' : '') + '" data-id="' + esc(id) + '"><span class="nm2">' + esc(nameOf(id)) + '</span><span class="lane"><span class="runner">' + api.avatar(animalOf(id)) + '</span><i class="goal"></i></span></li>').join('') +
+        '</ol><button type="button" class="btn primary wide g-pad" id="raceBtn">준비…</button>';
+      $b.querySelector('#raceBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); racePress(); });
+      tick = setInterval(() => {
+        if (!g || g.g !== 'race' || g.over) return;
+        const left = Math.ceil((g.go - Date.now()) / 1000);
+        const btn = $b.querySelector('#raceBtn');
+        if (left > 0) { $s.textContent = left + '…'; btn.textContent = '준비… ' + left; }
+        else { btn.textContent = '달려!'; timerText(); }
+        if (g.pos[me.id] !== g.sentPos && Date.now() - g.lastSent > 150) { g.lastSent = Date.now(); g.sentPos = g.pos[me.id]; send({ a: 'pos', p: g.pos[me.id] }); }
+      }, 100);
+      if (isHost()) g.timer = setTimeout(() => {
+        if (!g || g.g !== 'race' || g.over) return;
+        const best = Math.max(...g.ids.map((id) => g.pos[id] || 0));
+        send({ a: 'end', win: best > 0 ? g.ids.filter((id) => (g.pos[id] || 0) === best) : [] });
+      }, (g.dur) * 1000);
+    }
+    function racePress() {
+      if (!g || g.g !== 'race' || g.over || Date.now() < g.go) return;
+      if (g.pos[me.id] >= RACE_GOAL) return;
+      g.pos[me.id] = Math.min(RACE_GOAL, g.pos[me.id] + 2.5);
+      if (me.walker && me.walker.mode === 'ground' && Math.random() < 0.3) me.walker.hop(260);
+      renderRace();
+      if (g.pos[me.id] >= RACE_GOAL) { g.sentPos = RACE_GOAL; send({ a: 'fin' }); }
+    }
+    function renderRace() {
+      g.ids.forEach((id) => {
+        const li = $b.querySelector('.track li[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"] .runner');
+        if (li) li.style.left = 'calc(' + Math.min(RACE_GOAL, g.pos[id] || 0) + '% - ' + ((g.pos[id] || 0) / RACE_GOAL * 28) + 'px)';
+      });
+    }
+    function raceEvent(ev) {
+      if (ev.a === 'pos' && ev.from !== me.id && ev.from in g.pos) { g.pos[ev.from] = Math.max(g.pos[ev.from], Math.min(RACE_GOAL, +ev.p || 0)); renderRace(); }
+      if (ev.a === 'fin') {
+        if (ev.from in g.pos) { g.pos[ev.from] = RACE_GOAL; renderRace(); }
+        if (isHost() && !g.over && !g.ending) { g.ending = true; send({ a: 'end', win: [ev.from] }); }
+      }
+      if (ev.a === 'end') {
+        g.over = true; clearTimeout(g.timer);
+        const ids = Array.isArray(ev.win) ? ev.win : [];
+        $s.textContent = '끝';
+        const btn = $b.querySelector('#raceBtn'); if (btn) { btn.textContent = '끝!'; btn.disabled = true; }
+        finish(ids, ids.length ? '1등: ' + ids.map(nameOf).join(', ') : '아무도 안 달렸어요');
+      }
+    }
+    window.addEventListener('keydown', (e) => {
+      if (!g || g.g !== 'race' || g.over) return;
+      if (e.key === ' ' || e.code === 'Space') { if (e.repeat) { e.preventDefault(); return; } if (!(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) { e.preventDefault(); racePress(); } }
+    });
+
+    // =============== 끝말잇기 ===============
+    const WORD_SEC = 15;
+    function startWord(ev) {
+      g.order = (Array.isArray(ev.order) ? ev.order : g.ids).filter((id) => g.ids.includes(id));
+      g.alive = {}; g.order.forEach((id) => { g.alive[id] = true; });
+      g.words = [String(ev.first || '사과')]; g.turn = 0; g.deadline = Date.now() + WORD_SEC * 1000 + 1500;
+      open('끝말잇기');
+      renderWord(true);
+      tick = setInterval(() => {
+        if (!g || g.g !== 'word' || g.over) return;
+        const left = Math.max(0, Math.ceil((g.deadline - Date.now()) / 1000));
+        $s.textContent = nameOf(g.order[g.turn]) + ' 차례 · ' + left + '초';
+        const bar = $b.querySelector('.wbar i'); if (bar) bar.style.width = Math.min(100, left / WORD_SEC * 100) + '%';
+        if (isHost() && Date.now() > g.deadline + 600 && !g.outSent) { g.outSent = true; send({ a: 'out', id: g.order[g.turn] }); }
+      }, 250);
+    }
+    function wordOk(w) {
+      if (!/^[가-힣]{2,8}$/.test(w)) return '한글 2~8글자로 적어주세요';
+      if (g.words.includes(w)) return '이미 나온 단어예요';
+      const need = headAlts(lastChar(g.words[g.words.length - 1]));
+      if (!need.includes(w[0])) return '"' + need.join('/') + '"(으)로 시작해야 해요';
+      return '';
+    }
+    function renderWord(focus) {
+      const cur = g.order[g.turn], mine = cur === me.id;
+      const last = g.words[g.words.length - 1];
+      $b.innerHTML = '<div class="wchain">' + g.words.slice(-6).map((w, i, a) => '<span class="' + (i === a.length - 1 ? 'now' : '') + '">' + esc(w) + '</span>').join('<i>→</i>') + '</div>' +
+        '<div class="wbar"><i></i></div>' +
+        '<p class="g2note">' + (mine ? '<b>내 차례!</b> "' + esc(headAlts(lastChar(last)).join('/')) + '"(으)로 시작하는 말' : esc(nameOf(cur)) + ' 생각하는 중…') + '</p>' +
+        '<form class="row wform"><input maxlength="8" autocomplete="off" aria-label="단어" placeholder="' + (mine ? '단어 입력' : '기다리는 중') + '"' + (mine ? '' : ' disabled') + '><button class="btn primary" type="submit"' + (mine ? '' : ' disabled') + '>내기</button></form>' +
+        '<p class="err wErr" role="alert"></p>' +
+        '<ol class="g-list">' + g.order.map((id) => '<li class="' + (id === me.id ? 'mine' : '') + (g.alive[id] ? '' : ' out') + '"><span class="av">' + api.avatar(animalOf(id)) + '</span><span class="nm2">' + esc(nameOf(id)) + '</span><b>' + (g.alive[id] ? (id === cur ? '차례' : '') : '탈락') + '</b></li>').join('') + '</ol>';
+      const f = $b.querySelector('.wform'), inp = f.querySelector('input');
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!g || g.over || g.order[g.turn] !== me.id) return;
+        const w = inp.value.trim();
+        const bad = wordOk(w);
+        if (bad) { $b.querySelector('.wErr').textContent = bad; return; }
+        send({ a: 'word', w });
+      });
+      if (mine && focus) { api.focus(); setTimeout(() => inp.focus(), 40); }
+    }
+    function nextTurn() {
+      for (let k = 1; k <= g.order.length; k++) { const j = (g.turn + k) % g.order.length; if (g.alive[g.order[j]]) { g.turn = j; break; } }
+      g.deadline = Date.now() + WORD_SEC * 1000; g.outSent = false;
+    }
+    function wordEvent(ev) {
+      if (g.over) return;
+      if (ev.a === 'word') {
+        if (ev.from !== g.order[g.turn]) return;
+        const w = String(ev.w || '');
+        if (wordOk(w)) return;
+        g.words.push(w);
+        const r = recOf(ev.from); if (r) api.bubble(r, esc(w), 2200);
+        nextTurn(); renderWord(true);
+      }
+      if (ev.a === 'out') {
+        if (ev.id !== g.order[g.turn] || !g.alive[ev.id]) return;
+        g.alive[ev.id] = false;
+        const r = recOf(ev.id); if (r) { api.bubble(r, '으앙 시간 초과', 1600); if (r.walker) r.walker.start('sad', 3); }
+        const left = g.order.filter((id) => g.alive[id]);
+        if (left.length <= 1) { renderWord(false); if (isHost()) send({ a: 'end', win: left }); return; }
+        nextTurn(); renderWord(true);
+      }
+      if (ev.a === 'end') {
+        g.over = true;
+        const ids = Array.isArray(ev.win) ? ev.win : [];
+        $s.textContent = '끝 · ' + g.words.length + '단어';
+        $b.querySelectorAll('.wform input, .wform button').forEach((x) => { x.disabled = true; });
+        const nt = $b.querySelector('.g2note'); if (nt) nt.textContent = '게임 끝! ' + g.words.length + '단어까지 이어졌어요';
+        finish(ids, ids.length ? '끝말잇기 우승: ' + ids.map(nameOf).join(', ') : '무승부!');
       }
     }
 

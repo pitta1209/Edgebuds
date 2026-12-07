@@ -40,6 +40,13 @@
 
   <!-- 채팅 -->
   <div id="vChat" class="view chat" hidden>
+    <div class="tabs" role="tablist" aria-label="패널 메뉴">
+      <button type="button" role="tab" data-tab="chat" aria-selected="true">채팅</button>
+      <button type="button" role="tab" data-tab="todo" aria-selected="false">할 일</button>
+      <button type="button" role="tab" data-tab="doodle" aria-selected="false">그림 쪽지</button>
+      <button type="button" role="tab" data-tab="deco" aria-selected="false">꾸미기</button>
+    </div>
+    <div class="tabp" data-tab="chat" role="tabpanel">
     <ol class="log" id="log" aria-live="polite" aria-label="대화 기록"></ol>
     <div class="throw">
       <span class="lab" id="itemsLab">던질 것</span>
@@ -50,11 +57,53 @@
       <button type="button" class="btn sm" data-g="snow">눈싸움 대전</button>
       <button type="button" class="btn sm" data-g="dodge">메테오 피하기</button>
       <button type="button" class="btn sm" data-g="rps">가위바위보</button>
+      <button type="button" class="btn sm" data-g="hide">숨바꼭질</button>
+      <button type="button" class="btn sm" data-g="race">달리기 경주</button>
+      <button type="button" class="btn sm" data-g="word">끝말잇기</button>
     </div>
     <form id="send" class="composer">
       <input id="msg" maxlength="80" placeholder="메시지 입력" autocomplete="off" aria-label="메시지">
       <button class="btn primary" type="submit">보내기</button>
     </form>
+    </div>
+    <div class="tabp" data-tab="todo" role="tabpanel" hidden>
+      <div class="tabhead"><b>오늘 할 일</b><span class="sub" id="todoCount"></span></div>
+      <form id="todoForm" class="composer">
+        <input id="todoInput" maxlength="40" placeholder="예: 과제 3번 끝내기" autocomplete="off" aria-label="할 일">
+        <button class="btn primary" type="submit">추가</button>
+      </form>
+      <ul class="todo" id="todoList"></ul>
+      <p class="sub">끝낼 때마다 캐릭터가 축하하고 친구들한테도 알려줘요. 하루 10개까지 하트 +1.</p>
+    </div>
+    <div class="tabp" data-tab="doodle" role="tabpanel" hidden>
+      <div class="tabhead"><b>그림 쪽지</b><span class="sub">캐릭터가 1분 동안 들고 다녀요</span></div>
+      <div class="dpad" id="doodlePad" aria-label="그림판 16×12"></div>
+      <div class="row dtools">
+        <div class="pens" id="doodlePens" role="group" aria-label="펜 색">
+          <button type="button" data-c="1" aria-pressed="true" style="--c:#2b2622" aria-label="검정"></button>
+          <button type="button" data-c="2" aria-pressed="false" style="--c:#e5484d" aria-label="빨강"></button>
+          <button type="button" data-c="3" aria-pressed="false" style="--c:#3b82f6" aria-label="파랑"></button>
+          <button type="button" data-c="4" aria-pressed="false" style="--c:#f6b40e" aria-label="노랑"></button>
+          <button type="button" data-c="0" aria-pressed="false" class="eraser" aria-label="지우개">지우개</button>
+        </div>
+        <button type="button" class="btn ghost sm" id="doodleClear">전부 지우기</button>
+      </div>
+      <div class="row">
+        <select id="doodleTo" aria-label="받는 사람"></select>
+        <button type="button" class="btn primary" id="doodleSend">보내기</button>
+      </div>
+    </div>
+    <div class="tabp" data-tab="deco" role="tabpanel" hidden>
+      <div class="tabhead"><b>꾸미기</b><span class="sub">하트 <b id="heartCount">0</b>개</span></div>
+      <div class="field"><span class="lab">옷과 소품</span><div class="shop" id="shop"></div></div>
+      <div class="field"><span class="lab">바닥 가구 <em>끌어서 옮길 수 있어요</em></span><div class="shop" id="furniShop"></div></div>
+      <div class="field"><span class="lab">선물하기 <em>내 하트로 사서 보내요</em></span>
+        <div class="row"><select id="giftTo" aria-label="받는 친구"></select><select id="giftItem" aria-label="선물"></select></div>
+        <button type="button" class="btn" id="giftSend">선물 보내기</button></div>
+      <div class="field"><span class="lab">물고기 도감 <em id="dexCount"></em></span><div class="dex" id="dex"></div>
+        <p class="sub">연못을 놓으면 캐릭터가 가끔 낚시를 해요.</p></div>
+      <p class="sub">쓰다듬기, 포옹, 게임, 같이 공부, 할 일로 하트를 모아요.</p>
+    </div>
     <footer class="pf">
       <span id="conn" class="conn" role="status"></span>
       <label class="switch"><input type="checkbox" id="quiet" role="switch"><span class="track" aria-hidden="true"></span>조용 모드</label>
@@ -82,11 +131,11 @@
       </div>
     </fieldset>
     <label class="field"><span class="lab">상태 팻말 <em>캐릭터가 들고 다녀요 (10자)</em></span><input id="eSign" maxlength="10" placeholder="예: 시험기간" autocomplete="off"></label>
-    <div class="field"><span class="lab">꾸미기 <em>하트 <b id="heartCount">0</b>개</em></span><div class="shop" id="shop"></div>
-      <p class="sub">쓰다듬기, 포옹, 게임, 같이 공부로 하트를 모아요.</p></div>
+    <label class="field"><span class="lab">생일 <em>월-일 (예: 03-14) · 그날 친구들 화면에 케이크가 떠요</em></span><input id="eBday" maxlength="5" placeholder="MM-DD" autocomplete="off" class="mono"></label>
     <label class="switch"><input type="checkbox" id="eAway" role="switch"><span class="track" aria-hidden="true"></span>자리 비움으로 표시</label>
     <label class="switch"><input type="checkbox" id="eWeather" role="switch"><span class="track" aria-hidden="true"></span>날씨 연동 <span class="sub" id="weatherNow">(대략적인 위치 사용)</span></label>
     <label class="switch"><input type="checkbox" id="eSeason" role="switch"><span class="track" aria-hidden="true"></span>계절 장식</label>
+    <label class="switch"><input type="checkbox" id="eRemind" role="switch"><span class="track" aria-hidden="true"></span>물·스트레칭 알림 (50분마다)</label>
     <div class="code">
       <div><span class="lab">초대 코드</span><b id="eCode" class="mono"></b></div>
       <button type="button" class="btn sm" id="eCopy">복사</button>
@@ -108,6 +157,7 @@
 <script src="game.js"></script>
 <script src="fx.js"></script>
 <script src="extras.js"></script>
+<script src="extras2.js"></script>
 <script src="games2.js"></script>
 <script src="overlay.js"></script>
 </body>

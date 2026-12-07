@@ -1,7 +1,7 @@
 {
   "name": "edgebuds",
   "productName": "Edgebuds",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "화면 가장자리에 친구들이 사는 메신저",
   "main": "main.js",
   "author": "Peter Yoon",

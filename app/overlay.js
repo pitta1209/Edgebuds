@@ -14,7 +14,7 @@
   let moveMode = load('eb_move', 'walk') === 'still' ? 'still' : 'walk';
   let draggingAny = false;
   let gameStill = false;
-  let extras = null, games2 = null;
+  let extras = null, games2 = null, extras2 = null;
   let unlocked = load('eb_unlocked', []);
   if (!Array.isArray(unlocked)) unlocked = [];
   const isLocked = (k) => !!(ANIMALS[k] && ANIMALS[k].locked && !unlocked.includes(k));
@@ -58,6 +58,7 @@
       if (rec.noClick) { rec.noClick = false; return; }
       if (isMe) { togglePanel(); return; }
       if (games2 && games2.intercept(rec)) return;
+      if (extras2 && extras2.friendPick(rec)) return;
       if (extras) extras.friendClick(rec, () => throwTo(rec.id)); else throwTo(rec.id);
     });
     if (isMe) b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (extras) extras.openEmoteMenu(); });
@@ -95,8 +96,16 @@
       rec.el.addEventListener('mouseleave', () => { rec.walker.hover = false; });
       window.EB_WALK.draggable(rec, {
         ground: () => window.innerHeight,
-        onStart: () => { draggingAny = true; eb.setIgnore(false); },
-        onEnd: () => { draggingAny = false; if (rec.me && extras) extras.onMyDrop(); }
+        onStart: () => {
+          draggingAny = true; eb.setIgnore(false);
+          if (rec.me && rec.walker.wasRiding) { rec.walker.wasRiding = false; if (room && connected) room.emit({ t: 'stack', on: null }); }
+        },
+        onEnd: () => {
+          draggingAny = false;
+          if (!rec.me) return;
+          if (extras2 && extras2.tryStack()) return;
+          if (extras) extras.onMyDrop();
+        }
       });
     } else if (rec.walker.animal !== rec.animal) rec.walker.setAnimal(rec.animal);
     rec.walker.setPx(PX);
@@ -174,6 +183,7 @@
       if (k < 1) requestAnimationFrame(step);
       else {
         it.remove();
+        if (extras2 && extras2.onItemLand(from, to, item)) return;
         to.el.classList.remove('hit'); void to.el.offsetWidth; to.el.classList.add('hit'); if (to.walker) to.walker.hit(from.walker && from.walker.x > to.walker.x);
         setTimeout(() => to.el && to.el.classList.remove('hit'), 520);
       }
@@ -239,7 +249,8 @@
     if (!items.length) { logEl.innerHTML = '<li class="empty">아직 메시지가 없어요.<br>첫 인사를 보내보세요.</li>'; return; }
     logEl.innerHTML = items.map((m) => m.sys
       ? '<li class="sys">' + esc(m.text) + ' · <time>' + hhmm(m.ts) + '</time></li>'
-      : '<li class="' + (m.from === me.id ? 'mine' : '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time></span><span class="txt">' + esc(m.text) + '</span></li>').join('');
+      : '<li class="' + (m.from === me.id ? 'mine' : '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time></span><span class="txt">' +
+        (m.doodle && extras2 && extras2.validDoodle(m.doodle) ? '<span class="dlog">' + extras2.doodleSvg(m.doodle, 6) + '</span>' : esc(m.text)) + '</span></li>').join('');
     logEl.scrollTop = logEl.scrollHeight;
   }
 
@@ -272,6 +283,7 @@
     peers.set(p.id, rec);
     renderDock();
     if (extras) extras.onPresence(rec, p);
+    if (extras2) extras2.onPresence(rec, p, isNew && joinedAt && Date.now() - joinedAt > 4000);
     if (isNew && Date.now() - joinedAt > 4000) sysLog(rec.name + '님이 들어왔어요.');
   }
 
@@ -325,6 +337,9 @@
       case 'pet': case 'hug': case 'poke': case 'emote':
         if (extras) extras.onEvent(ev);
         break;
+      case 'follow': case 'stack': case 'gift': case 'doodle': case 'todo':
+        if (extras2) extras2.onEvent(ev);
+        break;
       case 'hreq': {
         const msgs = hist.filter((h) => !h.sys || h.mid).slice(-30);
         if (msgs.length) setTimeout(() => room && room.emit({ t: 'hres', to: ev.from, items: msgs }), 200 + Math.random() * 800);
@@ -334,7 +349,9 @@
         if (ev.to !== me.id || !Array.isArray(ev.items)) return;
         ev.items.slice(-30).forEach((m) => {
           if (m && m.mid && typeof m.ts === 'number' && typeof m.text === 'string') {
-            pushHist({ mid: String(m.mid), from: m.from, name: String(m.name || '').slice(0, 12), animal: ANIMALS[m.animal] ? m.animal : 'deer', text: m.text.slice(0, 80), ts: m.ts, sys: !!m.sys });
+            const h = { mid: String(m.mid), from: m.from, name: String(m.name || '').slice(0, 12), animal: ANIMALS[m.animal] ? m.animal : 'deer', text: m.text.slice(0, 80), ts: m.ts, sys: !!m.sys };
+            if (m.doodle && extras2 && extras2.validDoodle(m.doodle)) h.doodle = m.doodle;
+            pushHist(h);
           }
         });
         break;
@@ -414,6 +431,7 @@
     if (v === 'setup') { $('sName').value = profile.name || ''; renderPick($('sPick'), pickSetup, $('sPickName')); }
     if (v === 'settings') {
       if (extras) extras.bindSettings();
+      if (extras2) extras2.bindSettings();
       $('eName').value = me.name;
       $('eAway').checked = manualAway;
       $('eCode').textContent = group ? N.fmtCode(group.code) : '';
@@ -557,6 +575,7 @@
     peers.forEach(renderPal);
     manualAway = $('eAway').checked;
     store('eb_away', manualAway);
+    if (extras2) extras2.saveSettings();
     if (extras) extras.saveSettings();
     me.status = myStatus();
     renderPal(me);
@@ -577,7 +596,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd'));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad'));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
@@ -679,10 +698,39 @@
     unlock: unlockChar,
     addHearts: (n, why) => extras && extras.addHearts(n, why),
     played: () => extras && extras.addHearts(1, '게임 참여'),
-    showIcon: (r, rows, pal, ms) => extras && extras.showIcon(r, rows, pal, ms)
+    showIcon: (r, rows, pal, ms) => extras && extras.showIcon(r, rows, pal, ms),
+    heartsBurst: (r, n) => extras && extras.heartsBurst(r, n),
+    spendHearts: (n) => !!(extras && extras.spendHearts(n)),
+    grantAcc: (k) => extras && extras.grantAcc(k),
+    setExtra: (o) => {
+      const ex = me.extra || (me.extra = {});
+      let ch = false;
+      Object.keys(o).forEach((k) => { if (ex[k] !== o[k]) { ex[k] = o[k]; ch = true; } });
+      if (ch) { clearTimeout(api._ann); api._ann = setTimeout(announceMe, 300); }
+    },
+    pushDoodle: (rec, d) => pushHist({ mid: N.newId(), from: rec.id, name: rec.name, animal: rec.animal, text: '(그림 쪽지)', doodle: d, ts: Date.now() }),
+    dragging: (v) => { draggingAny = !!v; if (v) eb.setIgnore(false); },
+    menuAction: (a) => {
+      if (!extras2) return;
+      if (a === 'follow') extras2.startFollowPick();
+      else if (a === 'unfollow') extras2.stopFollow();
+      else if (a === 'snack') extras2.selfSnack();
+    }
   };
   extras = window.EB_EXTRAS.init(api);
+  extras2 = window.EB_EXTRAS2.init(api);
   games2 = window.EB_GAMES2.init(api);
+  // 패널 탭
+  const tabBtns = Array.from(document.querySelectorAll('.tabs [data-tab]'));
+  function showTab(name) {
+    tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    document.querySelectorAll('.tabp').forEach((p) => { p.hidden = p.dataset.tab !== name; });
+    extras2.onTab(name);
+    if (name === 'deco') extras.renderShop();
+    if (name === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }
+  }
+  tabBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  $('giftSend').addEventListener('click', () => extras2.sendGift());
   extras.renderStudyBtn();
   renderLog();
   if (group && group.code && profile.name) { joinGroup(); }

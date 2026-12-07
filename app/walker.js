@@ -66,8 +66,27 @@
       this.start('run', 8);
     }
     study(on) { if (on) { this.studying = true; this.start('study', 1e9); } else { this.studying = false; this.start('idle', 1); } }
+    // 줄줄이 따라가기: lead 는 앞사람 Walker (null 이면 그만)
+    followLead(lead) { this.lead = lead && lead !== this ? lead : null; if (this.lead && this.mode === 'ground') this.start('idle', 0.2); }
+    // 탑 쌓기: base 위에 올라탐
+    rideOn(base) {
+      if (!base || base === this) return;
+      let b = base; while (b.rider && b.rider !== this) b = b.rider;   // 이미 누가 타 있으면 맨 위로
+      if (this.rider === b) return;
+      this.base = b; b.rider = this;
+      this.mode = 'ride'; this.vx = this.vy = 0; this.spin = 0; this.el.classList.remove('held');
+      this.rideT = rand(10, 22); this.poke(-4);
+    }
+    leaveRide(vx, vy) {
+      if (this.base && this.base.rider === this) this.base.rider = null;
+      this.base = null; this.mode = 'air'; this.vx = vx || rand(-160, 160); this.vy = vy || rand(220, 340); this.spin = this.vx;
+      if (this.rider) this.rider.leaveRide();
+    }
+    level() { let n = 0, b = this.base; while (b) { n++; b = b.base; } return n; }
+    bodyH() { const b = this.el.querySelector('.body'); return b ? b.offsetHeight : 48; }
+    eat() { if (this.mode === 'ground' || this.mode === 'ride') this.start('eat', 1.4); }
     emote(kind) {
-      const map = { angry: ['angry', 1.6], sleepy: ['nap', 4], happy: ['dance', 2.4], sad: ['sad', 3], love: ['cheer', 1.4] };
+      const map = { angry: ['angry', 1.6], sleepy: ['nap', 4], happy: ['dance', 2.4], sad: ['sad', 3], love: ['cheer', 1.4], water: ['eat', 1.6], stretch: ['cheer', 2.2], hungry: ['sad', 2] };
       const m = map[kind]; if (!m || this.mode !== 'ground') return;
       if (m[0] === 'angry') { this.charge(true); setTimeout(() => { this.charge(false); }, 1500); return; }
       this.start(m[0], m[1]);
@@ -89,7 +108,7 @@
     }
 
     // ---------- 외부 조작 ----------
-    grab() { this.mode = 'held'; this.vx = this.vy = 0; this.spin = 0; this.el.classList.add('held'); this.poke(4); }
+    grab() { this.wasRiding = !!this.base; if (this.base && this.base.rider === this) this.base.rider = null; this.base = null; if (this.rider) this.rider.leaveRide(); this.mode = 'held'; this.vx = this.vy = 0; this.spin = 0; this.el.classList.add('held'); this.poke(4); }
     dragTo(x, y) { this.x = x; this.y = Math.max(0, y); }
     release(vx, vy) {
       this.el.classList.remove('held');
@@ -106,6 +125,7 @@
     }
     hit(fromRight) {
       if (this.mode === 'held') return;
+      if (this.mode === 'ride') { this.leaveRide(fromRight ? -200 : 200, 300); return; }
       if (this.mode === 'wall') { this.leaveWall(rnd(240, 320), 180); return; }
       this.mode = 'air';
       this.vy = rnd(340, 460);
@@ -146,6 +166,7 @@
       if (this.mode === 'held') return f.held[Math.floor(this.ft * 8) % 2];
       if (this.mode === 'air') return (mad ? f.angryHeld : f.held)[Math.floor(this.ft * 10) % 2];
       if (mad && this.mode === 'ground') return f.angry;
+      if (this.mode === 'ride') return this.act === 'eat' ? (Math.floor(this.ft * 7) % 2 ? f.held[0] : f.idle) : (this.blinkT > 0 ? f.blink : f.idle);
       if (this.mode === 'wall') {
         if (this.act === 'climb') return f.walk[this.phase];
         return this.blinkT > 0 ? f.blink : f.idle;
@@ -160,6 +181,8 @@
         case 'hug': return f.blink;
         case 'melt': return f.blink;
         case 'study': return f.study;
+        case 'perch': case 'fish': return f.perch || f.sit;
+        case 'eat': return Math.floor(this.ft * 7) % 2 ? f.held[0] : f.idle;
         case 'run': return f.walk[this.phase];
         default: return this.blinkT > 0 ? f.blink : f.idle;
       }
@@ -186,6 +209,8 @@
       cl.toggle('lifted', this.mode === 'held' || this.mode === 'air');
       cl.toggle('onwall', this.mode === 'wall');
       cl.toggle('napping', this.act === 'nap' && this.mode === 'ground');
+      cl.toggle('fishing', this.act === 'fish' && this.mode === 'ground');
+      cl.toggle('riding', this.mode === 'ride');
       cl.toggle('angry', this.angryT > 0 || !!this.charging);
     }
 
@@ -193,7 +218,17 @@
     nextAct() {
       if (this.studying) return this.start('study', 1e9);
       if (this.away) return this.start('nap', 1e9);
+      if (this.lead) return this.start('idle', 0.3);
       if (root.EB_NIGHT && Math.random() < 0.35) return this.start('nap', rand(5, 10));
+      if (!this.still && root.EB_SPOT && Math.random() < 0.3) {
+        const sp = root.EB_SPOT(this);
+        if (sp) {
+          this.target = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, sp.x));
+          this.speed = this.floats ? 22 : 30; this.dir = this.target > this.x ? 1 : -1;
+          this.after = sp;
+          return this.start('walk', 30);
+        }
+      }
       if (this.still) return this.start('idle', rnd(2, 6));
       if (Math.random() < 0.45) {
         const b = this.bounds;
@@ -238,6 +273,23 @@
 
       if (this.mode === 'held') {
         this.rot = ease(this.rot, 0, 10, dt);
+        return;
+      }
+
+      if (this.mode === 'ride') {
+        const B = this.base;
+        if (!B || !B.el.isConnected || B.mode === 'air' || B.mode === 'held' || B.mode === 'wall') { this.leaveRide(); return; }
+        const lv = this.level();
+        this.x = B.x + (B.width() - this.width()) / 2;
+        this.y = B.y + B.bodyH() * 0.8;
+        this.rot = B.rot * 0.6 + Math.sin(this.ft * 2.2 + lv) * lv * 2.2;
+        this.dir = B.dir;
+        if (this.act === 'eat') { this.actT -= dt; if (this.actT <= 0) this.start('idle', 1); }
+        if (!this.hold && !this.hover) {
+          this.rideT -= dt;
+          if (lv >= 4 && Math.random() < dt * 0.15) this.rideT = 0;   // 너무 높으면 와르르
+          if (this.rideT <= 0) this.leaveRide();
+        }
         return;
       }
 
@@ -318,11 +370,22 @@
         this.rot = ease(this.rot, target, 9, dt);
         if (Math.abs(this.rot - target) < 0.5) this.rot = 0;
       }
-      if (this.x > maxX) this.x = maxX;
-      if (this.x < minX) this.x = minX;
+      if (this.act !== 'run') { if (this.x > maxX) this.x = maxX; if (this.x < minX) this.x = minX; }
       const busyAct = this.act === 'melt' || this.act === 'hug' || this.act === 'run';
       const paused = (this.hold && !busyAct) || (this.hover && !busyAct) || this.charging || this.landT > 0 || Math.abs(this.vx) > 8;
       if (paused) { this.walkV = ease(this.walkV, 0, 10, dt); return; }
+      if (this.lead && (this.act === 'idle' || this.act === 'walk')) {
+        const L = this.lead;
+        if (!L.el.isConnected) { this.lead = null; }
+        else {
+          const gap = Math.max(36, this.width() * 0.85);
+          const tx = L.x + (this.x <= L.x ? -gap : gap);
+          if (Math.abs(tx - this.x) > 4) {
+            this.target = tx; this.speed = Math.max(34, Math.abs(L.walkV) + 14); this.dir = tx > this.x ? 1 : -1;
+            if (this.act !== 'walk') this.start('walk', 30);
+          }
+        }
+      }
       this.actT -= dt;
       switch (this.act) {
         case 'walk': {
@@ -331,7 +394,10 @@
           const want = Math.sign(d) * Math.min(this.speed, Math.sqrt(2 * 60 * Math.abs(d)));
           this.walkV = ease(this.walkV, want, 5, dt);
           this.x += this.walkV * dt;
-          if (Math.abs(d) < 0.8 && Math.abs(this.walkV) < 3) { this.walkV = 0; this.actT = 0; }
+          if (Math.abs(d) < 0.8 && Math.abs(this.walkV) < 3) {
+            this.walkV = 0; this.actT = 0;
+            if (this.after) { const a = this.after; this.after = null; if (a.face) this.dir = a.face; this.start(a.act, a.dur); this.actEnd = a.onEnd || null; if (a.onStart) a.onStart(this); return; }
+          }
           if (this.ft > 0.16) { this.ft = 0; this.phase = (this.phase + 1) % 4; }
           break;
         }
@@ -357,13 +423,20 @@
         case 'melt':
           this.sq = ease(this.sq, -0.28, 6, dt);
           break;
+        case 'eat':
+          this.sq = ease(this.sq, -0.1 + Math.sin(this.ft * 14) * 0.05, 10, dt);
+          break;
         case 'spin': {
           const k = Math.min(1, 1 - this.actT / 0.9);
           this.rot = 360 * (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);   // 천천히 시작해 천천히 끝남
           break;
         }
       }
-      if (this.actT <= 0) { if (this.act === 'spin') this.rot = 0; this.nextAct(); }
+      if (this.actT <= 0) {
+        if (this.act === 'spin') this.rot = 0;
+        if (this.actEnd) { const f = this.actEnd; this.actEnd = null; f(this); }
+        this.nextAct();
+      }
     }
   }
 

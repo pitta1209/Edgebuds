@@ -297,6 +297,7 @@
       blink: mk('idle', 1, true),
       sit: mk('sit', 1, true),
       study: mk('study', 1, false),
+      perch: mk('sit', 1, false),
       held: [0, 1].map((p) => mk('held', p)),
       shadow: sprite(plain.rows, ink, spx),
       whale: isS ? false : !!A[k].float
@@ -316,8 +317,27 @@
     sleepy: { label: '졸림', rows: ['kkkk...', '..k....', '.k.....', 'kkkk.kk', '......k', '.....kk'] },
     happy: { label: '신남', rows: ['...kkk.', '...k.kk', '...k...', '.kkk...', '.kkk...'] },
     sad: { label: '슬픔', rows: ['...b...', '..bbb..', '.bbbbb.', '.bbwbb.', '..bbb..'] },
-    love: { label: '좋아', rows: ['.hh.hh.', 'hhhhhhh', 'hhhhhhh', '.hhhhh.', '..hhh..', '...h...'] }
+    love: { label: '좋아', rows: ['.hh.hh.', 'hhhhhhh', 'hhhhhhh', '.hhhhh.', '..hhh..', '...h...'] },
+    water: { label: '물', menu: false, rows: ['w...w', 'wbbbw', 'w...w', 'w...w', 'wwwww'] },
+    stretch: { label: '기지개', menu: false, rows: ['k.....k', '.k...k.', '..kkk..', '..kkk..', '.k...k.'] },
+    hungry: { label: '배고파', menu: false, rows: ['..ccc..', '.cdccc.', 'ccccdcc', 'cdccccc', '.cccdc.', '..ccc..'] }
   };
+  EMO_PAL.c = '#d9a05b'; EMO_PAL.d = '#5a3a1e';
+
+  // 바닥 가구, 케이크, 선물, 물고기, 덤불
+  const norm = (rows) => { const w = Math.max(...rows.map((r) => r.length)); return rows.map((r) => r.padEnd(w, '.')); };
+  const FURNI = {
+    plant: { label: '화분', price: 10, rows: norm(['..4.4...', '.444.4..', '..4444..', '...44...', '..7777..', '.777777.', '.777777.', '..7777..']) },
+    chair: { label: '의자', price: 12, rows: norm(['7.......', '7.......', '7.......', '77777777', '7......7', '7......7', '7......7']) },
+    fire: { label: '모닥불', price: 18, rows: norm(['....1.....', '...161....', '..16661...', '..16661...', '.7777777..', '77.7.7.77.']), alt: norm(['...1......', '...161....', '..16661...', '...6661...', '.7777777..', '77.7.7.77.']) },
+    tent: { label: '텐트', price: 25, rows: norm(['.......11.......', '......1111......', '.....111111.....', '....11133111....', '...1113333111...', '..111333333111..', '.11113333331111.', '1111133333311111']) },
+    pond: { label: '연못', price: 30, rows: norm(['...000000000000000000...', '.00099000000000000000..', '000000000009900000000000', '.0000000000000000000000.']) }
+  };
+  const CAKE = norm(['...1....', '...2....', '55555555', '88888888', '55555555', '88888888']);
+  const GIFT = norm(['..6..6..', '...66...', '11166111', '11166111', '66666666', '11166111', '11166111']);
+  const BUSH = norm(['....444..44...', '..444444444...', '.44444444444..', '4444444444444.', '44444444444444', '44444444444444', '.444444444444.', '..4444444444..']);
+  const FISH_ROWS = norm(['..fff..f', '.fffffff', 'fff3fff.', '.fffffff', '..fff..f']);
+  const FISH = [['붕어', '#c9a24a'], ['금붕어', '#f08a3c'], ['송사리', '#9ab3c9'], ['잉어', '#e5484d'], ['메기', '#6b5a48'], ['열대어', '#3fb3d0'], ['무지개송어', '#d87ab0'], ['황금잉어', '#ffd23f']];
   const RPS = {
     rock: { label: '바위', rows: ['..ooo..', '.oggggo', 'oggkggo', 'ogggkgo', '.oggggo', '..oooo.'] },
     scissors: { label: '가위', rows: ['k...k', '.k.k.', '..k..', 'rr.rr', 'rr.rr'] },
@@ -343,5 +363,7 @@
   });
   ANIMALS.sunmu = { label: SUNMU.label, rows: sunmuFrame('idle', 1), pal: SUNMU.pal, float: false, locked: true };
 
-  root.EB_SPRITES = { ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, sprite, compose, frames };
+  ITEMS.gift = { label: '선물', rows: GIFT.map((r) => r.replace(/1/g, 'R').replace(/6/g, 'Y')) };
+  ITEM_PAL.R = '#e5484d'; ITEM_PAL.Y = '#ffd23f';
+  root.EB_SPRITES = { ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
 })(typeof window !== 'undefined' ? window : globalThis);

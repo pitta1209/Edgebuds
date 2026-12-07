@@ -24,7 +24,7 @@
 
     // ---------- 내 정보 (접속 정보에 같이 실림) ----------
     function syncExtra() {
-      me.extra = { acc: equipped.join(','), sign, study: studyEnd > Date.now() ? studyEnd : 0 };
+      me.extra = Object.assign(me.extra || {}, { acc: equipped.join(','), sign, study: studyEnd > Date.now() ? studyEnd : 0 });
       applyAcc(me);
       renderTag(me);
       api.announce();
@@ -170,12 +170,15 @@
     // ---------- 감정 표현: 내 캐릭터 우클릭 ----------
     const menu = document.createElement('div');
     menu.className = 'emomenu'; menu.hidden = true; menu.setAttribute('role', 'menu');
-    menu.innerHTML = Object.entries(S().EMO).map(([k, e]) =>
-      '<button type="button" role="menuitem" data-e="' + k + '" title="' + e.label + '">' + S().sprite(e.rows, S().EMO_PAL, 3) + '<span>' + e.label + '</span></button>').join('');
+    const ACTIONS = [['follow', '따라가기'], ['unfollow', '그만 따라가기'], ['snack', '간식 먹기']];
+    menu.innerHTML = Object.entries(S().EMO).filter(([, e]) => e.menu !== false).map(([k, e]) =>
+      '<button type="button" role="menuitem" data-e="' + k + '" title="' + e.label + '">' + S().sprite(e.rows, S().EMO_PAL, 3) + '<span>' + e.label + '</span></button>').join('') +
+      '<div class="acts">' + ACTIONS.map(([k, l]) => '<button type="button" role="menuitem" data-a="' + k + '">' + l + '</button>').join('') + '</div>';
     document.body.appendChild(menu);
     menu.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       menu.hidden = true;
+      if (b.dataset.a) { if (api.menuAction) api.menuAction(b.dataset.a); return; }
       doEmote(me, b.dataset.e);
       api.emit({ t: 'emote', e: b.dataset.e });
     });
@@ -362,13 +365,16 @@
 
     // 시작
     syncExtra();
+    renderShop();
     renderSeason();
     checkWeather();
 
     return {
       onEvent, onPresence, onMyDrop, friendClick, openEmoteMenu, bindSettings, saveSettings, addHearts, showIcon,
       toggleStudy: () => (studyEnd ? stopStudy(false) : startStudy()),
-      renderStudyBtn, applyAcc, renderTag, attachPet,
+      renderStudyBtn, applyAcc, renderTag, attachPet, heartsBurst, renderShop,
+      spendHearts: (n) => { if (hearts < n) return false; hearts -= n; store('eb_hearts', hearts); renderShop(); return true; },
+      grantAcc: (k) => { if (S().ACC[k] && !owned.includes(k)) { owned.push(k); store('eb_owned', owned); renderShop(); } },
       get hearts() { return hearts; }
     };
   }

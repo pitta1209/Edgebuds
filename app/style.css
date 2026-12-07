@@ -227,3 +227,84 @@ input::placeholder{color:#9a9087}
 .shop button .pr{color:var(--muted)}
 .shop button.on{border:2px solid var(--ink);background:#fff6d6}
 .shop button.locked .ic{opacity:.6}
+
+/* ---------- 0.8: 탭 ---------- */
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:var(--paper2);border-radius:var(--rc);padding:3px}
+.tabs button{border:0;background:none;border-radius:8px;min-height:34px;font-size:13px;font-weight:700;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 0 var(--line2)}
+.tabp{display:flex;flex-direction:column;gap:12px;min-height:0;flex:1 1 auto;overflow:auto;margin:0 -4px;padding:0 4px}
+.chat>.tabs,.chat>.pf{flex:none}
+.tabp>*{flex:none}
+.tabp .log{flex:0 1 auto}
+.tabp[hidden]{display:none}
+.tabhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tabhead b{font-size:15px}
+/* 할 일 */
+.todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto}
+.todo li{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;background:#fff;border:1px solid var(--line)}
+.todo li label{flex:1;display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
+.todo li input{width:18px;height:18px;accent-color:var(--ink)}
+.todo li.done span{text-decoration:line-through;color:var(--muted)}
+.todo li.empty{display:block;text-align:center;color:var(--muted);font-size:13px;padding:18px 8px;background:none;border:0}
+.icon-btn.sm{width:28px;height:28px;min-width:28px;font-size:12px}
+/* 그림 쪽지 */
+.dpad{display:grid;aspect-ratio:16/12;border:2px solid var(--ink);border-radius:6px;background:#fff;overflow:hidden;touch-action:none;cursor:crosshair}
+.dpad i{display:block;border-right:1px solid #f1ece4;border-bottom:1px solid #f1ece4}
+.dtools{justify-content:space-between;align-items:center}
+.pens{display:flex;gap:6px;align-items:center}
+.pens button{width:30px;height:30px;border-radius:50%;border:2px solid var(--line2);background:var(--c)}
+.pens button[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:1px}
+.pens .eraser{width:auto;border-radius:15px;padding:0 10px;background:#fff;font-size:12px;font-weight:700}
+select{font:inherit;min-height:38px;border:1px solid var(--line2);border-radius:var(--rc);background:#fff;padding:0 8px;flex:1}
+.doodle{display:block;margin-bottom:3px;padding:3px;background:#fff;border:2px solid var(--ink);border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.doodle[hidden]{display:none}
+.dlog{display:inline-block;padding:3px;background:#fff;border:1px solid var(--line2);border-radius:6px;margin-top:2px}
+/* 꾸미기: 가구, 도감 */
+.dex{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.dx{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:8px;background:#fff;border:1px solid var(--line);font-size:11px;font-weight:600}
+.dx em{font-style:normal}
+.dx.no{color:var(--muted);background:var(--paper2)}
+/* 감정 메뉴 행동 */
+.emomenu{flex-wrap:wrap;max-width:320px}
+.emomenu .acts{flex-basis:100%;display:flex;gap:4px;border-top:1px solid var(--line);padding-top:4px}
+.emomenu .acts button{flex:1;min-height:34px;flex-direction:row;justify-content:center;background:var(--paper2)}
+/* 바닥 가구 */
+.floor{position:fixed;left:0;right:0;bottom:0;height:0;pointer-events:none}
+.furni{position:absolute;bottom:0;pointer-events:auto;cursor:grab;translate:0 0;filter:drop-shadow(0 2px 0 rgba(0,0,0,.12))}
+.furni:active{cursor:grabbing}
+.cake{position:absolute;bottom:calc(100% - 4px);right:-14px;pointer-events:none;animation:bob 1.6s ease-in-out infinite}
+.fx-p{position:absolute;border-radius:1px}
+/* 낚싯대 */
+.pal.fishing .body::after{content:"";position:absolute;left:-26px;top:-6px;width:30px;height:2px;background:#6b4a2c;transform-origin:right center;rotate:-28deg;animation:rod 2s ease-in-out infinite}
+.pal.fishing .body{position:relative}
+@keyframes rod{50%{rotate:-18deg}}
+/* 알림 칩 */
+.upd.remind{bottom:140px;background:#d9f2ff}
+/* 숨바꼭질 */
+.pal.hiding{opacity:0;pointer-events:none}
+.pal.me.hiding{opacity:.35}
+.bushes{position:fixed;left:0;right:0;bottom:0;height:0;z-index:4}
+.bush{position:absolute;bottom:0;translate:-50% 0;border:0;background:none;padding:0;cursor:pointer;transform-origin:bottom center}
+.bush.mine{filter:drop-shadow(0 0 0 #ffcf3f) drop-shadow(0 -2px 0 #ffcf3f)}
+.bush.rustle{animation:rustle .4s}
+.bush.open{opacity:.35;cursor:default}
+.bushes.done .bush{opacity:0;transition:opacity 1.2s}
+@keyframes rustle{25%{rotate:-6deg}75%{rotate:6deg}}
+/* 달리기 */
+.track{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}
+.track li{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.track li.mine .nm2{background:var(--acc);border-radius:4px;padding:0 4px}
+.lane{position:relative;height:30px;background:repeating-linear-gradient(90deg,#f3ede2 0 14px,#ebe3d5 14px 28px);border-radius:6px}
+.runner{position:absolute;left:0;top:1px;width:28px;height:28px;transition:left .15s linear}
+.goal{position:absolute;right:0;top:0;bottom:0;width:6px;background:repeating-linear-gradient(0deg,var(--ink) 0 5px,#fff 5px 10px)}
+.btn.wide{width:100%}
+.g-pad{min-height:48px;font-size:16px;touch-action:manipulation}
+/* 끝말잇기 */
+.wchain{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-weight:700;font-size:15px;margin-bottom:6px}
+.wchain span{padding:2px 8px;background:var(--paper2);border-radius:6px}
+.wchain span.now{background:var(--acc)}
+.wchain i{font-style:normal;color:var(--muted)}
+.wbar{height:5px;background:var(--paper2);border-radius:3px;overflow:hidden;margin-bottom:6px}
+.wbar i{display:block;height:100%;width:100%;background:var(--ink);transition:width .25s linear}
+.wform{margin:6px 0 2px}
+.wform input{flex:1;min-height:38px;border:1px solid var(--line2);border-radius:var(--rc);padding:0 10px}
