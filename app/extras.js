@@ -1,0 +1,377 @@
+// 친구랑 노는 기능 모음: 쓰다듬기, 포옹, 콕 찌르기, 감정 표현, 상태 팻말,
+// 하트와 꾸미기 상점, 같이 공부(뽀모도로), 날씨 연동, 계절 장식
+(function (root) {
+  const S = () => root.EB_SPRITES;
+  const PRICES = { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40 };
+  const SLOT = { santa: 'head', crown: 'head', ribbon: 'head', glasses: 'face', scarf: 'neck' };
+  const STUDY_MIN = 25;
+  const isDecember = () => new Date().getMonth() === 11;
+
+  function init(api) {
+    const { me, peers, $, load, store, esc, sysLog, bubble } = api;
+    let hearts = +load('eb_hearts', 0) || 0;
+    let owned = load('eb_owned', []); if (!Array.isArray(owned)) owned = [];
+    let equipped = load('eb_acc', []); if (!Array.isArray(equipped)) equipped = [];
+    let sign = String(load('eb_sign', '') || '').slice(0, 10);
+    let studyEnd = 0;
+    let weather = 'clear';
+    let weatherOn = !!load('eb_weather', false);
+    let seasonOn = load('eb_season', true) !== false;
+    const petCool = {};
+    const fx = $('fx');
+
+    if (isDecember() && !owned.includes('santa')) { owned.push('santa'); store('eb_owned', owned); }
+
+    // ---------- 내 정보 (접속 정보에 같이 실림) ----------
+    function syncExtra() {
+      me.extra = { acc: equipped.join(','), sign, study: studyEnd > Date.now() ? studyEnd : 0 };
+      applyAcc(me);
+      renderTag(me);
+      api.announce();
+    }
+    function accFor(rec) {
+      const base = rec.me ? equipped.join(',') : String((rec.extra && rec.extra.acc) || '');
+      const list = base.split(',').filter(Boolean);
+      if (weatherOn && weather === 'rain') list.push('umbrella');
+      if (weatherOn && weather === 'snow' && !list.includes('scarf')) list.push('scarf');
+      return list.join(',');
+    }
+    function applyAcc(rec) { if (rec.walker) rec.walker.setAcc(accFor(rec)); }
+
+    // 이름표 위 팻말 (공부 중이면 남은 시간)
+    function renderTag(rec) {
+      if (!rec.el) return;
+      let el = rec.el.querySelector('.sign');
+      if (!el) { el = document.createElement('span'); el.className = 'sign'; rec.el.insertBefore(el, rec.el.querySelector('.nm')); }
+      const ex = rec.me ? me.extra || {} : rec.extra || {};
+      const left = ex.study ? Math.ceil((ex.study - Date.now()) / 60000) : 0;
+      const text = left > 0 ? '공부 중 ' + left + '분' : (ex.sign || '');
+      el.textContent = text;
+      el.hidden = !text;
+      el.classList.toggle('studying', left > 0);
+      if (rec.walker) {
+        if (left > 0 && !rec.walker.studying) rec.walker.study(true);
+        if (left <= 0 && rec.walker.studying) rec.walker.study(false);
+      }
+    }
+
+    // ---------- 하트 ----------
+    function addHearts(n, why) {
+      if (!n) return;
+      hearts += n; store('eb_hearts', hearts);
+      api.toast('하트 +' + n + (why ? ' · ' + why : ''), 1600);
+      renderShop();
+    }
+
+    // ---------- 감정 표시 아이콘 ----------
+    function showIcon(rec, rows, pal, ms) {
+      if (!rec || !rec.el) return;
+      let e = rec.el.querySelector('.emo');
+      if (!e) { e = document.createElement('span'); e.className = 'emo'; rec.el.appendChild(e); }
+      e.innerHTML = S().sprite(rows, pal, 4);
+      e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+      clearTimeout(rec.emoT);
+      rec.emoT = setTimeout(() => e.classList.remove('on'), ms || 3000);
+    }
+    function heartsBurst(rec, n) {
+      if (!rec || !rec.el) return;
+      const b = rec.el.querySelector('.body').getBoundingClientRect(), L = fx.getBoundingClientRect();
+      for (let i = 0; i < (n || 5); i++) {
+        setTimeout(() => {
+          const h = document.createElement('div');
+          h.className = 'fx-heart';
+          h.innerHTML = S().sprite(S().ITEMS.heart.rows, S().ITEM_PAL, 2.5);
+          h.style.left = (b.left - L.left + b.width / 2 - 9 + (Math.random() * 30 - 15)) + 'px';
+          h.style.top = (b.top - L.top + 4) + 'px';
+          fx.appendChild(h);
+          h.animate([{ transform: 'translateY(0) scale(.5)', opacity: 1 }, { transform: 'translate(' + (Math.random() * 30 - 15) + 'px,-60px) scale(1.1)', opacity: 0 }],
+            { duration: 1000, easing: 'ease-out' }).onfinish = () => h.remove();
+        }, i * 120);
+      }
+    }
+
+    // ---------- 쓰다듬기: 친구 위에서 마우스를 좌우로 문지르기 ----------
+    function attachPet(rec) {
+      if (rec.me || rec._pet) return;
+      rec._pet = { meter: 0, lastX: 0, dir: 0 };
+      rec.el.addEventListener('pointermove', (e) => {
+        if (e.buttons) return;
+        const st = rec._pet, dx = e.clientX - st.lastX;
+        st.lastX = e.clientX;
+        if (Math.abs(dx) < 2) return;
+        const d = Math.sign(dx);
+        if (st.dir && d !== st.dir) {
+          st.meter += 0.22;
+          if (Math.random() < 0.5) heartsBurst(rec, 1);
+          if (rec.walker) rec.walker.melt();
+          if (st.meter >= 1) {
+            st.meter = 0;
+            const now = Date.now();
+            api.emit({ t: 'pet', to: rec.id });
+            heartsBurst(rec, 5);
+            if (!petCool[rec.id] || now - petCool[rec.id] > 30000) { petCool[rec.id] = now; addHearts(1, rec.name + ' 쓰다듬기'); }
+          }
+        }
+        st.dir = d;
+      });
+      rec.el.addEventListener('pointerleave', () => { rec._pet.meter = Math.max(0, rec._pet.meter - 0.3); });
+    }
+
+    // ---------- 포옹: 내 캐릭터를 친구 위에 놓으면 ----------
+    function onMyDrop() {
+      if (!me.el) return false;
+      const a = me.el.querySelector('.body').getBoundingClientRect();
+      let best = null, bestD = 1e9;
+      peers.forEach((p) => {
+        if (!p.el || !p.walker || p.walker.mode !== 'ground') return;
+        const b = p.el.querySelector('.body').getBoundingClientRect();
+        const overlap = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top - 30;
+        const d = Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2);
+        if (overlap && d < bestD) { best = p; bestD = d; }
+      });
+      if (!best) return false;
+      playHug(me, best);
+      api.emit({ t: 'hug', to: best.id });
+      addHearts(3, best.name + '랑 포옹');
+      return true;
+    }
+    function playHug(a, b) {
+      if (!a.walker || !b.walker) return;
+      a.walker.hugWith(b.walker);
+      setTimeout(() => heartsBurst(a, 4), 200);
+      setTimeout(() => heartsBurst(b, 4), 500);
+    }
+
+    // ---------- 콕 찌르기: 친구 더블클릭 ----------
+    let clickT = null, clickRec = null;
+    function friendClick(rec, single) {
+      if (clickRec === rec && clickT) {
+        clearTimeout(clickT); clickT = null; clickRec = null;
+        pokeTo(rec);
+        return;
+      }
+      clickRec = rec;
+      clickT = setTimeout(() => { clickT = null; clickRec = null; single(); }, 260);
+    }
+    function pokeTo(rec) {
+      api.emit({ t: 'poke', to: rec.id });
+      playPoke(me, rec);
+    }
+    function playPoke(from, to) {
+      if (!from.walker || !to.walker) return;
+      const w = from.walker.width();
+      const side = from.walker.x < to.walker.x ? -1 : 1;
+      from.walker.runTo(to.walker.x + side * w * 0.8, () => {
+        bubble(from, '콕!', 1200);
+        to.walker.hit(side > 0);
+      });
+    }
+
+    // ---------- 감정 표현: 내 캐릭터 우클릭 ----------
+    const menu = document.createElement('div');
+    menu.className = 'emomenu'; menu.hidden = true; menu.setAttribute('role', 'menu');
+    menu.innerHTML = Object.entries(S().EMO).map(([k, e]) =>
+      '<button type="button" role="menuitem" data-e="' + k + '" title="' + e.label + '">' + S().sprite(e.rows, S().EMO_PAL, 3) + '<span>' + e.label + '</span></button>').join('');
+    document.body.appendChild(menu);
+    menu.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      menu.hidden = true;
+      doEmote(me, b.dataset.e);
+      api.emit({ t: 'emote', e: b.dataset.e });
+    });
+    document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
+    function openEmoteMenu() {
+      const r = me.el.querySelector('.body').getBoundingClientRect();
+      menu.hidden = false;
+      const w = menu.offsetWidth;
+      menu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+      menu.style.top = Math.max(8, r.top - menu.offsetHeight - 40) + 'px';
+      api.focus();
+      const first = menu.querySelector('button'); if (first) first.focus();
+    }
+    function doEmote(rec, kind) {
+      const e = S().EMO[kind]; if (!e || !rec) return;
+      showIcon(rec, e.rows, S().EMO_PAL, 3200);
+      if (rec.walker) rec.walker.emote(kind);
+      if (kind === 'love') heartsBurst(rec, 4);
+    }
+
+    // ---------- 같이 공부 ----------
+    function startStudy() {
+      studyEnd = Date.now() + STUDY_MIN * 60000;
+      syncExtra();
+      sysLog(STUDY_MIN + '분 공부를 시작했어요. 친구들 화면에도 공부 중으로 보여요.', true);
+      renderStudyBtn();
+    }
+    function stopStudy(done) {
+      if (!studyEnd) return;
+      const finished = done && Date.now() >= studyEnd - 1000;
+      studyEnd = 0;
+      syncExtra();
+      if (finished) {
+        const together = Array.from(peers.values()).filter((p) => p.extra && p.extra.study && p.extra.study > Date.now() - 60000).length;
+        addHearts(5 + together * 2, together ? '친구 ' + together + '명이랑 같이 공부' : '공부 완료');
+        heartsBurst(me, 6);
+        if (me.walker) me.walker.start('cheer', 1.4);
+        sysLog('공부 ' + STUDY_MIN + '분 완료!' + (together ? ' 친구 ' + together + '명이 같이 했어요.' : ''), true);
+      }
+      renderStudyBtn();
+    }
+    function renderStudyBtn() {
+      const b = $('studyBtn'); if (!b) return;
+      b.textContent = studyEnd ? '공부 그만하기' : '공부 ' + STUDY_MIN + '분';
+      b.setAttribute('aria-pressed', String(!!studyEnd));
+    }
+
+    // ---------- 꾸미기 상점 ----------
+    function renderShop() {
+      const box = $('shop'); if (!box) return;
+      $('heartCount').textContent = String(hearts);
+      box.innerHTML = Object.keys(PRICES).map((k) => {
+        const a = S().ACC[k], has = owned.includes(k), on = equipped.includes(k);
+        const label = has ? (on ? '착용 중' : '착용') : PRICES[k] + '하트';
+        return '<button type="button" data-k="' + k + '" class="' + (on ? 'on' : '') + (has ? '' : ' locked') + '" aria-pressed="' + on + '">' +
+          '<span class="ic">' + S().sprite(a.rows, S().ACC_PAL, 3) + '</span><span class="nm3">' + a.label + '</span><span class="pr">' + label + '</span></button>';
+      }).join('');
+      box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.k;
+        if (!owned.includes(k)) {
+          if (hearts < PRICES[k]) { api.toast('하트가 ' + (PRICES[k] - hearts) + '개 더 필요해요', 1800); return; }
+          hearts -= PRICES[k]; owned.push(k); store('eb_hearts', hearts); store('eb_owned', owned);
+          api.toast(a(k) + ' 샀어요!', 1600);
+        }
+        if (equipped.includes(k)) equipped = equipped.filter((x) => x !== k);
+        else { equipped = equipped.filter((x) => SLOT[x] !== SLOT[k]); equipped.push(k); }
+        store('eb_acc', equipped);
+        syncExtra();
+        renderShop();
+      }));
+    }
+    const a = (k) => S().ACC[k].label;
+
+    // ---------- 날씨 ----------
+    let rainEl = null;
+    function setWeather(w, night) {
+      weather = w; root.EB_NIGHT = !!night;
+      [me].concat(Array.from(peers.values())).forEach(applyAcc);
+      if (rainEl) { rainEl.remove(); rainEl = null; }
+      if (!weatherOn || (w !== 'rain' && w !== 'snow')) return;
+      rainEl = document.createElement('div');
+      rainEl.className = 'fx-band ' + w;
+      const n = w === 'rain' ? 40 : 26;
+      for (let i = 0; i < n; i++) {
+        const d = document.createElement('i');
+        d.style.left = (Math.random() * 100) + '%';
+        rainEl.appendChild(d);
+        d.animate([{ transform: 'translateY(-20px)' }, { transform: 'translate(' + (w === 'snow' ? 20 : 0) + 'px,240px)' }],
+          { duration: (w === 'rain' ? 700 : 4000) + Math.random() * 600, iterations: Infinity, delay: -Math.random() * 4000 });
+      }
+      fx.appendChild(rainEl);
+    }
+    async function checkWeather() {
+      if (!weatherOn) { setWeather('clear', false); return; }
+      try {
+        const loc = await (await fetch('https://ipapi.co/json/')).json();
+        if (!loc || typeof loc.latitude !== 'number') throw new Error('loc');
+        const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.latitude.toFixed(2) + '&longitude=' + loc.longitude.toFixed(2) + '&current=weather_code,is_day';
+        const w = await (await fetch(url)).json();
+        const c = w && w.current ? w.current.weather_code : 0;
+        const kind = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95 ? 'rain' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : 'clear';
+        setWeather(kind, w.current && w.current.is_day === 0);
+        const t = $('weatherNow'); if (t) t.textContent = { rain: '지금 비', snow: '지금 눈', clear: '지금 맑음' }[kind] + (w.current.is_day === 0 ? ' · 밤' : '');
+      } catch (e) {
+        const t = $('weatherNow'); if (t) t.textContent = '날씨를 못 가져왔어요';
+      }
+    }
+
+    // ---------- 계절 장식 (12월: 눈 쌓인 바닥 + 산타 모자 무료) ----------
+    let seasonEl = null;
+    function renderSeason() {
+      if (seasonEl) { seasonEl.remove(); seasonEl = null; }
+      if (!seasonOn || !isDecember()) return;
+      seasonEl = document.createElement('div');
+      seasonEl.className = 'fx-season';
+      for (let i = 0; i < 14; i++) {
+        const d = document.createElement('i');
+        d.style.left = (Math.random() * 100) + '%';
+        seasonEl.appendChild(d);
+        d.animate([{ transform: 'translateY(-10px)', opacity: 0 }, { opacity: 1, offset: .1 }, { transform: 'translate(24px,180px)', opacity: 0 }],
+          { duration: 6000 + Math.random() * 4000, iterations: Infinity, delay: -Math.random() * 8000 });
+      }
+      fx.appendChild(seasonEl);
+    }
+
+    // ---------- 설정 화면 ----------
+    function bindSettings() {
+      const si = $('eSign'); if (si) si.value = sign;
+      const ws = $('eWeather'); if (ws) ws.checked = weatherOn;
+      const ss = $('eSeason'); if (ss) ss.checked = seasonOn;
+      renderShop();
+    }
+    function saveSettings() {
+      const si = $('eSign'); if (si) { sign = si.value.trim().slice(0, 10); store('eb_sign', sign); }
+      const ws = $('eWeather'); if (ws && ws.checked !== weatherOn) { weatherOn = ws.checked; store('eb_weather', weatherOn); checkWeather(); }
+      const ss = $('eSeason'); if (ss && ss.checked !== seasonOn) { seasonOn = ss.checked; store('eb_season', seasonOn); renderSeason(); }
+      syncExtra();
+    }
+
+    // ---------- 받은 이벤트 ----------
+    function onEvent(ev) {
+      const from = peers.get(ev.from);
+      const target = (id) => (id === me.id ? me : peers.get(id));
+      switch (ev.t) {
+        case 'pet': {
+          const to = target(ev.to); if (!to) return true;
+          heartsBurst(to, 4); if (to.walker) to.walker.melt();
+          if (to === me && from) sysLog(from.name + '님이 쓰다듬어 줬어요');
+          return true;
+        }
+        case 'hug': {
+          const to = target(ev.to); if (!from || !to) return true;
+          playHug(from, to);
+          if (to === me) { addHearts(3, from.name + '랑 포옹'); sysLog(from.name + '님이 안아줬어요'); }
+          return true;
+        }
+        case 'poke': {
+          const to = target(ev.to); if (!from || !to) return true;
+          playPoke(from, to);
+          if (to === me) sysLog(from.name + '님이 콕 찔렀어요');
+          return true;
+        }
+        case 'emote':
+          if (from) doEmote(from, ev.e);
+          return true;
+      }
+      return false;
+    }
+
+    function onPresence(rec, p) {
+      const ex = { acc: String(p.acc || '').slice(0, 80), sign: String(p.sign || '').slice(0, 10), study: +p.study || 0 };
+      rec.extra = ex;
+      applyAcc(rec);
+      renderTag(rec);
+      attachPet(rec);
+    }
+
+    // 1분마다 팻말 숫자, 공부 끝 확인
+    setInterval(() => {
+      if (studyEnd && Date.now() >= studyEnd) stopStudy(true);
+      renderTag(me); peers.forEach(renderTag);
+    }, 15000);
+    setInterval(checkWeather, 30 * 60000);
+
+    // 시작
+    syncExtra();
+    renderSeason();
+    checkWeather();
+
+    return {
+      onEvent, onPresence, onMyDrop, friendClick, openEmoteMenu, bindSettings, saveSettings, addHearts, showIcon,
+      toggleStudy: () => (studyEnd ? stopStudy(false) : startStudy()),
+      renderStudyBtn, applyAcc, renderTag, attachPet,
+      get hearts() { return hearts; }
+    };
+  }
+
+  root.EB_EXTRAS = { init };
+})(typeof window !== 'undefined' ? window : globalThis);

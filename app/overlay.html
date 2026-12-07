@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src wss: ws:; worker-src blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src wss: ws: https://ipapi.co https://api.open-meteo.com; worker-src blob:">
 <title>Edgebuds</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -45,6 +45,12 @@
       <span class="lab" id="itemsLab">던질 것</span>
       <div class="chips" id="items" role="radiogroup" aria-labelledby="itemsLab"></div>
     </div>
+    <div class="gmenu" id="gameMenu" hidden role="group" aria-label="게임 고르기">
+      <button type="button" class="btn sm" data-g="star">별 잡기</button>
+      <button type="button" class="btn sm" data-g="snow">눈싸움 대전</button>
+      <button type="button" class="btn sm" data-g="dodge">메테오 피하기</button>
+      <button type="button" class="btn sm" data-g="rps">가위바위보</button>
+    </div>
     <form id="send" class="composer">
       <input id="msg" maxlength="80" placeholder="메시지 입력" autocomplete="off" aria-label="메시지">
       <button class="btn primary" type="submit">보내기</button>
@@ -52,7 +58,8 @@
     <footer class="pf">
       <span id="conn" class="conn" role="status"></span>
       <label class="switch"><input type="checkbox" id="quiet" role="switch"><span class="track" aria-hidden="true"></span>조용 모드</label>
-      <button type="button" class="btn sm" id="gameBtn">별 잡기</button>
+      <button type="button" class="btn sm" id="studyBtn" aria-pressed="false">공부 25분</button>
+      <button type="button" class="btn sm" id="gameBtn" aria-expanded="false" aria-controls="gameMenu">게임</button>
       <button type="button" class="btn ghost sm" id="toSettings">설정</button>
     </footer>
   </div>
@@ -74,7 +81,12 @@
         <label><input type="radio" name="move" value="still">제자리에 있기</label>
       </div>
     </fieldset>
+    <label class="field"><span class="lab">상태 팻말 <em>캐릭터가 들고 다녀요 (10자)</em></span><input id="eSign" maxlength="10" placeholder="예: 시험기간" autocomplete="off"></label>
+    <div class="field"><span class="lab">꾸미기 <em>하트 <b id="heartCount">0</b>개</em></span><div class="shop" id="shop"></div>
+      <p class="sub">쓰다듬기, 포옹, 게임, 같이 공부로 하트를 모아요.</p></div>
     <label class="switch"><input type="checkbox" id="eAway" role="switch"><span class="track" aria-hidden="true"></span>자리 비움으로 표시</label>
+    <label class="switch"><input type="checkbox" id="eWeather" role="switch"><span class="track" aria-hidden="true"></span>날씨 연동 <span class="sub" id="weatherNow">(대략적인 위치 사용)</span></label>
+    <label class="switch"><input type="checkbox" id="eSeason" role="switch"><span class="track" aria-hidden="true"></span>계절 장식</label>
     <div class="code">
       <div><span class="lab">초대 코드</span><b id="eCode" class="mono"></b></div>
       <button type="button" class="btn sm" id="eCopy">복사</button>
@@ -95,6 +107,8 @@
 <script src="net.js"></script>
 <script src="game.js"></script>
 <script src="fx.js"></script>
+<script src="extras.js"></script>
+<script src="games2.js"></script>
 <script src="overlay.js"></script>
 </body>
 </html>

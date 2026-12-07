@@ -90,6 +90,10 @@
       parts: [F('l', rect(5, 10, 10, 11), false), F('n', [[7, 10], [8, 10]], false), X('o', [[3, 10], [12, 10]], false)] },
     hedgehog: { label: '고슴도치', pal: { b: '#8a6448', l: '#f3dcc0', n: '#2b2622' }, mouth: 'dot',
       parts: [P('b', [[3, 3], [5, 2], [7, 1], [8, 1], [10, 2], [12, 3], [2, 5], [13, 5], [1, 7], [14, 7]], false), F('l', rect(3, 8, 12, 13), false), F('n', [[7, 10]], false)] },
+    snowman: { label: '눈사람', locked: true, pal: { b: '#f7fbff', k: '#2b2622', y: '#ff8a3d', p: '#e5484d' }, mouth: 'none',
+      parts: [P('k', rect(5, 1, 10, 3), false), P('k', rect(4, 4, 11, 4), false), F('y', [[8, 10], [9, 10], [10, 10]], false), F('p', rect(2, 12, 13, 12), false), F('k', [[7, 13]], false)] },
+    dragon: { label: '꼬마 용', locked: true, pal: { b: '#7ed08f', l: '#e9f7c8', p: '#f6a646', t: '#f6d860' }, mouth: 'smile',
+      parts: [P('t', [[4, 2], [4, 3], [5, 3]]), P('p', [[7, 3], [8, 2]], false), P('p', [[0, 6], [1, 6], [0, 7]]), one(P('b', [[14, 12], [15, 11]])), F('l', rect(5, 11, 10, 13), false)] },
     tiger: { label: '호랑이', pal: { b: '#f6a646', l: '#fff4e2', k: '#3b2a20', p: '#fff4e2' }, mouth: 'cat',
       parts: [...EARS.bear('b', 'p'), F('k', [[7, 5], [8, 5], [7, 6], [8, 6]], false), F('k', [[2, 8], [3, 8], [2, 10]]), F('l', rect(5, 10, 10, 12), false)] }
   };
@@ -219,33 +223,106 @@
     return '<svg class="sp" viewBox="0 0 ' + w + ' ' + h + '" width="' + (w * px) + '" height="' + (h * px) + '" aria-hidden="true">' + r + '</svg>';
   }
 
+  // ---------- 꾸미기 소품 (프레임에 직접 그려서 걷기·앉기·뒤집기를 그대로 따라감) ----------
+  const ACC_PAL = { '1': '#e5484d', '2': '#ffffff', '3': '#2b2622', '4': '#3f9a74', '5': '#f48fb1', '6': '#ffd23f', '7': '#8b6440', '8': '#f6ecd8', '9': '#9ad0ff', '0': '#5aa0e8' };
+  const ACC = {
+    santa: { label: '산타 모자', slot: 'head', at: 'top', rows: ['......22.', '....11122', '..111111.', '.1111111.', '222222222'] },
+    crown: { label: '왕관', slot: 'head', at: 'top', rows: ['6.66.6', '666666', '616616'] },
+    ribbon: { label: '리본', slot: 'head', at: 'side', rows: ['55.55', '55355', '55.55'] },
+    glasses: { label: '선글라스', slot: 'face', at: 'eye', rows: ['3333333333', '3933..3933'] },
+    scarf: { label: '목도리', slot: 'neck', at: 'neck', rows: ['114411441144', '114411441144', '........11..'] },
+    umbrella: { label: '우산', slot: 'weather', at: 'over', rows: ['....000000....', '..0000000000..', '.000000000000.', '00000000000000', '......3.......', '......3.......'] }
+  };
+  const DESK = ['......8888......', '..777777777777..', '..7..........7..', '..7..........7..'];
+  const ANCH = { chick: { top: 6, eye: 10, neck: 13 }, frog: { top: 3, eye: 4, neck: 12 }, whale: { top: 5, eye: 5, neck: 10 }, mushroom: { top: 2, eye: 10, neck: 13 },
+    hedgehog: { top: 2, eye: 9, neck: 12 }, snowman: { top: 1, eye: 9, neck: 12 }, sunmu: { top: 2, eye: 11, neck: 16 } };
+  const PAD = 6;
+
   const cache = {};
-  function frames(k, px) {
+  function frames(k, px, acc) {
     if (!A[k] && k !== 'sunmu') k = 'deer';
-    const key = k + '@' + px;
+    const list = String(acc || '').split(',').filter((a) => ACC[a]);
+    const key = k + '@' + px + '@' + list.join(',');
     if (cache[key]) return cache[key];
-    if (k === 'sunmu') {
-      const spx = Math.max(2, Math.round(px) - 1) * (px < 2 ? px / 2 : 1);
-      const mk = (m, p, c) => sprite(sunmuFrame(m, p, c), SUNMU.pal, spx);
-      const ink = {}; Object.keys(SUNMU.pal).forEach((c) => { ink[c] = '#2b2622'; });
-      cache[key] = { walk: [0, 1, 2, 3].map((p) => mk('walk', p)), idle: mk('idle', 1), blink: mk('idle', 1, true), sit: mk('sit', 1, true),
-        held: [0, 1].map((p) => mk('held', p)), shadow: sprite(sunmuFrame('idle', 1), ink, spx), whale: false,
-        angry: sprite(sunmuFrame('idle', 1, false, true), SUNMU.pal, spx),
-        angryHeld: [0, 2].map((p) => sprite(sunmuFrame('walk', p, false, true), SUNMU.pal, spx)) };
-      return cache[key];
-    }
-    const mk = (mode, p, closed) => { const c = compose(k, mode, p, closed); return sprite(c.rows, c.pal, px); };
-    cache[key] = {
+    const isS = k === 'sunmu';
+    const spx = isS ? Math.max(2, Math.round(px) - 1) * (px < 2 ? px / 2 : 1) : px;
+    const an = Object.assign({ top: 4, eye: 9, neck: 12 }, ANCH[k] || {});
+    const base = (mode, p, closed, angry) => {
+      if (isS) {
+        const m = mode === 'study' ? 'sit' : mode;
+        const rows = sunmuFrame(m, p, closed, angry);
+        const off = m === 'idle' ? 1 : m === 'sit' ? 3 : 0;
+        return { rows, pal: SUNMU.pal, off };
+      }
+      const c = compose(k, mode === 'study' ? 'sit' : mode, p, closed);
+      const off = mode === 'walk' && (p === 0 || p === 2) ? -1 : (mode === 'sit' || mode === 'study') ? 1 : mode === 'held' ? -1 : 0;
+      return { rows: c.rows, pal: c.pal, off };
+    };
+    const stamp = (rows, art, x0, y0) => {
+      art.forEach((line, dy) => {
+        const y = y0 + dy; if (y < 0 || y >= rows.length) return;
+        let r = rows[y].split('');
+        for (let i = 0; i < line.length; i++) { const x = x0 + i; if (line[i] !== '.' && x >= 0 && x < r.length) r[x] = line[i]; }
+        rows[y] = r.join('');
+      });
+    };
+    const decorate = (b, mode) => {
+      let rows = b.rows.slice();
+      const W = rows[0].length, cx = W / 2;
+      if (mode === 'study') stamp(rows, DESK.map((l) => l.slice(0, W)), Math.floor((W - 16) / 2), rows.length - DESK.length);
+      if (!list.length) return rows;
+      const blank = '.'.repeat(W);
+      rows = Array(PAD).fill(blank).concat(rows);
+      const o = PAD + b.off;
+      list.forEach((a) => {
+        const art = ACC[a].rows, w = art[0].length, h = art.length;
+        let x0 = Math.round(cx - w / 2), y0;
+        switch (ACC[a].at) {
+          case 'top': y0 = an.top - h + 2; break;
+          case 'side': x0 = Math.round(cx + 1); y0 = an.top - 2; break;
+          case 'eye': y0 = an.eye - 1; break;
+          case 'neck': x0 = Math.round(cx - 6); y0 = an.neck; break;
+          case 'over': y0 = an.top - h - 1; break;
+        }
+        stamp(rows, art, x0, y0 + o);
+      });
+      return rows;
+    };
+    const mk = (mode, p, closed, angry) => { const b = base(mode, p, closed, angry); return sprite(decorate(b, mode), Object.assign({}, b.pal, ACC_PAL), spx); };
+    const plain = base('idle', 1);
+    const ink = {}; plain.rows.join('').split('').forEach((ch) => { ink[ch] = '#2b2622'; });
+    const f = {
       walk: [0, 1, 2, 3].map((p) => mk('walk', p)),
       idle: mk('idle', 1),
       blink: mk('idle', 1, true),
       sit: mk('sit', 1, true),
+      study: mk('study', 1, false),
       held: [0, 1].map((p) => mk('held', p)),
-      shadow: (() => { const c = compose(k, 'idle', 1); const ink = {}; c.rows.join('').split('').forEach((ch) => { ink[ch] = '#2b2622'; }); return sprite(c.rows, ink, px); })(),
-      whale: !!A[k].float
+      shadow: sprite(plain.rows, ink, spx),
+      whale: isS ? false : !!A[k].float
     };
-    return cache[key];
+    if (isS) {
+      f.angry = mk('idle', 1, false, true);
+      f.angryHeld = [0, 2].map((p) => mk('walk', p, false, true));
+    }
+    cache[key] = f;
+    return f;
   }
+
+  // 감정 표현 / 가위바위보 그림
+  const EMO_PAL = { r: '#e5484d', k: '#2b2622', b: '#5aa0e8', w: '#ffffff', y: '#ffd23f', h: '#ff5d73', g: '#a39a90', o: '#2b2622' };
+  const EMO = {
+    angry: { label: '화남', rows: ['..r.r..', '.rr.rr.', '.......', '.rr.rr.', '..r.r..'] },
+    sleepy: { label: '졸림', rows: ['kkkk...', '..k....', '.k.....', 'kkkk.kk', '......k', '.....kk'] },
+    happy: { label: '신남', rows: ['...kkk.', '...k.kk', '...k...', '.kkk...', '.kkk...'] },
+    sad: { label: '슬픔', rows: ['...b...', '..bbb..', '.bbbbb.', '.bbwbb.', '..bbb..'] },
+    love: { label: '좋아', rows: ['.hh.hh.', 'hhhhhhh', 'hhhhhhh', '.hhhhh.', '..hhh..', '...h...'] }
+  };
+  const RPS = {
+    rock: { label: '바위', rows: ['..ooo..', '.oggggo', 'oggkggo', 'ogggkgo', '.oggggo', '..oooo.'] },
+    scissors: { label: '가위', rows: ['k...k', '.k.k.', '..k..', 'rr.rr', 'rr.rr'] },
+    paper: { label: '보', rows: ['ooooo', 'owwwo', 'okkko', 'owwwo', 'okkko', 'ooooo'] }
+  };
 
   // 아이템
   const ITEMS = {
@@ -266,5 +343,5 @@
   });
   ANIMALS.sunmu = { label: SUNMU.label, rows: sunmuFrame('idle', 1), pal: SUNMU.pal, float: false, locked: true };
 
-  root.EB_SPRITES = { ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, sprite, compose, frames };
+  root.EB_SPRITES = { ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, sprite, compose, frames };
 })(typeof window !== 'undefined' ? window : globalThis);

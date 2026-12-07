@@ -94,7 +94,7 @@
 
     async announce() {
       if (!this.client || !this.client.connected || this.closed) return;
-      const body = await this.seal({ id: this.me.id, name: this.me.name, animal: this.me.animal, status: this.me.status, ts: Date.now() });
+      const body = await this.seal(Object.assign({}, this.me.extra || {}, { id: this.me.id, name: this.me.name, animal: this.me.animal, status: this.me.status, ts: Date.now() }));
       this.client.publish(this.presTopic, body, { retain: true, qos: 1 });
     }
 

@@ -13,6 +13,8 @@
   let PX = [2, 3, 4].includes(load('eb_size', 3)) ? load('eb_size', 3) : 3;
   let moveMode = load('eb_move', 'walk') === 'still' ? 'still' : 'walk';
   let draggingAny = false;
+  let gameStill = false;
+  let extras = null, games2 = null;
   let unlocked = load('eb_unlocked', []);
   if (!Array.isArray(unlocked)) unlocked = [];
   const isLocked = (k) => !!(ANIMALS[k] && ANIMALS[k].locked && !unlocked.includes(k));
@@ -54,8 +56,11 @@
       '<span class="nm"><i class="st" aria-hidden="true"></i><span class="t"></span></span><div class="body"></div>';
     b.addEventListener('click', () => {
       if (rec.noClick) { rec.noClick = false; return; }
-      if (isMe) togglePanel(); else throwTo(rec.id);
+      if (isMe) { togglePanel(); return; }
+      if (games2 && games2.intercept(rec)) return;
+      if (extras) extras.friendClick(rec, () => throwTo(rec.id)); else throwTo(rec.id);
     });
+    if (isMe) b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (extras) extras.openEmoteMenu(); });
     if (!isMe) {
       // 돌을 든 채로 꾹 누르면 메테오
       let lp = null;
@@ -91,12 +96,12 @@
       window.EB_WALK.draggable(rec, {
         ground: () => window.innerHeight,
         onStart: () => { draggingAny = true; eb.setIgnore(false); },
-        onEnd: () => { draggingAny = false; }
+        onEnd: () => { draggingAny = false; if (rec.me && extras) extras.onMyDrop(); }
       });
     } else if (rec.walker.animal !== rec.animal) rec.walker.setAnimal(rec.animal);
     rec.walker.setPx(PX);
     rec.walker.setAway(away);
-    rec.walker.still = moveMode === 'still';
+    rec.walker.still = moveMode === 'still' || (!!rec.me && gameStill);
     rec.el.classList.toggle('away', away);
     rec.el.querySelector('.t').textContent = rec.name;
     const st = away ? '자리 비움' : '온라인';
@@ -266,6 +271,7 @@
     rec.seen = Date.now();
     peers.set(p.id, rec);
     renderDock();
+    if (extras) extras.onPresence(rec, p);
     if (isNew && Date.now() - joinedAt > 4000) sysLog(rec.name + '님이 들어왔어요.');
   }
 
@@ -313,7 +319,11 @@
         break;
       }
       case 'game':
-        game.onEvent(ev);
+        if (ev.g) { if (games2) games2.onEvent(ev); }
+        else game.onEvent(ev);
+        break;
+      case 'pet': case 'hug': case 'poke': case 'emote':
+        if (extras) extras.onEvent(ev);
         break;
       case 'hreq': {
         const msgs = hist.filter((h) => !h.sys || h.mid).slice(-30);
@@ -346,7 +356,7 @@
       code: group.code,
       broker: load('eb_broker', null) || undefined, // 고급: 다른 MQTT 서버를 쓰려면 localStorage eb_broker
 
-      me: { id: me.id, name: me.name, animal: me.animal, status: me.status },
+      me: { id: me.id, name: me.name, animal: me.animal, status: me.status, extra: me.extra },
       on: {
         status: (kind, detail) => {
           setConn(kind, detail);
@@ -382,7 +392,7 @@
   }
 
   function announceMe() {
-    if (room) { room.me.name = me.name; room.me.animal = me.animal; room.me.status = me.status; room.announce(); }
+    if (room) { room.me.name = me.name; room.me.animal = me.animal; room.me.status = me.status; room.me.extra = me.extra; room.announce(); }
   }
 
   function updateMyStatus() {
@@ -403,6 +413,7 @@
     Object.entries(views).forEach(([k, el]) => { el.hidden = k !== v; });
     if (v === 'setup') { $('sName').value = profile.name || ''; renderPick($('sPick'), pickSetup, $('sPickName')); }
     if (v === 'settings') {
+      if (extras) extras.bindSettings();
       $('eName').value = me.name;
       $('eAway').checked = manualAway;
       $('eCode').textContent = group ? N.fmtCode(group.code) : '';
@@ -433,7 +444,8 @@
     if (!ANIMALS[state.value] || isLocked(state.value)) state.value = 'deer';
     box.innerHTML = Object.entries(ANIMALS).map(([k, a]) => {
       const lk = isLocked(k);
-      const lab = lk ? '잠김: 별 잡기에서 한 번 이기면 열려요' : a.label;
+      const how = { sunmu: '별 잡기', snowman: '눈싸움 대전', dragon: '메테오 피하기' }[k] || '게임';
+      const lab = lk ? '잠김: ' + how + '에서 한 번 이기면 열려요' : a.label;
       return '<button type="button" role="radio" class="' + (lk ? 'locked' : '') + '" aria-disabled="' + lk + '" aria-checked="' + (state.value === k) + '" tabindex="' + (state.value === k ? 0 : -1) + '" data-k="' + k + '" aria-label="' + lab + '" title="' + lab + '">' + (lk ? window.EB_SPRITES.frames(k, 2).shadow : window.EB_SPRITES.frames(k, 2).idle) + '</button>';
     }).join('');
     if (nameEl) nameEl.textContent = state.hint || ANIMALS[state.value].label;
@@ -441,7 +453,7 @@
     const btns = Array.from(box.querySelectorAll('button'));
     btns.forEach((b, i) => {
       b.addEventListener('click', () => {
-        if (isLocked(b.dataset.k)) { state.hint = '??? · 별 잡기에서 한 번 이기면 열려요'; renderPick(box, state, nameEl); return; }
+        if (isLocked(b.dataset.k)) { state.hint = '??? · ' + ({ sunmu: '별 잡기', snowman: '눈싸움 대전', dragon: '메테오 피하기' }[b.dataset.k] || '게임') + '에서 한 번 이기면 열려요'; renderPick(box, state, nameEl); return; }
         state.value = b.dataset.k; renderPick(box, state, nameEl); box.querySelector('[aria-checked=true]').focus();
       });
       b.addEventListener('keydown', (e) => {
@@ -545,6 +557,7 @@
     peers.forEach(renderPal);
     manualAway = $('eAway').checked;
     store('eb_away', manualAway);
+    if (extras) extras.saveSettings();
     me.status = myStatus();
     renderPal(me);
     announceMe();
@@ -593,6 +606,7 @@
     onPoint: (id) => cheer(id, 'cheer', 1.2),
     onEnd: (ids) => {
       ids.forEach((id) => cheer(id, 'dance', 3));
+      if (ids.includes(me.id) && extras) extras.addHearts(5, '별 잡기 우승');
       if (ids.includes(me.id) && !unlocked.includes('sunmu')) {
         unlocked.push('sunmu'); store('eb_unlocked', unlocked);
         setTimeout(() => {
@@ -602,19 +616,36 @@
       }
     }
   });
+  const gameMenu = $('gameMenu');
   $('gameBtn').addEventListener('click', () => {
-    if (!connected || !room) { sysLog('연결된 뒤에 게임을 열 수 있어요.'); return; }
-    if (game.active) return;
-    togglePanel(false);
-    game.start();
+    gameMenu.hidden = !gameMenu.hidden;
+    $('gameBtn').setAttribute('aria-expanded', String(!gameMenu.hidden));
   });
+  gameMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-g]'); if (!b) return;
+    if (!connected || !room) { sysLog('연결된 뒤에 게임을 열 수 있어요.'); return; }
+    if (game.active || (games2 && games2.active)) { game.toast('이미 게임이 진행 중이에요'); return; }
+    gameMenu.hidden = true;
+    togglePanel(false);
+    if (b.dataset.g === 'star') game.start(); else games2.start(b.dataset.g);
+  });
+  $('studyBtn').addEventListener('click', () => { if (extras) extras.toggleStudy(); });
+
+  function unlockChar(k, label) {
+    if (unlocked.includes(k)) return;
+    unlocked.push(k); store('eb_unlocked', unlocked);
+    setTimeout(() => {
+      game.toast('숨은 캐릭터 ' + label + '를 얻었어요!', 3500);
+      sysLog('숨은 캐릭터 ' + label + '를 얻었어요. 설정 > 캐릭터에서 고를 수 있어요.', true);
+    }, 1800);
+  }
 
   $('logo').innerHTML = window.EB_SPRITES.frames('deer', 1.5).idle;
 
   // ---------- 업데이트 ----------
   const chip = $('updChip');
   const verText = $('verText');
-  const showVer = () => { if (eb.version) eb.version().then((v) => { verText.textContent = '지금 버전 ' + (v || '?'); }); };
+  const showVer = () => { if (eb.version) eb.version().then((v) => { verText.textContent = '지금 버전 ' + (v || '?'); }).catch(() => {}); };
   showVer();
   chip.addEventListener('click', () => { if (chip.dataset.state === 'ready') eb.applyUpdate && eb.applyUpdate(); else chip.hidden = true; });
   $('checkUpd').addEventListener('click', () => { verText.textContent = '확인하는 중…'; eb.checkUpdate && eb.checkUpdate(); });
@@ -637,6 +668,22 @@
   // ---------- 시작 ----------
   renderItems();
   renderDock();
+  const api = {
+    me, peers, $, load, store, esc, sysLog, bubble, avatar, animateThrow,
+    emit: (ev) => { if (room && connected) room.emit(ev); },
+    announce: () => announceMe(),
+    toast: (t, ms) => game.toast(t, ms),
+    focus: () => eb.focus(),
+    setStill: (v) => { gameStill = !!v; if (me.walker) me.walker.still = moveMode === 'still' || gameStill; },
+    busy: () => game.active || (games2 && games2.active),
+    unlock: unlockChar,
+    addHearts: (n, why) => extras && extras.addHearts(n, why),
+    played: () => extras && extras.addHearts(1, '게임 참여'),
+    showIcon: (r, rows, pal, ms) => extras && extras.showIcon(r, rows, pal, ms)
+  };
+  extras = window.EB_EXTRAS.init(api);
+  games2 = window.EB_GAMES2.init(api);
+  extras.renderStudyBtn();
   renderLog();
   if (group && group.code && profile.name) { joinGroup(); }
   else { group = null; togglePanel(true); }

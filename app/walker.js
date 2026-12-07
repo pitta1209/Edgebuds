@@ -12,6 +12,7 @@
   const WALL_STICK = 900;    // 이보다 빠르게 벽에 부딪혀야 매달림
   const MAXV = 2600;
   const STEP = 1 / 120;      // 물리 계산 간격 (작게 쪼개서 부드럽게)
+  const rand = (a, b) => a + Math.random() * (b - a);
   const ease = (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt);   // a를 b로 부드럽게
 
   class Walker {
@@ -38,13 +39,39 @@
 
     setAnimal(animal) {
       this.animal = animal;
-      this.f = root.EB_SPRITES.frames(animal, this.px);
+      this.f = root.EB_SPRITES.frames(animal, this.px, this.acc);
       this.floats = this.f.whale;
       this.el.classList.toggle('whale', this.floats);
       this.shown = null;
       this.draw();
     }
     setPx(px) { if (px !== this.px) { this.px = px; this.setAnimal(this.animal); } }
+    setAcc(acc) { const a = String(acc || ''); if (a !== (this.acc || '')) { this.acc = a; this.setAnimal(this.animal); } }
+
+    // 특별 동작들
+    hugWith(other) {   // other: 다른 Walker
+      if (this.mode !== 'ground') { this.mode = 'ground'; this.y = 0; this.vy = 0; this.rot = 0; this.el.classList.remove('held'); }
+      const w = this.width();
+      const side = this.x <= other.x ? -1 : 1;
+      this.x = other.x + side * w * 0.72;
+      this.dir = -side; other.dir = side;
+      this.start('hug', 2.4); other.start('hug', 2.4);
+      this.poke(-3); other.poke(-3);
+    }
+    melt() { if (this.mode === 'ground') { this.start('melt', 1.6); } }
+    runTo(x, done) {
+      if (this.mode !== 'ground') { if (done) setTimeout(done, 600); return; }
+      this.target = x; this.speed = 150; this.dir = x > this.x ? 1 : -1;
+      this.onArrive = done || null;
+      this.start('run', 8);
+    }
+    study(on) { if (on) { this.studying = true; this.start('study', 1e9); } else { this.studying = false; this.start('idle', 1); } }
+    emote(kind) {
+      const map = { angry: ['angry', 1.6], sleepy: ['nap', 4], happy: ['dance', 2.4], sad: ['sad', 3], love: ['cheer', 1.4] };
+      const m = map[kind]; if (!m || this.mode !== 'ground') return;
+      if (m[0] === 'angry') { this.charge(true); setTimeout(() => { this.charge(false); }, 1500); return; }
+      this.start(m[0], m[1]);
+    }
     setAway(v) { if (this.away !== v) { this.away = v; if (v && this.mode === 'ground') this.start('nap', 1e9); else if (!v && this.act === 'nap') this.start('idle', rnd(0.5, 2)); } }
     start(act, t) { this.act = act; this.actT = t; this.ft = 0; this.phase = 0; }
     poke(amount) { this.sqv += amount; }   // 찌그러짐 자극
@@ -129,6 +156,11 @@
         case 'dance': return f.walk[this.phase];
         case 'cheer': return f.held[this.phase % 2];
         case 'nap': return f.sit;
+        case 'sad': return f.sit;
+        case 'hug': return f.blink;
+        case 'melt': return f.blink;
+        case 'study': return f.study;
+        case 'run': return f.walk[this.phase];
         default: return this.blinkT > 0 ? f.blink : f.idle;
       }
     }
@@ -150,7 +182,7 @@
       if (this.mode === 'wall') tx = this.side < 0 ? -w / 2 : this.bounds.W - w / 2;
       this.el.style.transform = 'translate(' + tx.toFixed(2) + 'px,' + (-ty).toFixed(2) + 'px) rotate(' + this.rot.toFixed(1) + 'deg)';
       const cl = this.el.classList;
-      cl.toggle('walking', this.mode === 'ground' && ((this.act === 'walk' && Math.abs(this.walkV) > 4) || this.act === 'dance'));
+      cl.toggle('walking', this.mode === 'ground' && ((this.act === 'walk' && Math.abs(this.walkV) > 4) || this.act === 'dance' || this.act === 'run' || this.act === 'study'));
       cl.toggle('lifted', this.mode === 'held' || this.mode === 'air');
       cl.toggle('onwall', this.mode === 'wall');
       cl.toggle('napping', this.act === 'nap' && this.mode === 'ground');
@@ -159,7 +191,9 @@
 
     // ---------- 행동 고르기 ----------
     nextAct() {
+      if (this.studying) return this.start('study', 1e9);
       if (this.away) return this.start('nap', 1e9);
+      if (root.EB_NIGHT && Math.random() < 0.35) return this.start('nap', rand(5, 10));
       if (this.still) return this.start('idle', rnd(2, 6));
       if (Math.random() < 0.45) {
         const b = this.bounds;
@@ -286,7 +320,8 @@
       }
       if (this.x > maxX) this.x = maxX;
       if (this.x < minX) this.x = minX;
-      const paused = this.hold || this.hover || this.charging || this.landT > 0 || Math.abs(this.vx) > 8;
+      const busyAct = this.act === 'melt' || this.act === 'hug' || this.act === 'run';
+      const paused = (this.hold && !busyAct) || (this.hover && !busyAct) || this.charging || this.landT > 0 || Math.abs(this.vx) > 8;
       if (paused) { this.walkV = ease(this.walkV, 0, 10, dt); return; }
       this.actT -= dt;
       switch (this.act) {
@@ -308,6 +343,19 @@
           break;
         case 'look':
           if (this.ft > 0.5) { this.ft = 0; this.dir *= -1; }
+          break;
+        case 'run': {
+          const d = this.target - this.x, step = this.speed * dt;
+          if (Math.abs(d) <= step) { this.x = this.target; this.actT = 0; const cb = this.onArrive; this.onArrive = null; if (cb) cb(); }
+          else this.x += Math.sign(d) * step;
+          if (this.ft > 0.08) { this.ft = 0; this.phase = (this.phase + 1) % 4; }
+          break;
+        }
+        case 'hug':
+          this.sq = ease(this.sq, -0.06 + Math.sin(this.ft * 9) * 0.05, 12, dt);
+          break;
+        case 'melt':
+          this.sq = ease(this.sq, -0.28, 6, dt);
           break;
         case 'spin': {
           const k = Math.min(1, 1 - this.actT / 0.9);
