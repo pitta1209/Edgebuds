@@ -71,7 +71,7 @@
     // 탑 쌓기: base 위에 올라탐
     rideOn(base) {
       if (!base || base === this) return;
-      let b = base; while (b.rider && b.rider !== this) b = b.rider;   // 이미 누가 타 있으면 맨 위로
+      let b = base; while (b.rider && b.rider !== this && b.rider.base === b && b.rider.mode === 'ride') b = b.rider;   // 이미 누가 타 있으면 맨 위로
       if (this.rider === b) return;
       this.base = b; b.rider = this;
       this.mode = 'ride'; this.vx = this.vy = 0; this.spin = 0; this.el.classList.remove('held');
@@ -92,7 +92,8 @@
       this.start(m[0], m[1]);
     }
     setAway(v) { if (this.away !== v) { this.away = v; if (v && this.mode === 'ground') this.start('nap', 1e9); else if (!v && this.act === 'nap') this.start('idle', rnd(0.5, 2)); } }
-    start(act, t) { this.act = act; this.actT = t; this.ft = 0; this.phase = 0; }
+    // 다른 행동이 끼어들면 가구 예약(after)과 끝 콜백(actEnd)은 버려요
+    start(act, t) { this.act = act; this.actT = t; this.ft = 0; this.phase = 0; this.after = null; this.actEnd = null; }
     poke(amount) { this.sqv += amount; }   // 찌그러짐 자극
 
     // 공격 모션 (순무 메테오): 꾹 누르는 동안 화나서 부들부들, 놓으면 펄쩍 뛰었다 쿵
@@ -225,8 +226,9 @@
         if (sp) {
           this.target = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, sp.x));
           this.speed = this.floats ? 22 : 30; this.dir = this.target > this.x ? 1 : -1;
+          this.start('walk', 30);
           this.after = sp;
-          return this.start('walk', 30);
+          return;
         }
       }
       if (this.still) return this.start('idle', rnd(2, 6));
@@ -396,7 +398,8 @@
           this.x += this.walkV * dt;
           if (Math.abs(d) < 0.8 && Math.abs(this.walkV) < 3) {
             this.walkV = 0; this.actT = 0;
-            if (this.after) { const a = this.after; this.after = null; if (a.face) this.dir = a.face; this.start(a.act, a.dur); this.actEnd = a.onEnd || null; if (a.onStart) a.onStart(this); return; }
+            // 가구 바로 옆에 도착했을 때만 그 행동 (끝에 걸려 못 갔으면 그냥 쉬기)
+            if (this.after) { const a = this.after; this.after = null; if (Math.abs(this.x - a.x) < 14) { if (a.face) this.dir = a.face; this.start(a.act, a.dur); this.actEnd = a.onEnd || null; if (a.onStart) a.onStart(this); return; } }
           }
           if (this.ft > 0.16) { this.ft = 0; this.phase = (this.phase + 1) % 4; }
           break;

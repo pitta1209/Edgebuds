@@ -1,19 +1,20 @@
 {
-  "version": "0.8.0",
+  "version": "1.0.0",
   "shell": 1,
-  "date": "2026-12-07T05:08:39.390Z",
+  "date": "2026-12-08T20:33:45.514Z",
   "files": {
-    "extras.js": "1f69276a22788dc17526ae075f15fe0b704efe605740d53baa7a7b90af47db8c",
-    "extras2.js": "2ad4d0ca7890bc0f6556a6089f58ab95ffed676317dc8094378c73ae32f3707f",
+    "achieve.js": "639eb96be3c61f091d4452f67b87da4b3812bd4b885b6287b2ba6353cd017c64",
+    "extras.js": "6920e658040eab9c166987fb780f2399619010187e8908c3fee413b79ca43c57",
+    "extras2.js": "0e7db16a577cd83ef5b211f6ffbc618ec0785665554c6f1becc82daf9934908e",
     "fx.js": "5021a4e4c0e58b0817dc6bc2d36129b005424cdba45eb8d08512c9d8d1559324",
     "game.js": "da61b73240fc627ac9079a1878ae0ecc352106254a16e483c3abc236ecfa9b9f",
-    "games2.js": "4d1b0f7808868103ea8c40514e26c412fd655557c5802e771dd956ba90090162",
+    "games2.js": "f543a9bd312266423eacd2cbfa3ee163abe781a50217d8d38b7d2a84258d04ef",
     "net.js": "c2797ceb47cc2be140c2904342e046089bd59429479df1df7111bb8816d385fb",
-    "overlay.html": "c4380b52b7aaa67a445de288aea0fc1ed20350e52acc343aaa618ce179d52cca",
-    "overlay.js": "a6fea3ed89e4cfbcd14190af614715fc30a6ef2d2c662489f7b5fac23f4804df",
+    "overlay.html": "ca5345cff3ba6e6db25fc748a4a3d0f4c73b995d6228c02cebc1e5c41709807f",
+    "overlay.js": "141a712990232f94682477bc231e1538c3238d7c606886ea553660bd2eb8587c",
     "sprites.js": "f9bc7a49d5b6e2d70ec5a5d3739ad0f65b6ec005f509ef5691ba06b5673614ec",
-    "style.css": "c9ccef3e72cf09cc36ff079319f8bc0ea39c79ad91b9a8989472b1deadda8ab8",
+    "style.css": "f21d478c69870d118e092a9ac4b139c132b8b4d1739f90ead98186015fb842cc",
     "vendor/mqtt.min.js": "75edc7f9be6a86d5ed6e6dcb76037df682b289fa5db2cd2d927a61608f95b546",
-    "walker.js": "b74b4350b130f43a0c7fcbdf8ab024ad7afdc48a450c32565ff19fb579f2bfc4"
+    "walker.js": "348b59ef9d70cd1d3ca2dd234aac4c275cc716171b60bb5882195cd63f2d33d8"
   }
 }

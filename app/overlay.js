@@ -17,7 +17,10 @@
   let extras = null, games2 = null, extras2 = null;
   let unlocked = load('eb_unlocked', []);
   if (!Array.isArray(unlocked)) unlocked = [];
-  const isLocked = (k) => !!(ANIMALS[k] && ANIMALS[k].locked && !unlocked.includes(k));
+  const ACH = window.EB_ACH;
+  const isLocked = (k) => !!(ANIMALS[k] && (ANIMALS[k].locked || ACH.needs(k)) && !unlocked.includes(k));
+  // 업적 도입 전부터 쓰던 캐릭터는 그대로 쓸 수 있게
+  { const pa = (load('eb_profile', null) || {}).animal; if (pa && ACH.REQ[pa] && !unlocked.includes(pa)) { unlocked.push(pa); store('eb_unlocked', unlocked); } }
   const myItems = () => (me.animal === 'sunmu' ? ['heart', 'rock', 'cookie'] : ['heart', 'snow', 'cookie']);
   const MAX_MEMBERS = 12;
 
@@ -98,7 +101,8 @@
         ground: () => window.innerHeight,
         onStart: () => {
           draggingAny = true; eb.setIgnore(false);
-          if (rec.me && rec.walker.wasRiding) { rec.walker.wasRiding = false; if (room && connected) room.emit({ t: 'stack', on: null }); }
+          // 내가 집혀 나가면 친구들 화면에서도 내 위에 쌓인 애들이 와르르
+          if (rec.me && room && connected) { room.emit({ t: 'stack', on: null }); rec.walker.wasRiding = false; }
         },
         onEnd: () => {
           draggingAny = false;
@@ -133,12 +137,42 @@
     lastT = t;
     const maxW = window.innerWidth, maxH = window.innerHeight;
     const all = [me].concat(Array.from(peers.values()));
+    if (t - (loop.lastFix || 0) > 1000) { loop.lastFix = t; all.forEach((r) => rescue(r, maxW, maxH)); }
     all.forEach((r) => {
       if (!r.walker) return;
       r.walker.hold = !!(r.me && panelOpen);
       r.walker.tick(reduceMotion ? 0 : dt, 8, maxW - r.walker.width() - 8, maxH - 160, maxW);
     });
     requestAnimationFrame(loop);
+
+  // 캐릭터가 화면 밖이나 엉뚱한 상태에 갇히면 1초 안에 다시 보이게 되돌려요
+  function rescue(r, maxW, maxH) {
+    const w = r.walker; if (!w || !r.el) return;
+    if (!r.el.isConnected) dock.appendChild(r.el);
+    const lim = maxW - w.width() - 8;
+    const bad = !isFinite(w.x) || !isFinite(w.y) || w.x < -40 || w.x > lim + 40 || w.y < -5 || w.y > maxH - 40;
+    if (w.mode === 'ride' && (!w.base || !w.base.el || !w.base.el.isConnected)) { w.leaveRide(0, 200); return; }
+    if (r.el.classList.contains('hiding') && !(games2 && games2.active)) r.el.classList.remove('hiding');
+    if (w.mode === 'held' && !draggingAny) w.release(0, 0);
+    if (!bad) { w.offT = 0; return; }
+    if (w.act === 'run' && w.mode === 'ground' && (w.offT = (w.offT || 0) + 1) < 4) return;   // 달려 들어오는 중은 잠깐 봐줘요
+    w.offT = 0;
+    if (w.base && w.base.rider === w) w.base.rider = null;
+    w.base = null; w.mode = 'air'; w.vx = 0; w.vy = 0;
+    w.x = Math.max(8, Math.min(lim, isFinite(w.x) ? w.x : maxW / 2));
+    w.y = Math.max(0, Math.min(maxH * 0.5, isFinite(w.y) ? w.y : 0));
+    w.start('idle', 1);
+  }
+  window.__ebRescueAll = () => {
+    const maxW = window.innerWidth;
+    [me].concat(Array.from(peers.values())).forEach((r, i, a) => {
+      const w = r.walker; if (!w) return;
+      if (w.base && w.base.rider === w) w.base.rider = null;
+      w.base = null; w.rider = null; w.lead = null; w.mode = 'air'; w.vx = 0; w.vy = 120;
+      w.x = (maxW - 120) * (i + 1) / (a.length + 1); w.y = 60; w.start('idle', 1);
+      if (r.el) { r.el.classList.remove('hiding', 'held'); if (!r.el.isConnected) dock.appendChild(r.el); }
+    });
+  };
   }
   requestAnimationFrame(loop);
 
@@ -222,6 +256,7 @@
     if (!connected) { sysLog('연결이 안 돼서 던지지 못했어요.'); return; }
     animateThrow(me, to, curItem);
     room.emit({ t: 'throw', to: id, item: curItem });
+    ACH.bump('throw');
     sysLog(me.name + ' → ' + to.name + ' ' + ITEMS[curItem].label, true);
   }
 
@@ -246,7 +281,7 @@
   const avatar = (k) => window.EB_SPRITES.frames(ANIMALS[k] ? k : 'deer', 1.5).idle;
   function renderLog() {
     const items = hist.slice(-80);
-    if (!items.length) { logEl.innerHTML = '<li class="empty">아직 메시지가 없어요.<br>첫 인사를 보내보세요.</li>'; return; }
+    if (!items.length) { logEl.innerHTML = '<li class="empty"><b>첫 인사를 보내보세요</b><span>캐릭터를 끌어서 던지기 · 친구 위에서 문지르면 쓰다듬기<br>친구 두 번 클릭은 콕 찌르기 · 내 캐릭터 우클릭은 감정 표현<br>친구 캐릭터를 누르면 아래에서 고른 걸 던져요</span></li>'; return; }
     logEl.innerHTML = items.map((m) => m.sys
       ? '<li class="sys">' + esc(m.text) + ' · <time>' + hhmm(m.ts) + '</time></li>'
       : '<li class="' + (m.from === me.id ? 'mine' : '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time></span><span class="txt">' +
@@ -292,6 +327,7 @@
     if (!rec) return;
     rec.el && rec.el.remove();
     peers.delete(id);
+    if (games2) games2.peerLeft(id);
     renderDock();
     sysLog(rec.name + '님이 나갔어요.');
   }
@@ -337,7 +373,7 @@
       case 'pet': case 'hug': case 'poke': case 'emote':
         if (extras) extras.onEvent(ev);
         break;
-      case 'follow': case 'stack': case 'gift': case 'doodle': case 'todo':
+      case 'follow': case 'stack': case 'gift': case 'doodle': case 'todo': case 'nag':
         if (extras2) extras2.onEvent(ev);
         break;
       case 'hreq': {
@@ -462,8 +498,7 @@
     if (!ANIMALS[state.value] || isLocked(state.value)) state.value = 'deer';
     box.innerHTML = Object.entries(ANIMALS).map(([k, a]) => {
       const lk = isLocked(k);
-      const how = { sunmu: '별 잡기', snowman: '눈싸움 대전', dragon: '메테오 피하기' }[k] || '게임';
-      const lab = lk ? '잠김: ' + how + '에서 한 번 이기면 열려요' : a.label;
+      const lab = lk ? '잠김: ' + ACH.hint(k) : a.label;
       return '<button type="button" role="radio" class="' + (lk ? 'locked' : '') + '" aria-disabled="' + lk + '" aria-checked="' + (state.value === k) + '" tabindex="' + (state.value === k ? 0 : -1) + '" data-k="' + k + '" aria-label="' + lab + '" title="' + lab + '">' + (lk ? window.EB_SPRITES.frames(k, 2).shadow : window.EB_SPRITES.frames(k, 2).idle) + '</button>';
     }).join('');
     if (nameEl) nameEl.textContent = state.hint || ANIMALS[state.value].label;
@@ -471,7 +506,7 @@
     const btns = Array.from(box.querySelectorAll('button'));
     btns.forEach((b, i) => {
       b.addEventListener('click', () => {
-        if (isLocked(b.dataset.k)) { state.hint = '??? · ' + ({ sunmu: '별 잡기', snowman: '눈싸움 대전', dragon: '메테오 피하기' }[b.dataset.k] || '게임') + '에서 한 번 이기면 열려요'; renderPick(box, state, nameEl); return; }
+        if (isLocked(b.dataset.k)) { state.hint = '??? · ' + ACH.hint(b.dataset.k); renderPick(box, state, nameEl); return; }
         state.value = b.dataset.k; renderPick(box, state, nameEl); box.querySelector('[aria-checked=true]').focus();
       });
       b.addEventListener('keydown', (e) => {
@@ -534,6 +569,7 @@
     pushHist({ mid, from: me.id, name: me.name, animal: me.animal, text, ts: Date.now() });
     bubble(me, esc(text), msgMs(text));
     room.emit({ t: 'msg', mid, text, name: me.name, animal: me.animal });
+    ACH.bump('msg');
     inp.value = '';
   });
   $('msg').addEventListener('input', () => {
@@ -626,6 +662,7 @@
     onEnd: (ids) => {
       ids.forEach((id) => cheer(id, 'dance', 3));
       if (ids.includes(me.id) && extras) extras.addHearts(5, '별 잡기 우승');
+      if (ids.includes(me.id)) ACH.bump('wins');
       if (ids.includes(me.id) && !unlocked.includes('sunmu')) {
         unlocked.push('sunmu'); store('eb_unlocked', unlocked);
         setTimeout(() => {
@@ -636,28 +673,41 @@
     }
   });
   const gameMenu = $('gameMenu');
-  $('gameBtn').addEventListener('click', () => {
-    gameMenu.hidden = !gameMenu.hidden;
-    $('gameBtn').setAttribute('aria-expanded', String(!gameMenu.hidden));
-  });
   gameMenu.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-g]'); if (!b) return;
-    if (!connected || !room) { sysLog('연결된 뒤에 게임을 열 수 있어요.'); return; }
+    if (!connected || !room) { game.toast('연결된 뒤에 게임을 열 수 있어요'); return; }
     if (game.active || (games2 && games2.active)) { game.toast('이미 게임이 진행 중이에요'); return; }
-    gameMenu.hidden = true;
     togglePanel(false);
     if (b.dataset.g === 'star') game.start(); else games2.start(b.dataset.g);
   });
-  $('studyBtn').addEventListener('click', () => { if (extras) extras.toggleStudy(); });
+  const studyMenu = $('studyMenu');
+  function renderFocus() {
+    if (!extras) return;
+    const on = extras.studying;
+    studyMenu.hidden = on; $('studyBtn').hidden = !on;
+    const st = extras.streakInfo();
+    $('studyStreak').textContent = on ? '공부 중이에요. 친구들 화면에도 보여요' : st.combo ? '오늘 ' + st.combo + '번 했어요 · 이어서 하면 보너스' : (st.days ? st.days + '일 연속 중' : '끝까지 하면 하트를 받아요');
+  }
+  $('studyBtn').addEventListener('click', () => { if (extras && extras.studying) extras.toggleStudy(); renderFocus(); });
+  studyMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    extras.toggleStudy(+b.dataset.m);
+    renderFocus();
+  });
 
   function unlockChar(k, label) {
     if (unlocked.includes(k)) return;
     unlocked.push(k); store('eb_unlocked', unlocked);
     setTimeout(() => {
-      game.toast('숨은 캐릭터 ' + label + '를 얻었어요!', 3500);
-      sysLog('숨은 캐릭터 ' + label + '를 얻었어요. 설정 > 캐릭터에서 고를 수 있어요.', true);
+      game.toast('새 캐릭터 ' + label + ' 얻었어요!', 3500);
+      sysLog('새 캐릭터 ' + label + '을(를) 얻었어요. 설정 > 캐릭터에서 고를 수 있어요.', true);
+      renderPick($('ePick'), pickEdit, $('ePickName'));
     }, 1800);
   }
+
+  $('rescueBtn').addEventListener('click', () => { window.__ebRescueAll(); game.toast('캐릭터를 모두 화면 가운데로 불러왔어요', 1800); });
+  ACH.onUnlock = (k) => unlockChar(k, ANIMALS[k] ? ANIMALS[k].label : k);
+  setTimeout(() => ACH.check(), 3000);
 
   $('logo').innerHTML = window.EB_SPRITES.frames('deer', 1.5).idle;
 
@@ -697,7 +747,8 @@
     busy: () => game.active || (games2 && games2.active),
     unlock: unlockChar,
     addHearts: (n, why) => extras && extras.addHearts(n, why),
-    played: () => extras && extras.addHearts(1, '게임 참여'),
+    played: () => { ACH.bump('games'); if (extras) extras.addHearts(1, '게임 참여'); },
+    ach: ACH,
     showIcon: (r, rows, pal, ms) => extras && extras.showIcon(r, rows, pal, ms),
     heartsBurst: (r, n) => extras && extras.heartsBurst(r, n),
     spendHearts: (n) => !!(extras && extras.spendHearts(n)),
@@ -727,6 +778,7 @@
     document.querySelectorAll('.tabp').forEach((p) => { p.hidden = p.dataset.tab !== name; });
     extras2.onTab(name);
     if (name === 'deco') extras.renderShop();
+    if (name === 'todo') renderFocus();
     if (name === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }
   }
   tabBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));

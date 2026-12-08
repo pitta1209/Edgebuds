@@ -1,11 +1,17 @@
 // Edgebuds — 메인 프로세스
 // 투명하고 항상 위에 떠 있는 창 하나가 작업 영역 전체를 덮고,
 // 캐릭터·패널이 없는 곳의 클릭은 아래 창으로 그대로 넘깁니다.
-const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, powerMonitor } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, powerMonitor, shell, clipboard } = require('electron');
 const path = require('path');
 const updater = require('./updater');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
+// Windows 일부 그래픽 드라이버는 투명 창을 아예 안 그려서 캐릭터가 안 보여요. Windows 에서는 GPU 가속을 꺼요.
+if (process.platform === 'win32' && !process.env.EB_GPU) app.disableHardwareAcceleration();
+
+// 인스타 DM, 문자 같은 바깥 링크는 기본 브라우저나 앱으로만 열어요
+const EXTERNAL_OK = /^(https:\/\/(ig\.me|www\.instagram\.com|instagram\.com)\/|sms:|mailto:)/i;
+function openOutside(url) { if (typeof url === 'string' && EXTERNAL_OK.test(url) && url.length < 2000) shell.openExternal(url); }
 
 let win = null;
 let tray = null;
@@ -40,7 +46,9 @@ function createWindow() {
       backgroundThrottling: false
     }
   });
-  win.setAlwaysOnTop(true, 'floating');
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); openOutside(url); } });
   if (process.platform === 'darwin') {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   }
@@ -141,6 +149,8 @@ function applyUpdate() {
   if (tray) tray.setContextMenu(buildTrayMenu());
 }
 ipcMain.on('apply-update', applyUpdate);
+ipcMain.on('open-external', (_e, url) => openOutside(url));
+ipcMain.on('copy-text', (_e, t) => { if (typeof t === 'string' && t.length < 2000) clipboard.writeText(t); });
 ipcMain.on('check-update', () => checkUpdate(true));
 ipcMain.on('app-ok', () => { clearTimeout(okTimer); console.log('[edgebuds] app ok'); if (tray) tray.setContextMenu(buildTrayMenu()); });
 ipcMain.handle('app-version', () => (loaded ? loaded.version : ''));

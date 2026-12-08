@@ -15,7 +15,10 @@
 <section class="panel" id="panel" hidden role="dialog" aria-labelledby="pTitle">
   <header class="ph">
     <span class="logo" id="logo" aria-hidden="true"></span>
-    <div class="ttl"><b id="pTitle">Edgebuds</b><span id="gline" class="sub"></span></div>
+    <div class="ttl"><b id="pTitle">Edgebuds</b><span class="gl"><span id="conn" class="conn" role="status"></span><span id="gline" class="sub"></span></span></div>
+    <span class="hpill" title="내 하트"><svg viewBox="0 0 10 9" width="12" height="11" aria-hidden="true"><path d="M1 1h3v1h2V1h3v4H8v1H7v1H6v1H4V7H3V6H2V5H1z" fill="#e5484d"/></svg><b id="hdrHearts">0</b></span>
+    <label class="icon-btn qt" title="조용 모드: 친구 말풍선과 소리를 줄여요"><input type="checkbox" id="quiet" role="switch" aria-label="조용 모드"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6h2l3-3v10L5 10H3z" fill="currentColor"/><path class="on" d="M10.5 5.5l4 4M14.5 5.5l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="off" d="M10.5 5.5c1 .8 1 4.2 0 5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></label>
+    <button type="button" class="icon-btn" id="toSettings" aria-label="설정" title="설정"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M7 1h2v2l1.4.6 1.4-1.4 1.4 1.4-1.4 1.4L13 7h2v2h-2l-.6 1.4 1.4 1.4-1.4 1.4-1.4-1.4L9 13v2H7v-2l-1.4-.6-1.4 1.4-1.4-1.4 1.4-1.4L3 9H1V7h2l.6-1.4-1.4-1.4 1.4-1.4 1.4 1.4L7 3z" fill="currentColor"/><circle cx="8" cy="8" r="2.2" fill="var(--paper)"/></svg></button>
     <button type="button" class="icon-btn" id="pclose" aria-label="패널 닫기">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
@@ -42,9 +45,11 @@
   <div id="vChat" class="view chat" hidden>
     <div class="tabs" role="tablist" aria-label="패널 메뉴">
       <button type="button" role="tab" data-tab="chat" aria-selected="true">채팅</button>
+      <button type="button" role="tab" data-tab="play" aria-selected="false">놀이</button>
       <button type="button" role="tab" data-tab="todo" aria-selected="false">할 일</button>
-      <button type="button" role="tab" data-tab="doodle" aria-selected="false">그림 쪽지</button>
+      <button type="button" role="tab" data-tab="doodle" aria-selected="false">그림</button>
       <button type="button" role="tab" data-tab="deco" aria-selected="false">꾸미기</button>
+      <button type="button" role="tab" data-tab="friends" aria-selected="false">친구</button>
     </div>
     <div class="tabp" data-tab="chat" role="tabpanel">
     <ol class="log" id="log" aria-live="polite" aria-label="대화 기록"></ol>
@@ -52,21 +57,39 @@
       <span class="lab" id="itemsLab">던질 것</span>
       <div class="chips" id="items" role="radiogroup" aria-labelledby="itemsLab"></div>
     </div>
-    <div class="gmenu" id="gameMenu" hidden role="group" aria-label="게임 고르기">
-      <button type="button" class="btn sm" data-g="star">별 잡기</button>
-      <button type="button" class="btn sm" data-g="snow">눈싸움 대전</button>
-      <button type="button" class="btn sm" data-g="dodge">메테오 피하기</button>
-      <button type="button" class="btn sm" data-g="rps">가위바위보</button>
-      <button type="button" class="btn sm" data-g="hide">숨바꼭질</button>
-      <button type="button" class="btn sm" data-g="race">달리기 경주</button>
-      <button type="button" class="btn sm" data-g="word">끝말잇기</button>
-    </div>
     <form id="send" class="composer">
       <input id="msg" maxlength="80" placeholder="메시지 입력" autocomplete="off" aria-label="메시지">
       <button class="btn primary" type="submit">보내기</button>
     </form>
     </div>
+    <div class="tabp" data-tab="play" role="tabpanel" hidden>
+      <div class="tabhead"><b>같이 놀기</b><span class="sub">접속한 친구 모두에게 초대가 가요</span></div>
+      <div id="gameMenu" class="games" role="group" aria-label="게임 고르기">
+        <span class="glab">몸으로 놀기</span>
+        <button type="button" class="gcard" data-g="star"><b>별 잡기</b><span>떨어지는 별 먼저 잡기</span></button>
+        <button type="button" class="gcard" data-g="snow"><b>눈싸움 대전</b><span>팀 나눠서 눈덩이</span></button>
+        <button type="button" class="gcard" data-g="dodge"><b>메테오 피하기</b><span>화살표로 살아남기</span></button>
+        <button type="button" class="gcard" data-g="race"><b>달리기 경주</b><span>스페이스바 연타</span></button>
+        <button type="button" class="gcard" data-g="hide"><b>숨바꼭질</b><span>술래가 덤불 열기</span></button>
+        <button type="button" class="gcard" data-g="rps"><b>가위바위보</b><span>한 판 승부</span></button>
+        <span class="glab">말놀이</span>
+        <button type="button" class="gcard" data-g="word"><b>끝말잇기</b><span>15초 안에 잇기</span></button>
+        <button type="button" class="gcard" data-g="kung"><b>쿵쿵따</b><span>세 글자만</span></button>
+        <button type="button" class="gcard" data-g="rev"><b>앞말잇기</b><span>앞 글자로 끝내기</span></button>
+        <button type="button" class="gcard" data-g="quiz"><b>초성 퀴즈</b><span>5문제 빨리 맞히기</span></button>
+      </div>
+    </div>
     <div class="tabp" data-tab="todo" role="tabpanel" hidden>
+      <div class="focus">
+        <div class="tabhead"><b>집중 타이머</b><span class="sub" id="studyStreak">몇 분 할까요?</span></div>
+        <div id="studyMenu" class="seg4" role="group" aria-label="공부 시간 고르기">
+          <button type="button" class="btn sm" data-m="15">15분</button>
+          <button type="button" class="btn sm" data-m="25">25분</button>
+          <button type="button" class="btn sm" data-m="50">50분</button>
+          <button type="button" class="btn sm" data-m="90">90분</button>
+        </div>
+        <button type="button" class="btn sm wide" id="studyBtn" aria-pressed="false">공부 그만하기</button>
+      </div>
       <div class="tabhead"><b>오늘 할 일</b><span class="sub" id="todoCount"></span></div>
       <form id="todoForm" class="composer">
         <input id="todoInput" maxlength="40" placeholder="예: 과제 3번 끝내기" autocomplete="off" aria-label="할 일">
@@ -93,6 +116,14 @@
         <button type="button" class="btn primary" id="doodleSend">보내기</button>
       </div>
     </div>
+    <div class="tabp" data-tab="friends" role="tabpanel" hidden>
+      <div class="tabhead"><b>친구 · 독촉하기</b></div>
+      <div class="field"><span class="lab">독촉 메시지</span>
+        <select id="nagLine" aria-label="독촉 문구"></select>
+        <input id="nagCustom" maxlength="80" placeholder="직접 쓰기 (비우면 위 문구)" autocomplete="off" aria-label="직접 쓴 독촉 문구"></div>
+      <ul class="flist" id="friendList"></ul>
+      <p class="sub">접속 중이면 내 캐릭터가 달려가서 콕콕 찔러요. 꺼져 있으면 친구가 설정에 적어둔 인스타나 문자로 보낼 수 있어요.</p>
+    </div>
     <div class="tabp" data-tab="deco" role="tabpanel" hidden>
       <div class="tabhead"><b>꾸미기</b><span class="sub">하트 <b id="heartCount">0</b>개</span></div>
       <div class="field"><span class="lab">옷과 소품</span><div class="shop" id="shop"></div></div>
@@ -100,21 +131,16 @@
       <div class="field"><span class="lab">선물하기 <em>내 하트로 사서 보내요</em></span>
         <div class="row"><select id="giftTo" aria-label="받는 친구"></select><select id="giftItem" aria-label="선물"></select></div>
         <button type="button" class="btn" id="giftSend">선물 보내기</button></div>
+      <div class="field"><span class="lab">다음에 열릴 캐릭터 <em id="achCount"></em></span><ul class="ach" id="achList"></ul></div>
       <div class="field"><span class="lab">물고기 도감 <em id="dexCount"></em></span><div class="dex" id="dex"></div>
         <p class="sub">연못을 놓으면 캐릭터가 가끔 낚시를 해요.</p></div>
       <p class="sub">쓰다듬기, 포옹, 게임, 같이 공부, 할 일로 하트를 모아요.</p>
     </div>
-    <footer class="pf">
-      <span id="conn" class="conn" role="status"></span>
-      <label class="switch"><input type="checkbox" id="quiet" role="switch"><span class="track" aria-hidden="true"></span>조용 모드</label>
-      <button type="button" class="btn sm" id="studyBtn" aria-pressed="false">공부 25분</button>
-      <button type="button" class="btn sm" id="gameBtn" aria-expanded="false" aria-controls="gameMenu">게임</button>
-      <button type="button" class="btn ghost sm" id="toSettings">설정</button>
-    </footer>
   </div>
 
   <!-- 설정 -->
-  <div id="vSettings" class="view" hidden>
+  <div id="vSettings" class="view settings" hidden>
+    <h3 class="sec">내 캐릭터</h3>
     <label class="field"><span class="lab">이름</span><input id="eName" maxlength="12" autocomplete="off"></label>
     <div class="field"><span class="lab" id="ePickLab">캐릭터 <em id="ePickName"></em></span><div class="pick" id="ePick" role="radiogroup" aria-labelledby="ePickLab"></div></div>
     <fieldset class="field"><legend class="lab">캐릭터 크기</legend>
@@ -131,22 +157,29 @@
       </div>
     </fieldset>
     <label class="field"><span class="lab">상태 팻말 <em>캐릭터가 들고 다녀요 (10자)</em></span><input id="eSign" maxlength="10" placeholder="예: 시험기간" autocomplete="off"></label>
+    <h3 class="sec">프로필 <em>모두 선택</em></h3>
+    <label class="field"><span class="lab">인스타 아이디 <em>선택 · 친구들이 독촉할 때 DM 창이 열려요</em></span><input id="eIg" maxlength="31" placeholder="@아이디" autocomplete="off"></label>
+    <label class="field"><span class="lab">전화번호 <em>선택 · 같은 그룹 친구들에게만 보여요</em></span><input id="eTel" maxlength="16" placeholder="010-1234-5678" autocomplete="off" inputmode="tel"></label>
     <label class="field"><span class="lab">생일 <em>월-일 (예: 03-14) · 그날 친구들 화면에 케이크가 떠요</em></span><input id="eBday" maxlength="5" placeholder="MM-DD" autocomplete="off" class="mono"></label>
+    <h3 class="sec">표시와 알림</h3>
     <label class="switch"><input type="checkbox" id="eAway" role="switch"><span class="track" aria-hidden="true"></span>자리 비움으로 표시</label>
     <label class="switch"><input type="checkbox" id="eWeather" role="switch"><span class="track" aria-hidden="true"></span>날씨 연동 <span class="sub" id="weatherNow">(대략적인 위치 사용)</span></label>
     <label class="switch"><input type="checkbox" id="eSeason" role="switch"><span class="track" aria-hidden="true"></span>계절 장식</label>
     <label class="switch"><input type="checkbox" id="eRemind" role="switch"><span class="track" aria-hidden="true"></span>물·스트레칭 알림 (50분마다)</label>
+    <h3 class="sec">그룹</h3>
     <div class="code">
       <div><span class="lab">초대 코드</span><b id="eCode" class="mono"></b></div>
       <button type="button" class="btn sm" id="eCopy">복사</button>
     </div>
     <p class="sub">친구에게 이 코드를 보내면 같은 그룹에 들어와요. 한 그룹은 최대 12명이에요.</p>
-    <div class="row">
+    <h3 class="sec">문제가 있을 때</h3>
+    <button type="button" class="btn sm" id="rescueBtn">캐릭터가 안 보이면 다시 불러오기</button>
+    <div class="verrow"><span class="sub" id="verText">버전</span><button type="button" class="btn ghost sm" id="checkUpd">업데이트 확인</button></div>
+    <div class="danger-zone"><button type="button" class="link danger" id="eLeave">이 그룹에서 나가기</button></div>
+    <div class="row savebar">
       <button type="button" class="btn primary" id="eSave">저장</button>
       <button type="button" class="btn ghost" id="eBack">취소</button>
     </div>
-    <div class="verrow"><span class="sub" id="verText">버전</span><button type="button" class="btn ghost sm" id="checkUpd">업데이트 확인</button></div>
-    <div class="danger-zone"><button type="button" class="link danger" id="eLeave">이 그룹에서 나가기</button></div>
   </div>
 </section>
 
@@ -156,6 +189,7 @@
 <script src="net.js"></script>
 <script src="game.js"></script>
 <script src="fx.js"></script>
+<script src="achieve.js"></script>
 <script src="extras.js"></script>
 <script src="extras2.js"></script>
 <script src="games2.js"></script>

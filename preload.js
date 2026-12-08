@@ -14,5 +14,7 @@ contextBridge.exposeInMainWorld('eb', {
   on: (ch, fn) => {
     if (allowed.includes(ch)) ipcRenderer.on(ch, (_e, ...args) => fn(...args));
   },
+  openExternal: (url) => ipcRenderer.send('open-external', String(url)),
+  copyText: (t) => ipcRenderer.send('copy-text', String(t)),
   platform: process.platform
 });

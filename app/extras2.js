@@ -27,7 +27,8 @@
       pickMode = null;
       if (me.walker && rec.walker) me.walker.followLead(rec.walker);
       api.emit({ t: 'follow', to: rec.id });
-      bubble(me, rec.name + ' 따라갈래!', 1600);
+      if (window.EB_ACH) EB_ACH.bump('follow');
+      bubble(me, esc(rec.name) + ' 따라갈래!', 1600);
       return true;
     }
 
@@ -45,6 +46,7 @@
         if (overX && above) {
           me.walker.rideOn(p.walker);
           api.emit({ t: 'stack', on: p.id });
+          if (window.EB_ACH) EB_ACH.bump('stack');
           api.addHearts(1, '탑 쌓기');
           return true;
         }
@@ -107,6 +109,7 @@
       const g = giftItems().find((x) => x.k === k); if (!g) return;
       if (!api.spendHearts(g.price)) { api.toast('하트가 모자라요', 1600); return; }
       api.emit({ t: 'gift', to, item: k });
+      if (window.EB_ACH) EB_ACH.bump('gift');
       api.animateThrow(me, rec, 'gift');
       sysLog(rec.name + '님에게 ' + g.label + '을(를) 선물했어요', true);
     }
@@ -195,6 +198,7 @@
         if (!/[1-4]/.test(d)) { api.toast('먼저 그림을 그려주세요', 1500); return; }
         const to = $('doodleTo').value || 'all';
         api.emit({ t: 'doodle', to, d });
+        if (window.EB_ACH) EB_ACH.bump('doodle');
         showDoodle(me, d);
         api.pushDoodle(me, d);
         api.toast('그림 쪽지를 보냈어요', 1500);
@@ -269,6 +273,7 @@
       const [name, col] = S().FISH[i];
       api.showIcon(me, S().FISH_ROWS, { f: col, '3': '#2b2622' }, 2400);
       api.bubble(me, name + ' 잡았다!', 2000);
+      if (window.EB_ACH) { EB_ACH.bump('fish'); EB_ACH.setMax('dex', dex.includes(i) ? dex.length : dex.length + 1); }
       if (!dex.includes(i)) { dex.push(i); store('eb_dex', dex); sysLog('도감에 새 물고기: ' + name + ' (' + dex.length + '/' + S().FISH.length + ')', true); api.addHearts(2, '새 물고기'); }
       renderDex();
     }
@@ -339,6 +344,7 @@
           const n = doneToday();
           if (n <= 10) api.addHearts(1, '할 일 끝');
           api.emit({ t: 'todo', n });
+          if (window.EB_ACH) EB_ACH.bump('todo');
         }
         renderTodos();
       }));
@@ -356,22 +362,111 @@
       });
     }
 
+    // =============== 친구 목록 · 독촉 ===============
+    let known = load('eb_known', {}); if (!known || typeof known !== 'object') known = {};
+    let myIg = String(load('eb_ig', '') || ''), myTel = String(load('eb_tel', '') || '');
+    const cleanIg = (v) => String(v || '').trim().replace(/^@/, '').replace(/[^A-Za-z0-9._]/g, '').slice(0, 30);
+    const cleanTel = (v) => String(v || '').replace(/[^0-9+]/g, '').slice(0, 16);
+    const NAG_LINES = ['공부 안 하고 뭐 해? 빨리 와!', '보고 싶어, 들어와 ㅠㅠ', '오늘 할 일 다 했어?', '같이 공부하자!', '너 없으니까 심심해'];
+    let knownSaveT = 0;
+    function rememberPeer(rec, p) {
+      const k = known[rec.id] || (known[rec.id] = {});
+      const changed = k.name !== rec.name || k.animal !== rec.animal || k.ig !== cleanIg(p.ig) || k.tel !== cleanTel(p.tel);
+      k.name = rec.name; k.animal = rec.animal; k.seen = Date.now();
+      k.ig = cleanIg(p.ig); k.tel = cleanTel(p.tel);
+      const ids = Object.keys(known); if (ids.length > 40) { ids.sort((a, b) => known[a].seen - known[b].seen); delete known[ids[0]]; }
+      if (changed || Date.now() - knownSaveT > 5 * 60000) { knownSaveT = Date.now(); store('eb_known', known); }
+    }
+    const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; };
+    function nagText() { const sel = $('nagLine'); const custom = $('nagCustom') && $('nagCustom').value.trim(); return (custom || (sel ? sel.value : NAG_LINES[0])).slice(0, 80); }
+    function copyText(t) {
+      if (root.eb && root.eb.copyText) { root.eb.copyText(t); return; }
+      try { navigator.clipboard.writeText(t); } catch (e) {
+        const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} ta.remove();
+      }
+    }
+    function openOut(url) { if (root.eb && root.eb.openExternal) { root.eb.openExternal(url); return true; } return false; }
+    function renderFriends() {
+      const ul = $('friendList'); if (!ul) return;
+      const sel = $('nagLine'); if (sel && !sel.options.length) sel.innerHTML = NAG_LINES.map((l) => '<option>' + esc(l) + '</option>').join('');
+      const ids = Object.keys(known).sort((a, b) => (peers.has(b) - peers.has(a)) || known[b].seen - known[a].seen);
+      ul.innerHTML = ids.length ? ids.map((id) => {
+        const k = known[id], on = peers.has(id);
+        return '<li><span class="av">' + api.avatar(k.animal) + '</span><span class="fi"><b>' + esc(k.name) + '</b><span class="sub">' + (on ? '접속 중' : ago(k.seen) + ' 접속') + '</span></span><span class="fb">' +
+          (on ? '<button type="button" class="btn sm" data-nag="' + esc(id) + '">콕 독촉</button>' : '') +
+          (k.ig ? '<button type="button" class="btn sm" data-ig="' + esc(id) + '">인스타</button>' : '') +
+          (k.tel ? '<button type="button" class="btn sm" data-tel="' + esc(id) + '">문자</button>' : '') +
+          (!on && !k.ig && !k.tel ? '<span class="sub">연락처 없음</span>' : '') + '</span></li>';
+      }).join('') : '<li class="empty">같은 초대 코드로 접속한 적 있는 친구가 여기 보여요.</li>';
+      ul.querySelectorAll('[data-nag]').forEach((b) => b.addEventListener('click', () => sendNag(b.dataset.nag)));
+      ul.querySelectorAll('[data-ig]').forEach((b) => b.addEventListener('click', () => {
+        const k = known[b.dataset.ig]; const t = nagText() + ' - ' + me.name + ' (Edgebuds)';
+        copyText(t); bumpNag();
+        if (openOut('https://ig.me/m/' + k.ig)) api.toast('메시지를 복사했어요. 인스타 DM 창에 붙여넣기만 하면 돼요', 3200);
+        else api.toast('메시지를 복사했어요. 인스타에서 @' + k.ig + ' DM에 붙여넣으세요', 3600);
+      }));
+      ul.querySelectorAll('[data-tel]').forEach((b) => b.addEventListener('click', () => {
+        const k = known[b.dataset.tel]; const t = nagText() + ' - ' + me.name + ' (Edgebuds)';
+        copyText(t); bumpNag();
+        if (openOut('sms:' + k.tel + (root.eb && root.eb.platform === 'darwin' ? '&body=' : '?body=') + encodeURIComponent(t))) api.toast('문자 앱을 열었어요. 안 채워져 있으면 붙여넣기 하세요', 3200);
+        else api.toast('메시지를 복사했어요. ' + k.tel + ' 번호로 문자에 붙여넣으세요', 3600);
+      }));
+    }
+    let nagCool = 0;
+    function bumpNag() { if (window.EB_ACH) EB_ACH.bump('nag'); }
+    function sendNag(id) {
+      const rec = peers.get(id); if (!rec) return;
+      if (Date.now() - nagCool < 8000) { api.toast('조금 있다가 다시 독촉할 수 있어요', 1500); return; }
+      nagCool = Date.now();
+      const m = nagText();
+      api.emit({ t: 'nag', to: id, m });
+      bumpNag();
+      runPoke(me, rec, esc(m));
+      sysLog(rec.name + '님을 독촉했어요: "' + m + '"', true);
+    }
+    function runPoke(from, to, m) {
+      if (!from.walker || !to.walker) return;
+      from.walker.runTo(to.walker.x + (from.walker.x < to.walker.x ? -to.walker.width() * 0.7 : to.walker.width() * 0.7), () => {
+        bubble(from, m, 3500);
+        let n = 0; const iv = setInterval(() => { if (to.walker) to.walker.hit(from.walker.x < to.walker.x ? 1 : -1); if (++n >= 3) clearInterval(iv); }, 380);
+      });
+      if (from.walker.act === 'run') from.walker.speed = 140;
+    }
+
+    // =============== 업적 진행도 ===============
+    function renderAch() {
+      const ul = $('achList'); const A = window.EB_ACH; if (!ul || !A) return;
+      const un = load('eb_unlocked', []) || [];
+      const all = Object.keys(S().ANIMALS);
+      const open = all.filter((k) => !(S().ANIMALS[k].locked || A.needs(k)) || un.includes(k)).length;
+      $('achCount').textContent = open + ' / ' + all.length + ' 모음';
+      const next = Object.entries(A.REQ).filter(([k]) => !un.includes(k)).map(([k, [st, n, txt]]) => ({ k, txt, cur: Math.min(A.get(st), n), n }))
+        .sort((a, b) => b.cur / b.n - a.cur / a.n).slice(0, 4);
+      ul.innerHTML = next.length ? next.map((x) => '<li><span class="av sil">' + api.avatar(x.k) + '</span><span class="fi"><b>' + esc(x.txt) + '</b><span class="bar"><i style="width:' + Math.round(x.cur / x.n * 100) + '%"></i></span></span><em>' + x.cur + '/' + x.n + '</em></li>').join('')
+        : '<li class="empty">모든 캐릭터를 모았어요!</li>';
+    }
+
     // =============== 설정 ===============
     function bindSettings() {
       const b = $('eBday'); if (b) b.value = bday;
       const r = $('eRemind'); if (r) r.checked = remindOn;
+      const ig = $('eIg'); if (ig) ig.value = myIg;
+      const tel = $('eTel'); if (tel) tel.value = myTel;
     }
     function saveSettings() {
       const b = $('eBday');
       if (b) { const v = b.value.trim(); bday = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v) ? v : ''; store('eb_bday', bday); if (v && !bday) api.toast('생일은 12-25처럼 적어주세요', 2000); }
       const r = $('eRemind'); if (r) { remindOn = r.checked; store('eb_remind', remindOn); remindAt = Date.now() + 50 * 60000; }
-      api.setExtra({ bday });
+      const ig = $('eIg'); if (ig) { myIg = cleanIg(ig.value); store('eb_ig', myIg); }
+      const tel = $('eTel'); if (tel) { myTel = cleanTel(tel.value); store('eb_tel', myTel); }
+      api.setExtra({ bday, ig: myIg, tel: myTel });
       checkBirthdays();
     }
     function onTab(name) {
       if (name === 'doodle') { buildDoodlePad(); renderDoodleTo(); }
       if (name === 'todo') { bindTodo(); renderTodos(); }
-      if (name === 'deco') { renderFurniShop(); renderDex(); renderGift(); }
+      if (name === 'deco') { renderFurniShop(); renderDex(); renderGift(); renderAch(); }
+      if (name === 'friends') renderFriends();
     }
 
     // =============== 받은 이벤트 ===============
@@ -387,7 +482,12 @@
         }
         case 'stack': {
           if (!from || !from.walker) return true;
-          if (!ev.on) { if (from.walker.base) from.walker.leaveRide(0, -120); return true; }
+          if (!ev.on) {
+            if (from.walker.base) from.walker.leaveRide(0, -120);
+            else if (from.walker.rider) { const r = from.walker.rider; from.walker.rider = null; r.leaveRide(); }
+            from.walker.hop && from.walker.hop(200);
+            return true;
+          }
           const on = recOf(ev.on); if (!on || !on.walker) return true;
           from.walker.rideOn(on.walker);
           if (on === me) sysLog(from.name + '님이 내 머리 위에 올라탔어요');
@@ -404,6 +504,14 @@
           api.pushDoodle(from, ev.d);
           return true;
         }
+        case 'nag':
+          if (from && ev.to === me.id) {
+            const m = String(ev.m || '').slice(0, 80) || '빨리 와!';
+            runPoke(from, me, esc(m));
+            api.toast(from.name + '님이 독촉해요: ' + m, 4000);
+            sysLog(from.name + '님의 독촉: "' + m + '"');
+          } else if (from) { const to = peers.get(ev.to); if (to) runPoke(from, to, esc(String(ev.m || '').slice(0, 80))); }
+          return true;
         case 'todo':
           if (from) { if (from.walker) from.walker.start('cheer', 1.4); api.heartsBurst(from, 3); sysLog(from.name + '님이 오늘 할 일 ' + Math.min(99, +ev.n || 1) + '개를 끝냈어요'); }
           return true;
@@ -415,11 +523,12 @@
       rec.extra.hungry = +p.hungry ? 1 : 0;
       rec.extra.bday = /^\d\d-\d\d$/.test(String(p.bday || '')) ? p.bday : '';
       if (isNew) greet(rec);
+      rememberPeer(rec, p);
       checkBirthdays();
     }
 
     // 시작
-    api.setExtra({ bday, hungry: fullness() < 0.25 ? 1 : 0 });
+    api.setExtra({ bday, hungry: fullness() < 0.25 ? 1 : 0, ig: myIg, tel: myTel });
     renderFloor();
     setTimeout(checkBirthdays, 2000);
     setInterval(checkBirthdays, 10 * 60000);

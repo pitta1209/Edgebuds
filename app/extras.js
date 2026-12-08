@@ -4,7 +4,7 @@
   const S = () => root.EB_SPRITES;
   const PRICES = { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40 };
   const SLOT = { santa: 'head', crown: 'head', ribbon: 'head', glasses: 'face', scarf: 'neck' };
-  const STUDY_MIN = 25;
+  const STUDY_OPTS = [15, 25, 50, 90];
   const isDecember = () => new Date().getMonth() === 11;
 
   function init(api) {
@@ -13,7 +13,7 @@
     let owned = load('eb_owned', []); if (!Array.isArray(owned)) owned = [];
     let equipped = load('eb_acc', []); if (!Array.isArray(equipped)) equipped = [];
     let sign = String(load('eb_sign', '') || '').slice(0, 10);
-    let studyEnd = 0;
+    let studyEnd = 0, studyMin = 25;
     let weather = 'clear';
     let weatherOn = !!load('eb_weather', false);
     let seasonOn = load('eb_season', true) !== false;
@@ -108,6 +108,7 @@
             st.meter = 0;
             const now = Date.now();
             api.emit({ t: 'pet', to: rec.id });
+            if (window.EB_ACH) EB_ACH.bump('pet');
             heartsBurst(rec, 5);
             if (!petCool[rec.id] || now - petCool[rec.id] > 30000) { petCool[rec.id] = now; addHearts(1, rec.name + ' 쓰다듬기'); }
           }
@@ -132,6 +133,7 @@
       if (!best) return false;
       playHug(me, best);
       api.emit({ t: 'hug', to: best.id });
+      if (window.EB_ACH) EB_ACH.bump('hug');
       addHearts(3, best.name + '랑 포옹');
       return true;
     }
@@ -155,6 +157,7 @@
     }
     function pokeTo(rec) {
       api.emit({ t: 'poke', to: rec.id });
+      if (window.EB_ACH) EB_ACH.bump('poke');
       playPoke(me, rec);
     }
     function playPoke(from, to) {
@@ -181,6 +184,7 @@
       if (b.dataset.a) { if (api.menuAction) api.menuAction(b.dataset.a); return; }
       doEmote(me, b.dataset.e);
       api.emit({ t: 'emote', e: b.dataset.e });
+      if (window.EB_ACH) EB_ACH.bump('emote');
     });
     document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
     function openEmoteMenu() {
@@ -200,10 +204,19 @@
     }
 
     // ---------- 같이 공부 ----------
-    function startStudy() {
-      studyEnd = Date.now() + STUDY_MIN * 60000;
+    // 연속 보너스: 오늘 끝낸 횟수(콤보)와 며칠 연속 공부했는지
+    const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+    function streakInfo() {
+      const s = load('eb_streak', {}) || {};
+      const today = dayKey(Date.now()), yest = dayKey(Date.now() - 86400000);
+      return { combo: s.day === today ? (+s.combo || 0) : 0, days: s.day === today || s.day === yest ? (+s.days || 0) : 0, day: s.day };
+    }
+    function startStudy(min) {
+      studyMin = STUDY_OPTS.includes(+min) ? +min : 25;
+      studyEnd = Date.now() + studyMin * 60000;
       syncExtra();
-      sysLog(STUDY_MIN + '분 공부를 시작했어요. 친구들 화면에도 공부 중으로 보여요.', true);
+      const st = streakInfo();
+      sysLog(studyMin + '분 공부를 시작했어요.' + (st.combo ? ' 오늘 ' + (st.combo + 1) + '번째, 끝내면 연속 보너스!' : ' 친구들 화면에도 공부 중으로 보여요.'), true);
       renderStudyBtn();
     }
     function stopStudy(done) {
@@ -213,16 +226,25 @@
       syncExtra();
       if (finished) {
         const together = Array.from(peers.values()).filter((p) => p.extra && p.extra.study && p.extra.study > Date.now() - 60000).length;
-        addHearts(5 + together * 2, together ? '친구 ' + together + '명이랑 같이 공부' : '공부 완료');
-        heartsBurst(me, 6);
+        const st = streakInfo(), today = dayKey(Date.now());
+        const days = st.day === today ? st.days : st.days + 1;
+        const combo = st.combo + 1;
+        store('eb_streak', { day: today, combo, days });
+        const base = Math.round(studyMin / 5), bonus = Math.min(combo - 1, 5) * 2 + Math.min(days - 1, 6);
+        addHearts(base + together * 2 + bonus, (together ? '친구 ' + together + '명이랑 같이 공부' : '공부 완료') + (bonus ? ' · 연속 보너스 +' + bonus : ''));
+        if (window.EB_ACH) { EB_ACH.bump('study'); EB_ACH.bump('studyMin', studyMin); }
+        heartsBurst(me, 6 + Math.min(combo, 5) * 2);
         if (me.walker) me.walker.start('cheer', 1.4);
-        sysLog('공부 ' + STUDY_MIN + '분 완료!' + (together ? ' 친구 ' + together + '명이 같이 했어요.' : ''), true);
+        sysLog('공부 ' + studyMin + '분 완료! 오늘 ' + combo + '번째' + (days > 1 ? ', ' + days + '일 연속' : '') + (together ? ', 친구 ' + together + '명이 같이 했어요' : '') + '.', true);
+      } else {
+        const st = streakInfo();
+        if (st.combo) { store('eb_streak', { day: st.day, combo: 0, days: st.days }); sysLog('중간에 그만둬서 오늘 연속 기록이 초기화됐어요.', true); }
       }
       renderStudyBtn();
     }
     function renderStudyBtn() {
       const b = $('studyBtn'); if (!b) return;
-      b.textContent = studyEnd ? '공부 그만하기' : '공부 ' + STUDY_MIN + '분';
+      b.textContent = studyEnd ? '공부 그만하기' : '공부';
       b.setAttribute('aria-pressed', String(!!studyEnd));
     }
 
@@ -230,6 +252,7 @@
     function renderShop() {
       const box = $('shop'); if (!box) return;
       $('heartCount').textContent = String(hearts);
+      if ($('hdrHearts')) $('hdrHearts').textContent = String(hearts);
       box.innerHTML = Object.keys(PRICES).map((k) => {
         const a = S().ACC[k], has = owned.includes(k), on = equipped.includes(k);
         const label = has ? (on ? '착용 중' : '착용') : PRICES[k] + '하트';
@@ -371,7 +394,8 @@
 
     return {
       onEvent, onPresence, onMyDrop, friendClick, openEmoteMenu, bindSettings, saveSettings, addHearts, showIcon,
-      toggleStudy: () => (studyEnd ? stopStudy(false) : startStudy()),
+      toggleStudy: (min) => (studyEnd ? stopStudy(false) : startStudy(min)),
+      get studying() { return !!studyEnd; }, streakInfo,
       renderStudyBtn, applyAcc, renderTag, attachPet, heartsBurst, renderShop,
       spendHearts: (n) => { if (hearts < n) return false; hearts -= n; store('eb_hearts', hearts); renderShop(); return true; },
       grantAcc: (k) => { if (S().ACC[k] && !owned.includes(k)) { owned.push(k); store('eb_owned', owned); renderShop(); } },

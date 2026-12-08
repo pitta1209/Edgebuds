@@ -3,7 +3,23 @@
 (function (root) {
   const S = () => root.EB_SPRITES;
   const rid = () => Math.random().toString(36).slice(2, 10);
-  const NAMES = { snow: '눈싸움 대전', dodge: '메테오 피하기', rps: '가위바위보', hide: '숨바꼭질', race: '달리기 경주', word: '끝말잇기' };
+  const NAMES = { snow: '눈싸움 대전', dodge: '메테오 피하기', rps: '가위바위보', hide: '숨바꼭질', race: '달리기 경주', word: '끝말잇기', kung: '쿵쿵따', rev: '앞말잇기', quiz: '초성 퀴즈' };
+  const WORDISH = ['word', 'kung', 'rev'];
+  const KUNG_WORDS = ['자전거', '고양이', '눈사람', '도서관', '바나나', '비행기', '호랑이', '컴퓨터', '냉장고', '무지개', '개구리', '피아노', '토마토', '선생님'];
+  // 초성 퀴즈 문제: [정답, 주제]
+  const QUIZ = [
+    ['고양이', '동물'], ['호랑이', '동물'], ['코끼리', '동물'], ['다람쥐', '동물'], ['펭귄', '동물'], ['고슴도치', '동물'], ['카피바라', '동물'], ['너구리', '동물'],
+    ['떡볶이', '음식'], ['김치찌개', '음식'], ['비빔밥', '음식'], ['라면', '음식'], ['초콜릿', '음식'], ['아이스크림', '음식'], ['삼겹살', '음식'], ['붕어빵', '음식'],
+    ['수박', '과일'], ['딸기', '과일'], ['바나나', '과일'], ['복숭아', '과일'], ['파인애플', '과일'], ['귤', '과일'],
+    ['도서관', '학교'], ['시험기간', '학교'], ['교과서', '학교'], ['방학', '학교'], ['급식', '학교'], ['칠판', '학교'],
+    ['눈사람', '겨울'], ['크리스마스', '겨울'], ['산타클로스', '겨울'], ['목도리', '겨울'], ['스케이트', '겨울'], ['호빵', '겨울'],
+    ['비행기', '탈것'], ['자전거', '탈것'], ['지하철', '탈것'], ['로켓', '탈것'], ['헬리콥터', '탈것'],
+    ['무지개', '자연'], ['별똥별', '자연'], ['바다', '자연'], ['화산', '자연'], ['은하수', '자연'],
+    ['컴퓨터', '물건'], ['냉장고', '물건'], ['우산', '물건'], ['휴대폰', '물건'], ['베개', '물건'], ['연필', '물건']
+  ];
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const choOf = (w) => Array.from(w).map((c) => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n <= 11171 ? CHO[Math.floor(n / 588)] : c; }).join('');
+  const QUIZ_ROUNDS = 5, QUIZ_SEC = 20;
   const START_WORDS = ['사과', '나무', '구름', '바다', '토끼', '자전거', '고양이', '우산', '기차', '노을', '연필', '하늘', '감자', '시계', '눈사람'];
   const lastChar = (w) => w[w.length - 1];
   // 두음법칙: 녀→여, 랴→야, 라→나 처럼 받침 없는 첫소리 바꾸기 허용
@@ -58,7 +74,7 @@
     function start(kind) {
       if (g || api.busy()) { api.toast('이미 게임이 진행 중이에요'); return; }
       const ids = everyone();
-      if (['snow', 'rps', 'hide', 'word'].includes(kind) && ids.length < 2) { api.toast('친구가 1명 이상 접속해 있어야 해요', 2200); return; }
+      if (['snow', 'rps', 'hide', 'word', 'kung', 'rev'].includes(kind) && ids.length < 2) { api.toast('친구가 1명 이상 접속해 있어야 해요', 2200); return; }
       const names = {}; ids.forEach((id) => { names[id] = id === me.id ? me.name : nameOf(id); });
       const base = { t: 'game', g: kind, gid: rid(), a: 'start', host: me.id, ids, names };
       if (kind === 'snow') {
@@ -77,7 +93,7 @@
         base.spots = {}; hiders.forEach((id, i) => { base.spots[id] = order[i]; });
       }
       if (kind === 'race') base.dur = 30;
-      if (kind === 'word') { base.order = ids.slice().sort(() => Math.random() - 0.5); base.first = START_WORDS[Math.floor(Math.random() * START_WORDS.length)]; }
+      if (WORDISH.includes(kind)) { base.order = ids.slice().sort(() => Math.random() - 0.5); const L = kind === 'kung' ? KUNG_WORDS : START_WORDS; base.first = L[Math.floor(Math.random() * L.length)]; }
       api.emit(base);
       onEvent(Object.assign({ from: me.id }, base));
     }
@@ -93,7 +109,8 @@
         if (ev.g === 'rps') startRps(ev);
         if (ev.g === 'hide') startHide(ev);
         if (ev.g === 'race') startRace(ev);
-        if (ev.g === 'word') startWord(ev);
+        if (WORDISH.includes(ev.g)) startWord(ev);
+        if (ev.g === 'quiz') startQuiz(ev);
         api.played();
         return true;
       }
@@ -103,7 +120,8 @@
       if (g.g === 'rps') rpsEvent(ev);
       if (g.g === 'hide') hideEvent(ev);
       if (g.g === 'race') raceEvent(ev);
-      if (g.g === 'word') wordEvent(ev);
+      if (WORDISH.includes(g.g)) wordEvent(ev);
+      if (g.g === 'quiz') quizEvent(ev);
       return true;
     }
 
@@ -113,7 +131,7 @@
       const won = winnerIds.includes(me.id);
       api.toast(text, 3800);
       winnerIds.forEach((id) => { const r = recOf(id); if (r && r.walker) { r.walker.start('dance', 3); } });
-      if (won) api.addHearts(5, NAMES[g.g] + ' 우승');
+      if (won) { api.addHearts(5, NAMES[g.g] + ' 우승'); if (api.ach) api.ach.bump('wins'); }
       const kind = g.g;
       if (won && kind === 'snow') api.unlock('snowman', '눈사람');
       if (won && kind === 'dodge') api.unlock('dragon', '꼬마 용');
@@ -445,10 +463,10 @@
       g.order = (Array.isArray(ev.order) ? ev.order : g.ids).filter((id) => g.ids.includes(id));
       g.alive = {}; g.order.forEach((id) => { g.alive[id] = true; });
       g.words = [String(ev.first || '사과')]; g.turn = 0; g.deadline = Date.now() + WORD_SEC * 1000 + 1500;
-      open('끝말잇기');
+      open(NAMES[g.g]);
       renderWord(true);
       tick = setInterval(() => {
-        if (!g || g.g !== 'word' || g.over) return;
+        if (!g || !WORDISH.includes(g.g) || g.over) return;
         const left = Math.max(0, Math.ceil((g.deadline - Date.now()) / 1000));
         $s.textContent = nameOf(g.order[g.turn]) + ' 차례 · ' + left + '초';
         const bar = $b.querySelector('.wbar i'); if (bar) bar.style.width = Math.min(100, left / WORD_SEC * 100) + '%';
@@ -458,7 +476,10 @@
     function wordOk(w) {
       if (!/^[가-힣]{2,8}$/.test(w)) return '한글 2~8글자로 적어주세요';
       if (g.words.includes(w)) return '이미 나온 단어예요';
-      const need = headAlts(lastChar(g.words[g.words.length - 1]));
+      const prev = g.words[g.words.length - 1];
+      if (g.g === 'rev') return w[w.length - 1] === prev[0] ? '' : '"' + prev[0] + '"(으)로 끝나야 해요';
+      if (g.g === 'kung' && w.length !== 3) return '쿵쿵따는 세 글자만!';
+      const need = headAlts(lastChar(prev));
       if (!need.includes(w[0])) return '"' + need.join('/') + '"(으)로 시작해야 해요';
       return '';
     }
@@ -467,7 +488,7 @@
       const last = g.words[g.words.length - 1];
       $b.innerHTML = '<div class="wchain">' + g.words.slice(-6).map((w, i, a) => '<span class="' + (i === a.length - 1 ? 'now' : '') + '">' + esc(w) + '</span>').join('<i>→</i>') + '</div>' +
         '<div class="wbar"><i></i></div>' +
-        '<p class="g2note">' + (mine ? '<b>내 차례!</b> "' + esc(headAlts(lastChar(last)).join('/')) + '"(으)로 시작하는 말' : esc(nameOf(cur)) + ' 생각하는 중…') + '</p>' +
+        '<p class="g2note">' + (mine ? '<b>내 차례!</b> ' + (g.g === 'rev' ? '"' + esc(last[0]) + '"(으)로 끝나는 말' : '"' + esc(headAlts(lastChar(last)).join('/')) + '"(으)로 시작하는 ' + (g.g === 'kung' ? '세 글자' : '말')) : esc(nameOf(cur)) + ' 생각하는 중…') + '</p>' +
         '<form class="row wform"><input maxlength="8" autocomplete="off" aria-label="단어" placeholder="' + (mine ? '단어 입력' : '기다리는 중') + '"' + (mine ? '' : ' disabled') + '><button class="btn primary" type="submit"' + (mine ? '' : ' disabled') + '>내기</button></form>' +
         '<p class="err wErr" role="alert"></p>' +
         '<ol class="g-list">' + g.order.map((id) => '<li class="' + (id === me.id ? 'mine' : '') + (g.alive[id] ? '' : ' out') + '"><span class="av">' + api.avatar(animalOf(id)) + '</span><span class="nm2">' + esc(nameOf(id)) + '</span><b>' + (g.alive[id] ? (id === cur ? '차례' : '') : '탈락') + '</b></li>').join('') + '</ol>';
@@ -493,7 +514,7 @@
         const w = String(ev.w || '');
         if (wordOk(w)) return;
         g.words.push(w);
-        const r = recOf(ev.from); if (r) api.bubble(r, esc(w), 2200);
+        const r = recOf(ev.from); if (r) api.bubble(r, g.g === 'kung' ? esc(w) + ' 쿵쿵따!' : esc(w), 2200);
         nextTurn(); renderWord(true);
       }
       if (ev.a === 'out') {
@@ -510,14 +531,98 @@
         $s.textContent = '끝 · ' + g.words.length + '단어';
         $b.querySelectorAll('.wform input, .wform button').forEach((x) => { x.disabled = true; });
         const nt = $b.querySelector('.g2note'); if (nt) nt.textContent = '게임 끝! ' + g.words.length + '단어까지 이어졌어요';
-        finish(ids, ids.length ? '끝말잇기 우승: ' + ids.map(nameOf).join(', ') : '무승부!');
+        finish(ids, ids.length ? NAMES[g.g] + ' 우승: ' + ids.map(nameOf).join(', ') : '무승부!');
+      }
+    }
+
+    // =============== 초성 퀴즈 ===============
+    function startQuiz() {
+      g.score = {}; g.ids.forEach((id) => { g.score[id] = 0; });
+      g.round = 0; g.q = null; g.log = [];
+      if (isHost()) g.pool = QUIZ.slice().sort(() => Math.random() - 0.5).slice(0, QUIZ_ROUNDS);
+      open('초성 퀴즈');
+      renderQuiz();
+      tick = setInterval(() => {
+        if (!g || g.g !== 'quiz' || g.over || !g.q) return;
+        const left = Math.max(0, Math.ceil((g.q.until - Date.now()) / 1000));
+        $s.textContent = g.round + ' / ' + QUIZ_ROUNDS + ' · ' + left + '초';
+        const bar = $b.querySelector('.wbar i'); if (bar) bar.style.width = Math.min(100, left / QUIZ_SEC * 100) + '%';
+        if (isHost() && !g.q.done && Date.now() > g.q.until + 400) { g.q.done = true; send({ a: 'miss', w: g.pool[g.round - 1][0] }); }
+      }, 250);
+      if (isHost()) setTimeout(nextQuiz, 1500);
+    }
+    function nextQuiz() {
+      if (!g || g.g !== 'quiz' || g.over || !isHost()) return;
+      if (g.round >= QUIZ_ROUNDS) {
+        const best = Math.max(...g.ids.map((id) => g.score[id] || 0));
+        send({ a: 'end', win: best > 0 ? g.ids.filter((id) => g.score[id] === best) : [] });
+        return;
+      }
+      const [w, cat] = g.pool[g.round];
+      send({ a: 'q', n: g.round + 1, cho: choOf(w), cat });
+    }
+    function renderQuiz(msg) {
+      const q = g.q;
+      $b.innerHTML = (q ? '<p class="g2note">주제: <b>' + esc(q.cat) + '</b></p><div class="cho">' + esc(q.cho) + '</div><div class="wbar"><i></i></div>' : '<p class="g2note">곧 문제가 나와요…</p>') +
+        '<form class="row wform"><input maxlength="10" autocomplete="off" aria-label="정답" placeholder="정답 입력"' + (q && !q.done ? '' : ' disabled') + '><button class="btn primary" type="submit"' + (q && !q.done ? '' : ' disabled') + '>맞히기</button></form>' +
+        '<p class="err wErr" role="alert">' + (msg || '') + '</p>' +
+        '<ol class="g-list">' + g.ids.slice().sort((a, b) => (g.score[b] || 0) - (g.score[a] || 0)).map((id) => '<li class="' + (id === me.id ? 'mine' : '') + '"><span class="av">' + api.avatar(animalOf(id)) + '</span><span class="nm2">' + esc(nameOf(id)) + '</span><b>' + (g.score[id] || 0) + '점</b></li>').join('') + '</ol>';
+      const f = $b.querySelector('.wform'), inp = f.querySelector('input');
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!g || !g.q || g.q.done) return;
+        const w = inp.value.trim().replace(/\s+/g, '');
+        if (!w) return;
+        if (choOf(w) !== g.q.cho) { $b.querySelector('.wErr').textContent = '초성이 달라요 (' + choOf(w) + ')'; return; }
+        inp.value = '';
+        send({ a: 'guess', w });
+      });
+      if (q && !q.done) { api.focus(); setTimeout(() => inp.focus(), 40); }
+    }
+    function quizEvent(ev) {
+      if (g.over) return;
+      if (ev.a === 'q' && ev.from === g.host) {
+        g.round = +ev.n || g.round + 1;
+        g.q = { cho: String(ev.cho || ''), cat: String(ev.cat || ''), until: Date.now() + QUIZ_SEC * 1000, done: false };
+        renderQuiz();
+      }
+      if (ev.a === 'guess' && isHost() && g.q && !g.q.done && g.ids.includes(ev.from)) {
+        const ans = g.pool[g.round - 1][0];
+        if (String(ev.w || '') === ans) { g.q.done = true; send({ a: 'ok', id: ev.from, w: ans }); }
+        else send({ a: 'no', id: ev.from });
+      }
+      if (ev.a === 'no' && ev.from === g.host && ev.id === me.id) { const e = $b.querySelector('.wErr'); if (e) e.textContent = '땡! 다시 생각해봐요'; }
+      if (ev.a === 'guess' && !isHost() && ev.from === me.id) { const e = $b.querySelector('.wErr'); if (e) e.textContent = '확인 중…'; }
+      if (ev.a === 'ok' && ev.from === g.host && g.q) {
+        g.q.done = true;
+        if (ev.id in g.score) g.score[ev.id]++;
+        const r = recOf(ev.id); if (r) { api.bubble(r, esc(String(ev.w)) + '!', 2200); if (r.walker) r.walker.start('cheer', 1.2); }
+        renderQuiz(esc(nameOf(ev.id)) + ' 정답! "' + esc(String(ev.w)) + '"');
+        if (isHost()) setTimeout(nextQuiz, 2200);
+      }
+      if (ev.a === 'miss' && ev.from === g.host && g.q) {
+        g.q.done = true;
+        renderQuiz('아무도 못 맞혔어요. 정답은 "' + esc(String(ev.w)) + '"');
+        if (isHost()) setTimeout(nextQuiz, 2200);
+      }
+      if (ev.a === 'end') {
+        g.over = true;
+        const ids = Array.isArray(ev.win) ? ev.win : [];
+        $s.textContent = '끝';
+        $b.querySelectorAll('.wform input, .wform button').forEach((x) => { x.disabled = true; });
+        finish(ids, ids.length ? '초성 퀴즈 우승: ' + ids.map(nameOf).join(', ') : '아무도 못 맞혔어요');
       }
     }
 
     // 눈싸움 중 친구 클릭 가로채기
     function intercept(rec) { return snowClick(rec); }
 
-    return { start, onEvent, intercept, get active() { return !!g; }, close };
+    // 게임을 연 사람이 나가면 멈춘 채로 남지 않게 정리
+    function peerLeft(id) {
+      if (!g || g.over) return;
+      if (g.host === id) { api.toast('게임을 연 친구가 나가서 게임이 끝났어요', 2500); close(); }
+    }
+    return { start, onEvent, intercept, get active() { return !!g; }, close, peerLeft };
   }
 
   root.EB_GAMES2 = { init };
