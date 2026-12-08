@@ -45,10 +45,10 @@
   <div id="vChat" class="view chat" hidden>
     <div class="tabs" role="tablist" aria-label="패널 메뉴">
       <button type="button" role="tab" data-tab="chat" aria-selected="true">채팅</button>
+      <button type="button" role="tab" data-tab="todo" aria-selected="false">오늘</button>
       <button type="button" role="tab" data-tab="play" aria-selected="false">놀이</button>
-      <button type="button" role="tab" data-tab="todo" aria-selected="false">할 일</button>
-      <button type="button" role="tab" data-tab="doodle" aria-selected="false">그림</button>
-      <button type="button" role="tab" data-tab="deco" aria-selected="false">꾸미기</button>
+      <button type="button" role="tab" data-tab="deco" aria-selected="false">나</button>
+      <button type="button" role="tab" data-tab="room" aria-selected="false">방</button>
       <button type="button" role="tab" data-tab="friends" aria-selected="false">친구</button>
     </div>
     <div class="tabp" data-tab="chat" role="tabpanel">
@@ -57,6 +57,25 @@
       <span class="lab" id="itemsLab">던질 것</span>
       <div class="chips" id="items" role="radiogroup" aria-labelledby="itemsLab"></div>
     </div>
+    <div class="doodwrap" id="doodWrap" hidden>
+      <div class="tabhead"><b>그림 쪽지</b><span class="sub">캐릭터가 1분 동안 들고 다녀요</span></div>
+      <div class="dpad" id="doodlePad" aria-label="그림판 16×12"></div>
+      <div class="row dtools">
+        <div class="pens" id="doodlePens" role="group" aria-label="펜 색">
+          <button type="button" data-c="1" aria-pressed="true" style="--c:#2b2622" aria-label="검정"></button>
+          <button type="button" data-c="2" aria-pressed="false" style="--c:#e5484d" aria-label="빨강"></button>
+          <button type="button" data-c="3" aria-pressed="false" style="--c:#3b82f6" aria-label="파랑"></button>
+          <button type="button" data-c="4" aria-pressed="false" style="--c:#f6b40e" aria-label="노랑"></button>
+          <button type="button" data-c="0" aria-pressed="false" class="eraser" aria-label="지우개">지우개</button>
+        </div>
+        <button type="button" class="btn ghost sm" id="doodleClear">전부 지우기</button>
+      </div>
+      <div class="row">
+        <select id="doodleTo" aria-label="받는 사람"></select>
+        <button type="button" class="btn primary" id="doodleSend">보내기</button>
+      </div>
+    </div>
+    <div class="chatbar"><button type="button" class="btn ghost sm" id="doodToggle" aria-expanded="false" aria-controls="doodWrap">그림 쪽지 그리기</button></div>
     <form id="send" class="composer">
       <input id="msg" maxlength="80" placeholder="메시지 입력" autocomplete="off" aria-label="메시지">
       <button class="btn primary" type="submit">보내기</button>
@@ -84,6 +103,10 @@
       </div>
     </div>
     <div class="tabp" data-tab="todo" role="tabpanel" hidden>
+      <div class="sec2"><b>오늘의 미션</b><span class="sub">매일 새로 나와요</span></div>
+      <div id="missionBox"></div>
+      <div class="sec2"><b>시즌 이벤트</b><span class="sub">이번 달에만</span></div>
+      <div id="seasonBox" class="season"></div>
       <div class="focus">
         <div class="tabhead"><b>집중 타이머</b><span class="sub" id="studyStreak">몇 분 할까요?</span></div>
         <div id="studyMenu" class="seg4" role="group" aria-label="공부 시간 고르기">
@@ -102,24 +125,6 @@
       <ul class="todo" id="todoList"></ul>
       <p class="sub">끝낼 때마다 캐릭터가 축하하고 친구들한테도 알려줘요. 하루 10개까지 하트 +1.</p>
     </div>
-    <div class="tabp" data-tab="doodle" role="tabpanel" hidden>
-      <div class="tabhead"><b>그림 쪽지</b><span class="sub">캐릭터가 1분 동안 들고 다녀요</span></div>
-      <div class="dpad" id="doodlePad" aria-label="그림판 16×12"></div>
-      <div class="row dtools">
-        <div class="pens" id="doodlePens" role="group" aria-label="펜 색">
-          <button type="button" data-c="1" aria-pressed="true" style="--c:#2b2622" aria-label="검정"></button>
-          <button type="button" data-c="2" aria-pressed="false" style="--c:#e5484d" aria-label="빨강"></button>
-          <button type="button" data-c="3" aria-pressed="false" style="--c:#3b82f6" aria-label="파랑"></button>
-          <button type="button" data-c="4" aria-pressed="false" style="--c:#f6b40e" aria-label="노랑"></button>
-          <button type="button" data-c="0" aria-pressed="false" class="eraser" aria-label="지우개">지우개</button>
-        </div>
-        <button type="button" class="btn ghost sm" id="doodleClear">전부 지우기</button>
-      </div>
-      <div class="row">
-        <select id="doodleTo" aria-label="받는 사람"></select>
-        <button type="button" class="btn primary" id="doodleSend">보내기</button>
-      </div>
-    </div>
     <div class="tabp" data-tab="friends" role="tabpanel" hidden>
       <div id="weekBox" class="week"></div>
       <div class="field"><span class="lab">부재중 쪽지 <em>친구가 켜면 내 캐릭터가 걸어가서 전해줘요</em></span>
@@ -130,19 +135,27 @@
         <select id="nagLine" aria-label="독촉 문구"></select>
         <input id="nagCustom" maxlength="80" placeholder="직접 쓰기 (비우면 위 문구)" autocomplete="off" aria-label="직접 쓴 독촉 문구"></div>
       <ul class="flist" id="friendList"></ul>
-      <p class="sub">접속 중이면 내 캐릭터가 달려가서 콕콕 찔러요. 꺼져 있으면 친구가 설정에 적어둔 인스타나 문자로 보낼 수 있어요.</p>
-    </div>
-    <div class="tabp" data-tab="deco" role="tabpanel" hidden>
-      <div class="tabhead"><b>꾸미기</b><span class="sub">하트 <b id="heartCount">0</b>개</span></div>
-      <div class="field"><span class="lab">옷과 소품</span><div class="shop" id="shop"></div></div>
-      <div class="field"><span class="lab">염색 <em>한 번 사면 계속 바꿀 수 있어요</em></span><div class="shop" id="dyeShop"></div></div>
-      <div class="field"><span class="lab">바닥 가구 <em>끌어서 옮길 수 있어요</em></span><div class="shop" id="furniShop"></div></div>
       <div class="field"><span class="lab">선물하기 <em>내 하트로 사서 보내요</em></span>
         <div class="row"><select id="giftTo" aria-label="받는 친구"></select><select id="giftItem" aria-label="선물"></select></div>
         <button type="button" class="btn" id="giftSend">선물 보내기</button></div>
-      <div class="field"><span class="lab">다음에 열릴 캐릭터 <em id="achCount"></em></span><ul class="ach" id="achList"></ul></div>
+
+      <p class="sub">접속 중이면 내 캐릭터가 달려가서 콕콕 찔러요. 꺼져 있으면 친구가 설정에 적어둔 인스타나 문자로 보낼 수 있어요.</p>
+    </div>
+    <div class="tabp" data-tab="room" role="tabpanel" hidden>
+      <div class="tabhead"><b>우리 방</b><span class="sub" id="roomCount"></span></div>
+      <p class="sub">화면 아래쪽이 내 방이에요. 가구는 끌어서 옮기고, 캐릭터들이 알아서 가구를 써요. 친구 탭에서 친구 방에 놀러 갈 수 있어요.</p>
+      <div class="field"><span class="lab">땅</span><div class="chips2" id="groundShop"></div></div>
+      <div class="field"><span class="lab">배경</span><div class="chips2" id="backdropShop"></div></div>
+      <div class="field"><span class="lab">가구</span><div class="chips2 cats" id="furniCats"></div><div class="shop" id="furniShop"></div></div>
       <div class="field"><span class="lab">물고기 도감 <em id="dexCount"></em></span><div class="dex" id="dex"></div>
         <p class="sub">연못을 놓으면 캐릭터가 가끔 낚시를 해요.</p></div>
+    </div>
+    <div class="tabp" data-tab="deco" role="tabpanel" hidden>
+      <div id="growCard" class="growc"></div>
+      <div class="tabhead"><b>옷과 소품</b><span class="sub">하트 <b id="heartCount">0</b>개</span></div>
+      <div class="shop" id="shop"></div>
+      <div class="field"><span class="lab">염색 <em>한 번 사면 계속 바꿀 수 있어요</em></span><div class="shop" id="dyeShop"></div></div>
+      <div class="field"><span class="lab">다음에 열릴 캐릭터 <em id="achCount"></em></span><ul class="ach" id="achList"></ul></div>
       <p class="sub">쓰다듬기, 포옹, 게임, 같이 공부, 할 일로 하트를 모아요.</p>
     </div>
   </div>
@@ -203,6 +216,8 @@
 <script src="extras.js"></script>
 <script src="extras2.js"></script>
 <script src="extras3.js"></script>
+<script src="grow.js"></script>
+<script src="daily.js"></script>
 <script src="games2.js"></script>
 <script src="overlay.js"></script>
 </body>

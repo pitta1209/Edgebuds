@@ -131,6 +131,22 @@
     return [BL].concat(r);
   }
 
+  // ---------- 아기 순무: 작고 하찮은 버전 (점 눈, 콩알 귀, 뭉툭한 발) ----------
+  const BABY = ['.n.n....n.n.', '.nnn....nnn.', '..n......n..', '..oooooooo..', '.ohhhhhhhho.', 'ohhhhhhhhhho', 'ohhoooooohho', 'ohoffffffoho', 'ohofeffefoho', 'ohocffffcoho', 'ohhoffnfohho', 'ohhhoooohhho', 'ohhhhhhhhhho', '.ohhhhhhhho.', '..oHo..oHo..', '..ooo..ooo..'];
+  const BB = '............';
+  function babyFrame(mode, phase, closed) {
+    let r = BABY.slice();
+    const n = r.length;
+    if (closed) r = r.map((l) => (l.includes('e') ? l.replace(/e/g, 'f') : l));
+    if (mode === 'walk' && (phase === 0 || phase === 2)) {
+      r = r.slice(0, n - 2).concat([phase === 0 ? '..oHo...oo..' : '..oo...oHo..', phase === 0 ? '..ooo.......' : '.......ooo..']);
+      return r.concat([BB]);
+    }
+    if (mode === 'sit') return [BB, BB].concat(r.slice(0, n - 3), ['.oHhhhhhhHo.', '.oooooooooo.']);
+    if (mode === 'held') return babyFrame('walk', phase % 2 === 0 ? 0 : 2, closed);
+    return [BB].concat(r);
+  }
+
   // ---------- 몸 모양 ----------
   function mask(kind) {
     const m = Array.from({ length: H }, () => Array(W).fill(false));
@@ -233,23 +249,36 @@
     scarf: { label: '목도리', slot: 'neck', at: 'neck', rows: ['114411441144', '114411441144', '........11..'] },
     medal: { label: '우정 메달', slot: 'badge', at: 'neck', rows: ['.0.0.', '..6..', '.666.', '..6..'] },
     flowerpin: { label: '초록 꽃삔 (순무 에디션)', slot: 'head', at: 'side', rows: ['.4.4.', '44544', '.444.', '..4..'] },
+    sprout: { label: '새싹삔 (출석 7일)', slot: 'head', at: 'side', rows: ['.44..', '4444.', '..4..', '..4..'] },
+    starband: { label: '별 머리띠 (출석 30일)', slot: 'head', at: 'top', rows: ['..6..', '.666.', '66666', '.6.6.'] },
+    rainbow: { label: '무지개 배지 (출석 100일)', slot: 'badge', at: 'neck', rows: ['1166', '6655', '5500'] },
+    halo: { label: '천사 고리 (전설)', slot: 'head', at: 'top', rows: ['.666666.', '6......6', '.666666.'] },
+    goldcrown: { label: '황금 왕관 (전설)', slot: 'head', at: 'top', rows: ['6.6.6.6', '6666666', '6166606', '6666666'] },
+    aurora: { label: '오로라 망토 깃 (전설)', slot: 'neck', at: 'neck', rows: ['50945094509', '09450945094', '...4509....'] },
+    earmuff: { label: '귀마개 (12월 한정)', slot: 'head', at: 'top', rows: ['.111111.', '1......1', '1......1', '55....55', '55....55'] },
+    hanbok: { label: '색동 고름 (1월 한정)', slot: 'neck', at: 'neck', rows: ['1650946', '...1....', '...11...'] },
+    choco: { label: '하트 머리핀 (2월 한정)', slot: 'head', at: 'side', rows: ['11.11', '11111', '.111.', '..1..'] },
     umbrella: { label: '우산', slot: 'weather', at: 'over', rows: ['....000000....', '..0000000000..', '.000000000000.', '00000000000000', '......3.......', '......3.......'] }
   };
   const DESK = ['......8888......', '..777777777777..', '..7..........7..', '..7..........7..'];
   const ANCH = { chick: { top: 6, eye: 10, neck: 13 }, frog: { top: 3, eye: 4, neck: 12 }, whale: { top: 5, eye: 5, neck: 10 }, mushroom: { top: 2, eye: 10, neck: 13 },
-    hedgehog: { top: 2, eye: 9, neck: 12 }, snowman: { top: 1, eye: 9, neck: 12 }, sunmu: { top: 2, eye: 11, neck: 16 } };
+    hedgehog: { top: 2, eye: 9, neck: 12 }, snowman: { top: 1, eye: 9, neck: 12 }, sunmu: { top: 2, eye: 11, neck: 16 }, sunmu_baby: { top: 4, eye: 9, neck: 13 } };
   const PAD = 6;
 
   const cache = {};
   function frames(k, px, acc) {
-    if (!A[k] && k !== 'sunmu') k = 'deer';
+    if (!A[k] && k !== 'sunmu' && k !== 'sunmu_baby') k = 'deer';
     const list = String(acc || '').split(',').filter((a) => ACC[a]);
     const key = k + '@' + px + '@' + list.join(',');
     if (cache[key]) return cache[key];
-    const isS = k === 'sunmu';
+    const isS = k === 'sunmu', isB = k === 'sunmu_baby';
     const spx = isS ? Math.max(2, Math.round(px) - 1) * (px < 2 ? px / 2 : 1) : px;
     const an = Object.assign({ top: 4, eye: 9, neck: 12 }, ANCH[k] || {});
     const base = (mode, p, closed, angry) => {
+      if (isB) {
+        const m = mode === 'study' ? 'sit' : mode;
+        return { rows: babyFrame(m, p, closed), pal: SUNMU.pal, off: m === 'sit' ? 2 : 0 };
+      }
       if (isS) {
         const m = mode === 'study' ? 'sit' : mode;
         const rows = sunmuFrame(m, p, closed, angry);
@@ -302,9 +331,9 @@
       perch: mk('sit', 1, false),
       held: [0, 1].map((p) => mk('held', p)),
       shadow: sprite(plain.rows, ink, spx),
-      whale: isS ? false : !!A[k].float
+      whale: isS || isB ? false : !!A[k].float
     };
-    if (isS) {
+    if (isS || isB) {
       f.angry = mk('idle', 1, false, true);
       f.angryHeld = [0, 2].map((p) => mk('walk', p, false, true));
     }
@@ -335,6 +364,63 @@
     tent: { label: '텐트', price: 25, rows: norm(['.......11.......', '......1111......', '.....111111.....', '....11133111....', '...1113333111...', '..111333333111..', '.11113333331111.', '1111133333311111']) },
     pond: { label: '연못', price: 30, rows: norm(['...000000000000000000...', '.00099000000000000000..', '000000000009900000000000', '.0000000000000000000000.']) }
   };
+
+  // 가구 팔레트: 소품 색 + 나무, 돌, 유리 같은 색
+  const FURNI_PAL = Object.assign({}, ACC_PAL, { a: '#a8693f', b: '#8fd16f', c: '#5c3d2e', d: '#c9c2b8', e: '#ff9f43', f: '#7e57c2', g: '#2e7d4f', h: '#fff2a8', i: '#d6efff', j: '#e8b923', k: '#b8860b', l: '#ff6fae' });
+  const FU = (label, price, cat, act, rows, more) => Object.assign({ label, price, cat, act, rows: norm(rows) }, more || {});
+  Object.assign(FURNI.plant, { cat: 'nature', act: 'look' });
+  Object.assign(FURNI.chair, { cat: 'home', act: 'perch' });
+  Object.assign(FURNI.fire, { cat: 'play', act: 'warm' });
+  Object.assign(FURNI.tent, { cat: 'play', act: 'nap' });
+  Object.assign(FURNI.pond, { cat: 'nature', act: 'fish' });
+  Object.assign(FURNI, {
+    // 자연
+    flower: FU('꽃밭', 8, 'nature', 'look', ['.5..1..6..5.', '545414464545', '.4..4..4..4.', 'b4bb4bb4bb4b']),
+    sunflower: FU('해바라기', 10, 'nature', 'look', ['.666.', '67776', '67776', '.666.', '..4..', '.44..', '..4..', '..4..']),
+    tree: FU('나무', 20, 'nature', 'look', ['...gggg...', '.gg44ggg..', 'gg444b4gg.', 'g4b44444gg', 'gg444b44g.', '.gg4444gg.', '...gggg...', '....cc....', '....cc....', '...cccc...']),
+    pine: FU('소나무', 20, 'nature', 'look', ['....g....', '...ggg...', '..gg4gg..', '...ggg...', '..gg4gg..', '.gggg4gg.', '..ggggg..', '.gg4gggg.', 'ggggg4ggg', '....c....', '....c....']),
+    cactus: FU('선인장', 12, 'nature', 'look', ['..4...', '..44.4', '4.4444', '444.4.', '..44..', '.aaaa.', '.aaaa.']),
+    mush: FU('버섯', 10, 'nature', 'look', ['.1111.', '112211', '111111', '..88..', '..88..']),
+    rock: FU('바위', 8, 'nature', 'perch', ['..ddd...', '.ddddd..', 'dddd2ddd', 'dddddddd']),
+    // 집과 생활
+    house: FU('우리 집', 60, 'home', 'house', ['.......11.......', '......1111......', '.....111111.....', '....11111111....', '...1111111111...', '..111111111111..', '.11111111111111.', '..888888888888..', '..8ii88888ii88..', '..8ii88aa8ii88..', '..88888aa88888..', '..88888aa88888..', '..88888a688888..', '..88888aa88888..']),
+    doghouse: FU('작은 집', 30, 'home', 'house', ['....00....', '...0000...', '..000000..', '.00000000.', '..888888..', '..883388..', '..833338..', '..833338..']),
+    bench: FU('벤치', 15, 'home', 'perch', ['aaaaaaaaaaaa', '............', 'aaaaaaaaaaaa', 'c..........c', 'c..........c']),
+    table: FU('탁자', 14, 'home', 'look', ['aaaaaaaaaa', '.c......c.', '.c......c.', '.c......c.']),
+    bed: FU('침대', 30, 'home', 'nap', ['a...........', 'a22.........', 'a2255555555a', 'a5555555555a', 'aaaaaaaaaaaa', 'c..........c']),
+    lamp: FU('가로등', 18, 'home', 'look', ['.333.', '3hhh3', '.333.', '..3..', '..3..', '..3..', '..3..', '..3..', '.333.'], { glow: true }),
+    mailbox: FU('우체통', 15, 'home', 'look', ['.1111.', '111111', '1122110', '111111', '..3...', '..3...', '..3...']),
+    sign: FU('팻말', 6, 'home', 'look', ['aaaaaaa', 'a88888a', 'aaaaaaa', '...c...', '...c...']),
+    fence: FU('울타리', 6, 'home', 'look', ['8.8.8.8.8', '888888888', '8.8.8.8.8', '888888888', '8.8.8.8.8']),
+    rug: FU('러그', 10, 'home', 'perch', ['.l5l5l5l5l5l.', 'l5l5l5l5l5l5l']),
+    shelf: FU('책장', 22, 'home', 'study', ['cccccccc', 'c1045e1c', 'cccccccc', 'c60f41ec', 'cccccccc', 'c.....cc']),
+    desk: FU('책상', 20, 'home', 'study', ['.....9..', '....999.', 'aaaaaaaa', 'c......c', 'c......c']),
+    tv: FU('텔레비전', 25, 'home', 'watch', ['.3....3.', '..3..3..', '33333333', '3ii9ii93', '3i9ii9i3', '33333333', '..3..3..']),
+    piano: FU('피아노', 40, 'home', 'dance', ['3333333333', '3333333333', '2323223232', '2222222222', '3........3', '3........3']),
+    // 놀이
+    swing: FU('그네', 25, 'play', 'swing', ['cccccccccc', 'c.3....3.c', 'c.3....3.c', 'c.3....3.c', 'c.aaaaaa.c', 'c........c', 'c........c']),
+    slide: FU('미끄럼틀', 30, 'play', 'slide', ['0.........', '0000......', '0.000.....', '0...000...', '0.....000.', '0.......00']),
+    ball: FU('공', 6, 'play', 'kick', ['.121.', '12121', '21212', '.121.']),
+    tramp: FU('트램펄린', 28, 'play', 'bounce', ['.0000000000.', '000000000000', '3..........3', '3..........3']),
+    sandbox: FU('모래놀이', 16, 'play', 'look', ['.......1....', '......111...', 'aaaaaaaaaaaa', 'a6666666666a', 'aaaaaaaaaaaa']),
+    // 계절 한정 (그 달에만 살 수 있어요)
+    xtree: FU('크리스마스 트리', 0, 'season', 'look', ['....6....', '...ggg...', '..g1gg5..', '...ggg...', '..gg6g1..', '.g5gggg6.', '..ggg1g..', '.g6gg5ggg', 'gg1gggg6g', '....c....', '...111...'], { alt: norm(['....6....', '...ggg...', '..g6gg1..', '...ggg...', '..gg1g5..', '.g6gggg1.', '..ggg5g..', '.g1gg6ggg', 'gg5gggg1g', '....c....', '...111...']), season: 12, sp: 40 }),
+    snowdeco: FU('눈사람 장식', 0, 'season', 'look', ['..333..', '..333..', '.22222.', '.23232.', '.22e22.', '..111..', '2222222', '2223222', '2222222', '.22222.'], { season: 12, sp: 30 }),
+    kite: FU('방패연', 0, 'season', 'look', ['1111111', '1.2.2.1', '1..6..1', '1.2.2.1', '1111111', '...3...', '..3....', '...3...'], { season: 1, sp: 30 }),
+    luckybag: FU('복주머니', 0, 'season', 'look', ['..1.1..', '...6...', '.11111.', '1116111', '1166611', '1116111', '.11111.'], { season: 1, sp: 30 }),
+    heartbal: FU('하트 풍선', 0, 'season', 'look', ['.11.11.', '1111111', '1121111', '.11111.', '..111..', '...1...', '...3...', '..3....', '...3...'], { season: 2, sp: 30 }),
+    chocobox: FU('초콜릿 상자', 0, 'season', 'look', ['....1....', '...111...', 'ccc1c1ccc', 'c7c7c7c7c', 'ccccccccc', 'c7c7c7c7c', 'ccccccccc'], { season: 2, sp: 30 }),
+    // 전설: 황금 왕국 (아주 비싸고 반짝여요)
+    castle: FU('황금 성', 400, 'legend', 'house', ['j.....j...j.....j', 'jjj..jjj.jjj..jjj', 'jkj..jkjjjkj..jkj', 'jjjjjjjjjjjjjjjjj', 'jjjjjjj1jjjjjjjjj', 'jjkjjjj1jjjjkjjjj', 'jjjjjjjjjjjjjjjjj', 'jjjjjj333jjjjjjjj', 'jjjjjj333jjjjjjjj', 'kkkkkk333kkkkkkkk'], { legend: true }),
+    fountain: FU('무지개 분수', 300, 'legend', 'look', ['....9.9....', '...9.9.9...', '..1e6450f..', '....999....', '..d99999d..', '.ddddddddd.', 'dd9999999dd', '.ddddddddd.'], { alt: norm(['...9.9.9...', '..9.9.9.9..', '..f0546e1..', '....999....', '..d99999d..', '.ddddddddd.', 'dd9999999dd', '.ddddddddd.']), legend: true }),
+    throne: FU('황금 왕좌', 250, 'legend', 'perch', ['.j.j.j.', 'jjjjjjj', 'j11111j', 'j11111j', 'jjjjjjj', 'j.....j', 'k.....k'], { legend: true }),
+    starlamp: FU('별빛 가로등', 200, 'legend', 'look', ['..6..', '.666.', '66h66', '.6.6.', '..k..', '..k..', '..k..', '..k..', '.kkk.'], { legend: true, glow: true }),
+    dragonst: FU('용 석상', 350, 'legend', 'look', ['.......dd.', '......dddd', '..d..dd3d.', '.dddddddd.', 'dddddddd..', 'd.dddddd..', '..d....d..', 'kkkkkkkkkk'], { legend: true })
+  });
+  // 땅과 배경 테마
+  const GROUNDS = { none: ['없음', 0], grass: ['잔디', 10], snow: ['눈밭', 10], sand: ['모래사장', 10], wood: ['나무 마루', 15], flower: ['꽃길', 20], brick: ['벽돌 길', 15], gold: ['황금 길 (전설)', 150] };
+  const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], kingdom: ['황금 왕국 (전설)', 200] };
+  const FURNI_CATS = { nature: '자연', home: '집과 생활', play: '놀이', season: '이번 달 한정', legend: '전설 · 황금 왕국' };
   const CAKE = norm(['...1....', '...2....', '55555555', '88888888', '55555555', '88888888']);
   const GIFT = norm(['..6..6..', '...66...', '11166111', '11166111', '66666666', '11166111', '11166111']);
   const BUSH = norm(['....444..44...', '..444444444...', '.44444444444..', '4444444444444.', '44444444444444', '44444444444444', '.444444444444.', '..4444444444..']);
@@ -367,5 +453,5 @@
 
   ITEMS.gift = { label: '선물', rows: GIFT.map((r) => r.replace(/1/g, 'R').replace(/6/g, 'Y')) };
   ITEM_PAL.R = '#e5484d'; ITEM_PAL.Y = '#ffd23f';
-  root.EB_SPRITES = { ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
+  root.EB_SPRITES = { FURNI_PAL, GROUNDS, BACKDROPS, FURNI_CATS, ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -35,13 +35,18 @@
   try { stats = JSON.parse(localStorage.getItem('eb_stats') || '{}') || {}; } catch (e) { stats = {}; }
   const save = () => { try { localStorage.setItem('eb_stats', JSON.stringify(stats)); } catch (e) {} };
 
+  // 성장 경험치: 어떤 기록이 얼마나 쌓이는지
+  const XP = { studyMin: 1, msg: 1, games: 3, wins: 5, pet: 1, hug: 2, poke: 1, todo: 2, throw: 0.5, doodle: 2, gift: 3, fish: 2, days: 15, follow: 1, stack: 1, emote: 0.5, nag: 1 };
+  if (stats.xp == null) { let x = 0; Object.keys(XP).forEach((k) => { x += (+stats[k] || 0) * XP[k]; }); stats.xp = Math.round(x); }
   const A = {
+    XP, onXp: null,
     START, REQ, SPECIAL,
     onUnlock: null,      // (k) => 캐릭터 열기
     get: (k) => +stats[k] || 0,
     bump(k, n) {
       const v = n == null ? 1 : n;
       stats[k] = (+stats[k] || 0) + v;
+      if (XP[k]) { stats.xp = (+stats.xp || 0) + XP[k] * v; if (A.onXp) setTimeout(() => A.onXp(stats.xp), 0); }
       // 이번 주 기록 (월요일 시작)
       if (k === 'studyMin' || k === 'hearts' || k === 'wins') {
         const wk = A.weekId();

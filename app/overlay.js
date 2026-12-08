@@ -14,7 +14,7 @@
   let moveMode = load('eb_move', 'walk') === 'still' ? 'still' : 'walk';
   let draggingAny = false;
   let gameStill = false;
-  let extras = null, games2 = null, extras2 = null, extras3 = null;
+  let extras = null, games2 = null, extras2 = null, extras3 = null, grow = null, daily = null;
   let unlocked = load('eb_unlocked', []);
   if (!Array.isArray(unlocked)) unlocked = [];
   const ACH = window.EB_ACH;
@@ -128,6 +128,7 @@
     peers.forEach((p) => { renderPal(p); if (!p.el.isConnected) dock.appendChild(p.el); });
     renderPal(me); if (!me.el.isConnected) dock.appendChild(me.el);
     if (extras3) extras3.applyDyes();
+    if (grow) grow.applyStages();
     updateGroupLine();
   }
 
@@ -258,6 +259,7 @@
     if (!connected) { sysLog('연결이 안 돼서 던지지 못했어요.'); return; }
     animateThrow(me, to, curItem);
     room.emit({ t: 'throw', to: id, item: curItem });
+    if (grow) grow.bond(id, 1);
     ACH.bump('throw');
     sysLog(me.name + ' → ' + to.name + ' ' + ITEMS[curItem].label, true);
   }
@@ -322,6 +324,7 @@
     if (extras) extras.onPresence(rec, p);
     if (extras2) extras2.onPresence(rec, p, isNew && joinedAt && Date.now() - joinedAt > 4000);
     if (extras3) extras3.onPresence(rec, p);
+    if (grow) grow.onPresence(rec, p);
     if (isNew && Date.now() - joinedAt > 4000) sysLog(rec.name + '님이 들어왔어요.');
   }
 
@@ -337,6 +340,7 @@
 
   function onEvent(ev) {
     const from = peers.get(ev.from);
+    if (grow) grow.onReceive(ev);
     switch (ev.t) {
       case 'msg': {
         const text = String(ev.text || '').slice(0, 80);
@@ -639,7 +643,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad'));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar'));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
@@ -747,7 +751,10 @@
   renderDock();
   const api = {
     me, peers, $, load, store, esc, sysLog, bubble, avatar, animateThrow,
-    emit: (ev) => { if (room && connected) room.emit(ev); },
+    emit: (ev) => { if (room && connected) { room.emit(ev); if (grow) grow.onEmit(ev); } },
+    bond: (id, n) => grow && grow.bond(id, n),
+    season: () => (daily ? daily.season() : null),
+    grantFurni: (k) => extras2 && extras2.grantFurni(k),
     announce: () => announceMe(),
     toast: (t, ms) => game.toast(t, ms),
     focus: () => eb.focus(),
@@ -755,7 +762,7 @@
     busy: () => game.active || (games2 && games2.active),
     unlock: unlockChar,
     addHearts: (n, why) => extras && extras.addHearts(n, why),
-    played: () => { ACH.bump('games'); if (extras) extras.addHearts(1, '게임 참여'); },
+    played: (ids, kind) => { ACH.bump('games'); if (kind) { ACH.bump('g_' + kind); if (['word', 'kung', 'rev'].includes(kind) && kind !== 'word') ACH.bump('g_word'); } if (daily) daily.onGame(); if (extras) extras.addHearts(1, '게임 참여'); if (grow && Array.isArray(ids)) ids.forEach((id) => grow.bond(id, 2)); },
     ach: ACH,
     showIcon: (r, rows, pal, ms) => extras && extras.showIcon(r, rows, pal, ms),
     heartsBurst: (r, n) => extras && extras.heartsBurst(r, n),
@@ -777,11 +784,15 @@
       if (a === 'follow') extras2.startFollowPick();
       else if (a === 'unfollow') extras2.stopFollow();
       else if (a === 'snack') extras2.selfSnack();
+      else if (a === 'stage') { if (grow.stage < 1) game.toast('"어린이" 단계부터 특별 동작이 열려요', 2000); else grow.stageMove(grow.stage); }
     }
   };
   extras = window.EB_EXTRAS.init(api);
   extras2 = window.EB_EXTRAS2.init(api);
   extras3 = window.EB_EXTRAS3.init(api);
+  grow = window.EB_GROW.init(api);
+  daily = window.EB_DAILY.init(api);
+  $('doodToggle').addEventListener('click', () => { const w = $('doodWrap'); w.hidden = !w.hidden; $('doodToggle').setAttribute('aria-expanded', String(!w.hidden)); $('doodToggle').textContent = w.hidden ? '그림 쪽지 그리기' : '그림 쪽지 닫기'; if (!w.hidden) extras2.onTab('doodle'); });
   games2 = window.EB_GAMES2.init(api);
   // 패널 탭
   const tabBtns = Array.from(document.querySelectorAll('.tabs [data-tab]'));
@@ -790,6 +801,8 @@
     document.querySelectorAll('.tabp').forEach((p) => { p.hidden = p.dataset.tab !== name; });
     extras2.onTab(name);
     extras3.onTab(name);
+    grow.onTab(name);
+    daily.onTab(name);
     if (name === 'deco') extras.renderShop();
     if (name === 'todo') renderFocus();
     if (name === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }

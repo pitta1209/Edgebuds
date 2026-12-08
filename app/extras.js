@@ -2,8 +2,8 @@
 // 하트와 꾸미기 상점, 같이 공부(뽀모도로), 날씨 연동, 계절 장식
 (function (root) {
   const S = () => root.EB_SPRITES;
-  const PRICES = { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40, flowerpin: 30 };
-  const SLOT = { santa: 'head', crown: 'head', ribbon: 'head', glasses: 'face', scarf: 'neck', medal: 'badge', flowerpin: 'head' };
+  const PRICES = { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40, flowerpin: 30, halo: 300, aurora: 400, goldcrown: 500 };
+  const SLOT = { halo: 'head', goldcrown: 'head', aurora: 'neck', earmuff: 'head', hanbok: 'neck', choco: 'head', santa: 'head', crown: 'head', ribbon: 'head', glasses: 'face', scarf: 'neck', medal: 'badge', flowerpin: 'head', sprout: 'head', starband: 'head', rainbow: 'badge' };
   const STUDY_OPTS = [15, 25, 50, 90];
   const isDecember = () => new Date().getMonth() === 11;
 
@@ -173,7 +173,7 @@
     // ---------- 감정 표현: 내 캐릭터 우클릭 ----------
     const menu = document.createElement('div');
     menu.className = 'emomenu'; menu.hidden = true; menu.setAttribute('role', 'menu');
-    const ACTIONS = [['follow', '따라가기'], ['unfollow', '그만 따라가기'], ['snack', '간식 먹기']];
+    const ACTIONS = [['stage', '특별 동작'], ['follow', '따라가기'], ['unfollow', '그만 따라가기'], ['snack', '간식 먹기']];
     menu.innerHTML = Object.entries(S().EMO).filter(([, e]) => e.menu !== false).map(([k, e]) =>
       '<button type="button" role="menuitem" data-e="' + k + '" title="' + e.label + '">' + S().sprite(e.rows, S().EMO_PAL, 3) + '<span>' + e.label + '</span></button>').join('') +
       '<div class="acts">' + ACTIONS.map(([k, l]) => '<button type="button" role="menuitem" data-a="' + k + '">' + l + '</button>').join('') + '</div>';
@@ -225,7 +225,9 @@
       studyEnd = 0;
       syncExtra();
       if (finished) {
-        const together = Array.from(peers.values()).filter((p) => p.extra && p.extra.study && p.extra.study > Date.now() - 60000).length;
+        const mates = Array.from(peers.values()).filter((p) => p.extra && p.extra.study && p.extra.study > Date.now() - 60000);
+        const together = mates.length;
+        mates.forEach((p) => api.bond && api.bond(p.id, 10));
         const st = streakInfo(), today = dayKey(Date.now());
         const days = st.day === today ? st.days : st.days + 1;
         const combo = st.combo + 1;

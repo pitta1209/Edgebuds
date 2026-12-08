@@ -94,7 +94,7 @@
     // =============== 선물 ===============
     function giftItems() {
       const acc = ['ribbon', 'scarf', 'santa', 'glasses', 'crown'].map((k) => ({ k, label: S().ACC[k].label, price: { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40 }[k] }));
-      const fur = Object.entries(S().FURNI).map(([k, f]) => ({ k, label: f.label, price: f.price }));
+      const fur = Object.entries(S().FURNI).filter(([, f]) => f.price > 0 && !f.legend && f.cat !== 'season').map(([k, f]) => ({ k, label: f.label, price: f.price }));
       return acc.concat(fur);
     }
     function renderGift() {
@@ -218,53 +218,87 @@
       rec.doodleT = setTimeout(() => { el.hidden = true; }, 60000);
     }
 
-    // =============== 바닥 가구 · 낚시 ===============
+    // =============== 우리 방: 가구 · 땅 · 배경 · 놀러 가기 ===============
     let furni = load('eb_furni', {}); if (!furni || typeof furni !== 'object') furni = {};   // { plant: {x:0.3, placed:true} }
     let dex = load('eb_dex', []); if (!Array.isArray(dex)) dex = [];
-    const floor = document.createElement('div'); floor.className = 'floor'; document.body.insertBefore(floor, document.body.firstChild);
+    let theme = load('eb_theme', null) || { ground: 'none', backdrop: 'none', owned: ['none'] };
+    let visiting = null, visitT = 0, shopCat = 'nature';
+    const backdrop = document.createElement('div'); backdrop.className = 'backdrop'; document.body.insertBefore(backdrop, document.body.firstChild);
+    const ground = document.createElement('div'); ground.className = 'ground'; document.body.insertBefore(ground, backdrop.nextSibling);
+    const floor = document.createElement('div'); floor.className = 'floor'; document.body.insertBefore(floor, ground.nextSibling);
+    const visitBar = document.createElement('div'); visitBar.className = 'visitbar'; visitBar.hidden = true; document.body.appendChild(visitBar);
+    const FP = () => S().FURNI_PAL;
     function grantFurni(k) { if (!furni[k]) { furni[k] = { x: 0.15 + Math.random() * 0.7, placed: false }; store('eb_furni', furni); renderFurniShop(); } }
+    const roomCode = () => Object.entries(furni).filter(([k, f]) => f.placed && S().FURNI[k]).slice(0, 40).map(([k, f]) => k + ':' + Math.round(f.x * 999)).join(',') + '|' + theme.ground + '|' + theme.backdrop;
+    function parseRoom(code) {
+      const [list, g, b] = String(code || '').split('|');
+      const items = {};
+      String(list || '').split(',').forEach((p) => { const [k, x] = p.split(':'); if (S().FURNI[k] && +x >= 0 && +x <= 999) items[k] = { x: +x / 999, placed: true }; });
+      return { items, ground: S().GROUNDS[g] ? g : 'none', backdrop: S().BACKDROPS[b] ? b : 'none' };
+    }
+    function shareRoom() { api.setExtra({ room: roomCode() }); }
+    function renderTheme() {
+      const t = visiting ? visiting : theme;
+      ground.className = 'ground g-' + t.ground; backdrop.className = 'backdrop b-' + t.backdrop;
+    }
     function renderFloor() {
       floor.innerHTML = '';
-      Object.entries(furni).forEach(([k, f]) => {
-        if (!f.placed || !S().FURNI[k]) return;
+      const items = visiting ? visiting.items : furni;
+      Object.entries(items).forEach(([k, f]) => {
+        const F = S().FURNI[k];
+        if (!f.placed || !F) return;
         const el = document.createElement('div');
-        el.className = 'furni f-' + k; el.dataset.k = k;
-        el.title = S().FURNI[k].label + ' (끌어서 옮기기)';
-        el.innerHTML = S().sprite(S().FURNI[k].rows, S().ACC_PAL, 4);
+        el.className = 'furni f-' + k + (F.legend ? ' legend' : '') + (F.glow ? ' glow' : '');
+        el.dataset.k = k;
+        el.title = F.label + (visiting ? '' : ' (끌어서 옮기기)');
+        el.innerHTML = S().sprite(F.rows, FP(), 4);
         el.style.left = (f.x * 100) + '%';
         floor.appendChild(el);
+        if (visiting) return;
         let drag = null;
         el.addEventListener('pointerdown', (e) => { drag = { sx: e.clientX, x0: f.x }; el.setPointerCapture(e.pointerId); api.dragging(true); });
-        el.addEventListener('pointermove', (e) => { if (!drag) return; f.x = Math.max(0.02, Math.min(0.95, drag.x0 + (e.clientX - drag.sx) / window.innerWidth)); el.style.left = (f.x * 100) + '%'; });
-        el.addEventListener('pointerup', () => { drag = null; store('eb_furni', furni); api.dragging(false); });
+        el.addEventListener('pointermove', (e) => { if (!drag) return; f.x = Math.max(0.01, Math.min(0.96, drag.x0 + (e.clientX - drag.sx) / window.innerWidth)); el.style.left = (f.x * 100) + '%'; });
+        el.addEventListener('pointerup', () => { drag = null; store('eb_furni', furni); api.dragging(false); shareRoom(); });
       });
+      renderTheme();
     }
-    // 모닥불 깜빡임
+    // 움직이는 가구 (모닥불, 트리 불빛, 분수)
     setInterval(() => {
-      const el = floor.querySelector('.f-fire'); if (!el) return;
-      el.dataset.a = el.dataset.a === '1' ? '0' : '1';
-      el.innerHTML = S().sprite(el.dataset.a === '1' ? S().FURNI.fire.alt : S().FURNI.fire.rows, S().ACC_PAL, 4);
-    }, 350);
+      floor.querySelectorAll('.furni').forEach((el) => {
+        const F = S().FURNI[el.dataset.k]; if (!F || !F.alt) return;
+        el.dataset.a = el.dataset.a === '1' ? '0' : '1';
+        el.innerHTML = S().sprite(el.dataset.a === '1' ? F.alt : F.rows, FP(), 4);
+      });
+    }, 380);
     // 캐릭터가 가구로 가서 하는 일
     root.EB_SPOT = (w) => {
-      const placed = Object.entries(furni).filter(([k, f]) => f.placed && S().FURNI[k]);
+      const items = visiting ? visiting.items : furni;
+      const placed = Object.entries(items).filter(([k, f]) => f.placed && S().FURNI[k]);
       if (!placed.length) return null;
       const [k, f] = placed[Math.floor(Math.random() * placed.length)];
+      const F = S().FURNI[k];
       const el = floor.querySelector('.f-' + k);
       const fw = el ? el.offsetWidth : 60, ww = w.width();
-      const left = f.x * window.innerWidth;
+      const left = f.x * window.innerWidth, mid = left + fw / 2 - ww / 2;
       const rnd = (a, b) => a + Math.random() * (b - a);
-      switch (k) {
-        case 'chair': return { x: left + fw / 2 - ww / 2, act: 'perch', dur: rnd(6, 12) };
-        case 'tent': return { x: left + fw / 2 - ww / 2, act: 'nap', dur: rnd(8, 14) };
-        case 'fire': { const side = Math.random() < 0.5 ? -1 : 1; return { x: side < 0 ? left - ww - 4 : left + fw + 4, act: 'perch', dur: rnd(6, 10), face: -side }; }
-        case 'plant': return { x: left + fw + 2, act: 'look', dur: 1.6, face: -1 };
-        case 'pond': return {
-          x: left + fw + 4, act: 'fish', dur: rnd(5, 9), face: -1,
-          onEnd: (wk) => { if (wk === me.walker) caughtFish(); else if (Math.random() < 0.5) { const r = all().find((x) => x.walker === wk); if (r) api.bubble(r, '잡았다!', 1400); } }
-        };
+      const side = Math.random() < 0.5 ? -1 : 1, beside = side < 0 ? left - ww - 2 : left + fw + 2;
+      const recOfW = (wk) => all().find((x) => x.walker === wk);
+      switch (F.act) {
+        case 'perch': return { x: mid, act: 'perch', dur: rnd(6, 12) };
+        case 'nap': return { x: mid, act: 'nap', dur: rnd(8, 14) };
+        case 'warm': return { x: beside, act: 'perch', dur: rnd(6, 10), face: -side };
+        case 'study': return { x: beside, act: 'study', dur: rnd(8, 14), face: -side };
+        case 'watch': return { x: left + fw + 10, act: 'perch', dur: rnd(8, 14), face: -1 };
+        case 'dance': return { x: beside, act: 'dance', dur: rnd(3, 5), face: -side };
+        case 'house': return { x: mid, act: 'nap', dur: rnd(6, 12), onStart: (wk) => { const r = recOfW(wk); if (r) r.el.classList.add('inside'); }, onEnd: (wk) => { const r = recOfW(wk); if (r) r.el.classList.remove('inside'); } };
+        case 'swing': return { x: mid, act: 'perch', dur: rnd(6, 10), onStart: (wk) => { const r = recOfW(wk); if (r) r.el.classList.add('swinging'); }, onEnd: (wk) => { const r = recOfW(wk); if (r) r.el.classList.remove('swinging'); } };
+        case 'slide': return { x: left, act: 'cheer', dur: 1.2, onStart: (wk) => { wk.hop(520); } };
+        case 'bounce': return { x: mid, act: 'cheer', dur: 2.5, onStart: (wk) => { wk.hop(620); setTimeout(() => wk.hop && wk.hop(620), 900); } };
+        case 'kick': return { x: beside, act: 'cheer', dur: 1, face: -side, onStart: () => { if (visiting) return; f.x = Math.max(0.02, Math.min(0.95, f.x - side * rnd(0.04, 0.1))); const b = floor.querySelector('.f-' + k); if (b) b.style.left = (f.x * 100) + '%'; store('eb_furni', furni); } };
+        case 'fish': return { x: left + fw + 4, act: 'fish', dur: rnd(5, 9), face: -1,
+          onEnd: (wk) => { if (wk === me.walker) caughtFish(); else if (Math.random() < 0.5) { const r = recOfW(wk); if (r) api.bubble(r, '잡았다!', 1400); } } };
+        default: return { x: beside, act: 'look', dur: 1.6, face: -side };
       }
-      return null;
     };
     function caughtFish() {
       if (Math.random() < 0.25) { api.bubble(me, '놓쳤다…', 1400); return; }
@@ -283,23 +317,67 @@
       box.innerHTML = S().FISH.map(([n, c], i) => '<span class="dx' + (dex.includes(i) ? '' : ' no') + '" title="' + (dex.includes(i) ? n : '???') + '">' +
         S().sprite(S().FISH_ROWS, { f: dex.includes(i) ? c : '#cfc6ba', '3': '#2b2622' }, 3) + '<em>' + (dex.includes(i) ? n : '???') + '</em></span>').join('');
     }
+    const thisMonth = () => new Date().getMonth() + 1;
     function renderFurniShop() {
       const box = $('furniShop'); if (!box) return;
-      box.innerHTML = Object.entries(S().FURNI).map(([k, f]) => {
+      const cats = $('furniCats');
+      if (cats) {
+        cats.innerHTML = Object.entries(S().FURNI_CATS).map(([c, l]) => '<button type="button" data-c="' + c + '" aria-pressed="' + (c === shopCat) + '">' + l + '</button>').join('');
+        cats.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { shopCat = b.dataset.c; renderFurniShop(); }));
+      }
+      const placedN = Object.values(furni).filter((f) => f.placed).length;
+      if ($('roomCount')) $('roomCount').textContent = '놓은 가구 ' + placedN + '개 · 가진 가구 ' + Object.keys(furni).length + '개';
+      const sea = api.season ? api.season() : null;
+      const list = Object.entries(S().FURNI).filter(([k, f]) => (f.cat || 'home') === shopCat && (f.cat !== 'season' || f.season === thisMonth() || furni[k]));
+      box.innerHTML = list.length ? list.map(([k, f]) => {
         const has = !!furni[k], on = has && furni[k].placed;
-        return '<button type="button" data-k="' + k + '" class="' + (on ? 'on' : '') + (has ? '' : ' locked') + '" aria-pressed="' + on + '"><span class="ic">' + S().sprite(f.rows, S().ACC_PAL, 2) + '</span><span class="nm3">' + f.label + '</span><span class="pr">' + (has ? (on ? '치우기' : '놓기') : f.price + '하트') + '</span></button>';
-      }).join('');
+        const price = f.cat === 'season' ? f.sp + (sea ? sea.unit : '') : f.price + '하트';
+        return '<button type="button" data-k="' + k + '" class="' + (on ? 'on' : '') + (has ? '' : ' locked') + (f.legend ? ' legend' : '') + '" aria-pressed="' + on + '"><span class="ic">' + S().sprite(f.rows, FP(), 2) + '</span><span class="nm3">' + f.label + '</span><span class="pr">' + (has ? (on ? '치우기' : '놓기') : price) + '</span></button>';
+      }).join('') : '<p class="sub">이번 달에는 한정 가구가 없어요.</p>';
       box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
         const k = b.dataset.k, f = S().FURNI[k];
+        if (visiting) { api.toast('친구 방 구경 중엔 가구를 바꿀 수 없어요', 1600); return; }
         if (!furni[k]) {
-          if (!api.spendHearts(f.price)) { api.toast('하트가 ' + f.price + '개 필요해요', 1600); return; }
-          furni[k] = { x: 0.15 + Math.random() * 0.7, placed: true };
-          api.toast(f.label + '을(를) 바닥에 놓았어요. 끌어서 옮길 수 있어요', 2200);
+          if (f.cat === 'season') { if (!sea || !sea.spend(f.sp)) { api.toast((sea ? sea.unit : '시즌 포인트') + '가 ' + f.sp + '개 필요해요. 오늘의 미션으로 모아요', 2400); return; } }
+          else if (!api.spendHearts(f.price)) { api.toast('하트가 ' + f.price + '개 필요해요', 1600); return; }
+          furni[k] = { x: 0.1 + Math.random() * 0.8, placed: true };
+          api.toast(f.label + '을(를) 놓았어요. 끌어서 옮길 수 있어요', 2200);
+          if (f.legend) { api.heartsBurst(me, 14); api.sfx && api.sfx('unlock'); sysLog('전설 가구 "' + f.label + '"을(를) 손에 넣었어요!', true); }
         } else furni[k].placed = !furni[k].placed;
         store('eb_furni', furni);
-        renderFloor(); renderFurniShop();
+        renderFloor(); renderFurniShop(); shareRoom();
       }));
+      renderThemeShop();
     }
+    function renderThemeShop() {
+      const draw = (id, map, key) => {
+        const box = $(id); if (!box) return;
+        box.innerHTML = Object.entries(map).map(([k, [l, price]]) => {
+          const has = theme.owned.includes(k + key) || k === 'none', on = theme[key] === k;
+          return '<button type="button" data-k="' + k + '" class="chip' + (on ? ' on' : '') + (/전설/.test(l) ? ' legend' : '') + '" aria-pressed="' + on + '">' + l + (has ? '' : ' · ' + price) + '</button>';
+        }).join('');
+        box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+          const k = b.dataset.k, price = map[k][1];
+          if (visiting) return;
+          if (k !== 'none' && !theme.owned.includes(k + key)) { if (!api.spendHearts(price)) { api.toast('하트가 ' + price + '개 필요해요', 1600); return; } theme.owned.push(k + key); }
+          theme[key] = k; store('eb_theme', theme); renderTheme(); renderThemeShop(); shareRoom();
+        }));
+      };
+      draw('groundShop', S().GROUNDS, 'ground');
+      draw('backdropShop', S().BACKDROPS, 'backdrop');
+    }
+    function visitRoom(rec) {
+      const code = rec && rec.extra && rec.extra.room;
+      if (!code) { api.toast((rec ? rec.name : '친구') + '님 방에 아직 가구가 없어요', 1800); return; }
+      visiting = parseRoom(code); visiting.name = rec.name;
+      visitBar.innerHTML = '<b>' + esc(rec.name) + '님 방 구경 중</b><button type="button" class="btn sm">우리 방으로 돌아가기</button>';
+      visitBar.hidden = false;
+      visitBar.querySelector('button').addEventListener('click', leaveRoom);
+      clearTimeout(visitT); visitT = setTimeout(leaveRoom, 90000);
+      renderFloor(); setTimeout(shareRoom, 1500);
+      api.toast(rec.name + '님 방에 놀러 왔어요. 캐릭터들도 이 방 가구를 써요', 2600);
+    }
+    function leaveRoom() { visiting = null; visitBar.hidden = true; clearTimeout(visitT); renderFloor(); }
 
     // =============== 물 · 스트레칭 알림 ===============
     let remindOn = !!load('eb_remind', false);
@@ -392,13 +470,15 @@
       const ids = Object.keys(known).sort((a, b) => (peers.has(b) - peers.has(a)) || known[b].seen - known[a].seen);
       ul.innerHTML = ids.length ? ids.map((id) => {
         const k = known[id], on = peers.has(id);
-        return '<li><span class="av">' + api.avatar(k.animal) + '</span><span class="fi"><b>' + esc(k.name) + '</b><span class="sub">' + (on ? '접속 중' : ago(k.seen) + ' 접속') + '</span></span><span class="fb">' +
+        return '<li data-id="' + esc(id) + '"><span class="av">' + api.avatar(k.animal) + '</span><span class="fi"><b>' + esc(k.name) + '</b><span class="sub">' + (on ? '접속 중' : ago(k.seen) + ' 접속') + '</span></span><span class="fb">' +
           (on ? '<button type="button" class="btn sm" data-nag="' + esc(id) + '">콕 독촉</button>' : '') +
+          (on && peers.get(id).extra && peers.get(id).extra.room ? '<button type="button" class="btn sm" data-visit="' + esc(id) + '">방 구경</button>' : '') +
           (k.ig ? '<button type="button" class="btn sm" data-ig="' + esc(id) + '">인스타</button>' : '') +
           (k.tel ? '<button type="button" class="btn sm" data-tel="' + esc(id) + '">문자</button>' : '') +
           (!on && !k.ig && !k.tel ? '<span class="sub">연락처 없음</span>' : '') + '</span></li>';
       }).join('') : '<li class="empty">같은 초대 코드로 접속한 적 있는 친구가 여기 보여요.</li>';
       ul.querySelectorAll('[data-nag]').forEach((b) => b.addEventListener('click', () => sendNag(b.dataset.nag)));
+      ul.querySelectorAll('[data-visit]').forEach((b) => b.addEventListener('click', () => visitRoom(peers.get(b.dataset.visit))));
       ul.querySelectorAll('[data-ig]').forEach((b) => b.addEventListener('click', () => {
         const k = known[b.dataset.ig]; const t = nagText() + ' - ' + me.name + ' (Edgebuds)';
         copyText(t); bumpNag();
@@ -465,7 +545,8 @@
     function onTab(name) {
       if (name === 'doodle') { buildDoodlePad(); renderDoodleTo(); }
       if (name === 'todo') { bindTodo(); renderTodos(); }
-      if (name === 'deco') { renderFurniShop(); renderDex(); renderGift(); renderAch(); }
+      if (name === 'deco') { renderGift(); renderAch(); }
+      if (name === 'room') { renderFurniShop(); renderDex(); }
       if (name === 'friends') renderFriends();
     }
 
@@ -521,6 +602,7 @@
     function onPresence(rec, p, isNew) {
       rec.extra = rec.extra || {};
       rec.extra.hungry = +p.hungry ? 1 : 0;
+      rec.extra.room = typeof p.room === "string" ? p.room.slice(0, 900) : "";
       rec.extra.bday = /^\d\d-\d\d$/.test(String(p.bday || '')) ? p.bday : '';
       if (isNew) greet(rec);
       rememberPeer(rec, p);
@@ -534,7 +616,7 @@
     setInterval(checkBirthdays, 10 * 60000);
 
     return {
-      onEvent, onPresence, onItemLand, tryStack, friendPick, startFollowPick, stopFollow, selfSnack, sendGift,
+      visitRoom, grantFurni, onEvent, onPresence, onItemLand, tryStack, friendPick, startFollowPick, stopFollow, selfSnack, sendGift,
       bindSettings, saveSettings, onTab, doodleSvg, validDoodle, get following() { return !!(me.walker && me.walker.lead); }
     };
   }

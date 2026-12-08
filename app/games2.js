@@ -128,7 +128,7 @@
         if (ev.g === 'base') startBase(ev);
         if (ev.g === 'bingo') startBingo(ev);
         if (ev.g === 'liar') startLiar(ev);
-        api.played();
+        api.played(g.ids, g.g);
         return true;
       }
       if (!g || ev.gid !== g.gid) return true;
