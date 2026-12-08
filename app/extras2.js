@@ -222,7 +222,7 @@
     let furni = load('eb_furni', {}); if (!furni || typeof furni !== 'object') furni = {};   // { plant: {x:0.3, placed:true} }
     let dex = load('eb_dex', []); if (!Array.isArray(dex)) dex = [];
     let theme = load('eb_theme', null) || { ground: 'none', backdrop: 'none', owned: ['none'] };
-    let visiting = null, visitT = 0, shopCat = 'nature';
+    let visiting = null, visitT = 0, shopCat = 'nature', lastSpot = '';
     const backdrop = document.createElement('div'); backdrop.className = 'backdrop'; document.body.insertBefore(backdrop, document.body.firstChild);
     const ground = document.createElement('div'); ground.className = 'ground'; document.body.insertBefore(ground, backdrop.nextSibling);
     const floor = document.createElement('div'); floor.className = 'floor'; document.body.insertBefore(floor, ground.nextSibling);
@@ -262,9 +262,10 @@
         floor.appendChild(el);
         if (visiting) return;
         let drag = null;
-        el.addEventListener('pointerdown', (e) => { drag = { sx: e.clientX, x0: f.x }; el.setPointerCapture(e.pointerId); api.dragging(true); });
+        el.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { sx: e.clientX, x0: f.x }; el.setPointerCapture(e.pointerId); api.dragging(true); });
         el.addEventListener('pointermove', (e) => { if (!drag) return; f.x = Math.max(0.01, Math.min(0.96, drag.x0 + (e.clientX - drag.sx) / window.innerWidth)); el.style.left = (f.x * 100) + '%'; });
         el.addEventListener('pointerup', () => { drag = null; store('eb_furni', furni); api.dragging(false); shareRoom(); });
+        el.addEventListener('contextmenu', (e) => { e.preventDefault(); putAway(id); });
         el.addEventListener('dblclick', () => { f.placed = false; store('eb_furni', furni); renderFloor(); renderFurniShop(); shareRoom(); api.toast(F.label + '을(를) 치웠어요. 방 탭에서 다시 놓을 수 있어요', 2000); });
       });
       renderTheme();
@@ -302,17 +303,23 @@
         case 'slide': return { x: left, act: 'cheer', dur: 1.2, onStart: (wk) => { wk.hop(520); } };
         case 'bounce': return { x: mid, act: 'cheer', dur: 2.5, onStart: (wk) => { wk.hop(620); setTimeout(() => wk.hop && wk.hop(620), 900); } };
         case 'kick': return { x: beside, act: 'cheer', dur: 1, face: -side, onStart: () => { if (visiting) return; f.x = Math.max(0.02, Math.min(0.95, f.x - side * rnd(0.04, 0.1))); const b = floor.querySelector('[data-id="' + id + '"]'); if (b) b.style.left = (f.x * 100) + '%'; store('eb_furni', furni); } };
-        case 'fish': return { x: left + fw + 4, act: 'fish', dur: rnd(5, 9), face: -1,
+        case 'fish': return { x: left + fw + 4, act: 'fish', dur: rnd(5, 9), face: -1, onStart: () => { lastSpot = k; },
           onEnd: (wk) => { if (wk === me.walker) caughtFish(); else if (Math.random() < 0.5) { const r = recOfW(wk); if (r) api.bubble(r, '잡았다!', 1400); } } };
         default: return { x: beside, act: 'look', dur: 1.6, face: -side };
       }
     };
     function caughtFish() {
       if (Math.random() < 0.25) { api.bubble(me, '놓쳤다…', 1400); return; }
-      const roll = Math.random();
-      const i = roll < 0.3 ? 0 : roll < 0.5 ? 1 : roll < 0.65 ? 2 : roll < 0.78 ? 3 : roll < 0.88 ? 4 : roll < 0.95 ? 5 : roll < 0.99 ? 6 : 7;
-      const [name, col] = S().FISH[i];
-      api.showIcon(me, S().FISH_ROWS, { f: col, '3': '#2b2622' }, 2400);
+      // 희귀도별로 뽑기: 흔함 50, 보통 26, 드묾 15, 아주 드묾 7, 전설 2. 신화 물고기는 요정의 샘에서만
+      const atSpring = !!(lastSpot && lastSpot === 'spring');
+      const W8 = [0, 50, 26, 15, 7, 2];
+      const pool = S().FISH.map((f, i) => [i, f]).filter(([, f]) => !/신화/.test(f[0]) || atSpring);
+      const tot = pool.reduce((a, [, f]) => a + W8[f[3]] * (atSpring && /신화/.test(f[0]) ? 4 : 1), 0);
+      let pick = Math.random() * tot, i = pool[0][0];
+      for (const [k, f] of pool) { pick -= W8[f[3]] * (atSpring && /신화/.test(f[0]) ? 4 : 1); if (pick <= 0) { i = k; break; } }
+      const [name, , , rar] = S().FISH[i];
+      api.showIcon(me, S().FISH_SHAPES[S().FISH[i][2]] || S().FISH_ROWS, { f: S().FISH[i][1], g: S().FISH[i][4] || S().FISH[i][1], '3': '#2b2622' }, 2400);
+      if (rar >= 4) { api.heartsBurst(me, 10); sysLog((rar >= 5 ? '전설의 물고기' : '아주 드문 물고기') + ' "' + name + '"을(를) 낚았어요!', true); api.addHearts(rar >= 5 ? 15 : 6, '희귀 물고기'); }
       api.bubble(me, name + ' 잡았다!', 2000);
       if (window.EB_ACH) { EB_ACH.bump('fish'); EB_ACH.setMax('dex', dex.includes(i) ? dex.length : dex.length + 1); }
       if (!dex.includes(i)) { dex.push(i); store('eb_dex', dex); sysLog('도감에 새 물고기: ' + name + ' (' + dex.length + '/' + S().FISH.length + ')', true); api.addHearts(2, '새 물고기'); }
@@ -322,7 +329,7 @@
       const box = $('dex'); if (!box) return;
       $('dexCount').textContent = dex.length + ' / ' + S().FISH.length;
       box.innerHTML = S().FISH.map(([n, c], i) => '<span class="dx' + (dex.includes(i) ? '' : ' no') + '" title="' + (dex.includes(i) ? n : '???') + '">' +
-        S().sprite(S().FISH_ROWS, { f: dex.includes(i) ? c : '#cfc6ba', '3': '#2b2622' }, 3) + '<em>' + (dex.includes(i) ? n : '???') + '</em></span>').join('');
+        S().fishSprite(i, 3, !dex.includes(i)) + '<em>' + (dex.includes(i) ? n.replace(/ \(.*\)/, '') : '???') + '</em><i class="rar r' + S().FISH[i][3] + '"></i></span>').join('');
     }
     const thisMonth = () => new Date().getMonth() + 1;
     function renderFurniShop() {
@@ -361,6 +368,20 @@
         renderFloor(); renderFurniShop(); shareRoom();
       }));
       renderThemeShop();
+      renderPlaced();
+    }
+    function putAway(id) {
+      const f = furni[id]; if (!f) return;
+      f.placed = false; store('eb_furni', furni); renderFloor(); renderFurniShop(); shareRoom();
+      api.toast(S().FURNI[typeOf(id)].label + '을(를) 회수했어요. 버튼을 누르면 다시 놓여요', 2000);
+    }
+    function renderPlaced() {
+      const box = $('placedList'); if (!box) return;
+      const ids = Object.keys(furni).filter((id) => furni[id].placed && S().FURNI[typeOf(id)]).sort((a, b) => furni[a].x - furni[b].x);
+      box.innerHTML = ids.length ? ids.map((id) => '<button type="button" data-id="' + esc(id) + '" title="회수하기">' + S().sprite(S().FURNI[typeOf(id)].rows, FP(), 1.5) + '<span>' + S().FURNI[typeOf(id)].label + '</span><b aria-hidden="true">✕</b></button>').join('') + '<button type="button" class="all" id="putAll">전부 회수</button>'
+        : '<p class="sub">아직 놓인 가구가 없어요.</p>';
+      box.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => putAway(b.dataset.id)));
+      const all = $('putAll'); if (all) all.addEventListener('click', () => { Object.values(furni).forEach((f) => { f.placed = false; }); store('eb_furni', furni); renderFloor(); renderFurniShop(); shareRoom(); api.toast('가구를 전부 회수했어요', 1600); });
     }
     function renderThemeShop() {
       const draw = (id, map, key) => {

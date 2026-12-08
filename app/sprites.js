@@ -432,7 +432,24 @@
   const GIFT = norm(['..6..6..', '...66...', '11166111', '11166111', '66666666', '11166111', '11166111']);
   const BUSH = norm(['....444..44...', '..444444444...', '.44444444444..', '4444444444444.', '44444444444444', '44444444444444', '.444444444444.', '..4444444444..']);
   const FISH_ROWS = norm(['..fff..f', '.fffffff', 'fff3fff.', '.fffffff', '..fff..f']);
-  const FISH = [['붕어', '#c9a24a'], ['금붕어', '#f08a3c'], ['송사리', '#9ab3c9'], ['잉어', '#e5484d'], ['메기', '#6b5a48'], ['열대어', '#3fb3d0'], ['무지개송어', '#d87ab0'], ['황금잉어', '#ffd23f']];
+  // 물고기: [이름, 몸 색, 모양, 희귀도 1~5, 무늬 색]. 앞 8마리는 예전 도감 순서 그대로
+  const FISH_SHAPES = {
+    n: norm(['..fff..f', '.fffffff', 'fff3fff.', '.fffffff', '..fff..f']),
+    s: norm(['..fgf..f', '.fgffgff', 'fg3fgff.', '.fgffgff', '..fgf..f']),
+    l: norm(['.ffffffff..', 'f3fffffffff', '.fffffffff.', '.........f.']),
+    r: norm(['.f.f.f.', 'fffffff', 'ff3ffgf', 'fffffff', '.f.f.f.']),
+    p: norm(['.ffffff..', 'fff3ffff.', 'ffffffffg', '.ffffff..']),
+    b: norm(['....f......', '.fffffff..f', 'ff3fffffff.', '.fggggggg.f', '....f......']),
+    t: norm(['..f....', '.fff..f', 'ff3ffff', '.ffff.f', '..ff...', '...f...'])
+  };
+  const FISH = [['붕어', '#c9a24a', 'n', 1], ['금붕어', '#f08a3c', 'n', 1], ['송사리', '#9ab3c9', 'n', 1], ['잉어', '#e5484d', 'n', 2], ['메기', '#6b5a48', 'l', 2], ['열대어', '#3fb3d0', 's', 2, '#ffd23f'], ['무지개송어', '#d87ab0', 'n', 3], ['황금잉어', '#ffd23f', 'n', 4],
+    ['피라미', '#b9c8d6', 'n', 1, '#e58fa8'], ['버들치', '#a89a7a', 'n', 1], ['미꾸라지', '#8a7a50', 'l', 1], ['블루길', '#5d7aa8', 's', 1, '#e8a040'], ['배스', '#5c7a3a', 's', 2, '#3a4f24'], ['꺽지', '#7a6a4a', 's', 2, '#4a3f2a'],
+    ['쏘가리', '#c9a24a', 's', 3, '#5a3a24'], ['산천어', '#9aa8b8', 's', 3, '#6a5a8a'], ['은어', '#cfd8de', 'n', 2], ['연어', '#e07a5a', 'n', 3], ['뱀장어', '#4a4a3a', 'l', 3], ['가물치', '#3a3a30', 'l', 3, '#6a6a50'],
+    ['고등어', '#3a6a8a', 's', 1, '#1f3f5a'], ['꽁치', '#7a9ab8', 'l', 1], ['전갱이', '#a8b8c0', 'n', 1], ['우럭', '#5a4a40', 'n', 2], ['참돔', '#e8707a', 'n', 3], ['광어', '#8a7a60', 'p', 2, '#5a4a3a'], ['가자미', '#a08a6a', 'p', 2, '#6a5a40'],
+    ['복어', '#e8d090', 'r', 2, '#5a4a30'], ['구피', '#ff8ab0', 't', 1, '#5ad1ff'], ['엔젤피시', '#e8e0c0', 's', 2, '#3a3a3a'], ['흰동가리', '#ff8a30', 's', 2, '#ffffff'], ['블루탱', '#3a6ad8', 's', 3, '#ffd23f'], ['피라냐', '#8a8a9a', 'n', 3, '#e5484d'],
+    ['아로와나', '#c0c8a0', 'l', 4], ['참치', '#2a4a7a', 'b', 4, '#c8d0d8'], ['개복치', '#a8b0b8', 'r', 4, '#7a8088'], ['가오리', '#7a8a9a', 'p', 3, '#5a6a7a'], ['청새치', '#2a5aa8', 'b', 4, '#8ac0ff'], ['상어', '#7a8a98', 'b', 5, '#ffffff'], ['철갑상어', '#6a6a5a', 'l', 5, '#4a4a3a'],
+    ['무지개 잉어 (신화)', '#ff8ab0', 's', 5, '#8fd3ff'], ['요정 물고기 (신화)', '#c8fff4', 't', 5, '#ffd6f0']];
+  const fishSprite = (i, px, hidden) => { const f = FISH[i]; return sprite(FISH_SHAPES[f[2]] || FISH_SHAPES.n, { f: hidden ? '#cfc6ba' : f[1], g: hidden ? '#bdb3a6' : (f[4] || f[1]), '3': '#2b2622' }, px); };
   const RPS = {
     rock: { label: '바위', rows: ['..ooo..', '.oggggo', 'oggkggo', 'ogggkgo', '.oggggo', '..oooo.'] },
     scissors: { label: '가위', rows: ['k...k', '.k.k.', '..k..', 'rr.rr', 'rr.rr'] },
@@ -460,5 +477,5 @@
 
   ITEMS.gift = { label: '선물', rows: GIFT.map((r) => r.replace(/1/g, 'R').replace(/6/g, 'Y')) };
   ITEM_PAL.R = '#e5484d'; ITEM_PAL.Y = '#ffd23f';
-  root.EB_SPRITES = { FURNI_PAL, GROUNDS, BACKDROPS, FURNI_CATS, ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
+  root.EB_SPRITES = { FISH_SHAPES, fishSprite, FURNI_PAL, GROUNDS, BACKDROPS, FURNI_CATS, ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
 })(typeof window !== 'undefined' ? window : globalThis);

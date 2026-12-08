@@ -592,3 +592,22 @@ select{font:inherit;min-height:38px;border:1px solid var(--line2);border-radius:
 .scene .mist{animation:mistm 8s ease-in-out infinite}
 @keyframes mistm{50%{transform:translateX(-10px);opacity:.35}}
 .backdrop.b-worldtree .scene .aur0,.backdrop.b-worldtree .scene .aur1,.backdrop.b-worldtree .scene .aur2{opacity:.7}
+/* 1.4.2 배경이 화면에 자연스럽게 섞이게 */
+.backdrop:not(.b-none){opacity:.62;-webkit-mask-image:linear-gradient(to top,#000 0,#000 45%,rgba(0,0,0,.35) 75%,transparent 100%);mask-image:linear-gradient(to top,#000 0,#000 45%,rgba(0,0,0,.35) 75%,transparent 100%)}
+.backdrop.b-worldtree,.backdrop.b-kingdom{opacity:.78}
+.backdrop.b-sky{opacity:.7}
+.backdrop .scene{filter:saturate(.9)}
+.ground:not(.g-none){opacity:.85}
+.placed{display:flex;flex-wrap:wrap;gap:4px}
+.placed button{display:flex;align-items:center;gap:4px;padding:3px 6px 3px 4px;border:1px solid var(--line2);border-radius:12px;background:#fff;font:inherit;font-size:12px;cursor:pointer}
+.placed button svg{max-height:16px;width:auto}
+.placed button b{font-size:10px;color:var(--muted)}
+.placed button:hover{border-color:#e5484d}.placed button:hover b{color:#e5484d}
+.placed .all{background:var(--paper2);font-weight:700}
+.chips2 .legend.on{background:#b8860b;color:#fff;border-color:#b8860b}
+.chips2 .myth.on{background:#6a4fc8;color:#fff;border-color:#6a4fc8}
+.dex{grid-template-columns:repeat(5,1fr);max-height:260px;overflow:auto}
+.dx{position:relative}
+.dx svg{max-width:100%;height:auto}
+.dx .rar{position:absolute;top:3px;right:4px;width:6px;height:6px;border-radius:50%}
+.rar.r1{background:#cfc6ba}.rar.r2{background:#6cc45a}.rar.r3{background:#3b82f6}.rar.r4{background:#a855f7}.rar.r5{background:#ffb400;box-shadow:0 0 4px #ffb400}
