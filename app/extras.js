@@ -2,8 +2,8 @@
 // 하트와 꾸미기 상점, 같이 공부(뽀모도로), 날씨 연동, 계절 장식
 (function (root) {
   const S = () => root.EB_SPRITES;
-  const PRICES = { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40, flowerpin: 30, halo: 300, aurora: 400, goldcrown: 500 };
-  const SLOT = { halo: 'head', goldcrown: 'head', aurora: 'neck', earmuff: 'head', hanbok: 'neck', choco: 'head', santa: 'head', crown: 'head', ribbon: 'head', glasses: 'face', scarf: 'neck', medal: 'badge', flowerpin: 'head', sprout: 'head', starband: 'head', rainbow: 'badge' };
+  const PRICES = { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40, flowerpin: 30, halo: 300, aurora: 400, goldcrown: 500, flowercrown: 600, leafcape: 800 };
+  const SLOT = { flowercrown: 'head', leafcape: 'neck', halo: 'head', goldcrown: 'head', aurora: 'neck', earmuff: 'head', hanbok: 'neck', choco: 'head', santa: 'head', crown: 'head', ribbon: 'head', glasses: 'face', scarf: 'neck', medal: 'badge', flowerpin: 'head', sprout: 'head', starband: 'head', rainbow: 'badge' };
   const STUDY_OPTS = [15, 25, 50, 90];
   const isDecember = () => new Date().getMonth() === 11;
 

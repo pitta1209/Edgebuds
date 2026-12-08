@@ -533,3 +533,62 @@ select{font:inherit;min-height:38px;border:1px solid var(--line2);border-radius:
 .pal.babysunmu .body{scale:1}
 .pal.babysunmu .body::after{display:none}
 .pal.babysunmu .fl{animation:babyb .9s ease-in-out infinite}
+/* 1.3.3 배경 그림 */
+.backdrop:not(.b-none){background:none;height:auto;opacity:.95;animation:none;line-height:0}
+.backdrop .scene{display:block}
+.backdrop.b-sky{opacity:1}
+.scene .waves{animation:waves 3s linear infinite}
+@keyframes waves{to{transform:translateX(-12px)}}
+.scene .boat{animation:boat 2.6s ease-in-out infinite}
+@keyframes boat{50%{transform:translateY(1px)}}
+.scene .tw0{animation:tw 2.2s ease-in-out infinite}
+.scene .tw1{animation:tw 3.1s ease-in-out .7s infinite}
+.scene .tw2{animation:tw 2.7s ease-in-out 1.4s infinite}
+@keyframes tw{50%{opacity:.15}}
+.scene .blink{animation:tw 4s steps(2) infinite}
+.scene .shoot{animation:shoot 7s linear infinite;opacity:0}
+@keyframes shoot{0%,86%{opacity:0;transform:translate(0,0)}88%{opacity:1}100%{opacity:0;transform:translate(60px,20px)}}
+.scene .flag{animation:tw 1.2s steps(2) infinite}
+.shop button{position:relative}
+.shop .cnt{position:absolute;top:4px;right:6px;font-style:normal;font-size:11px;font-weight:700;background:var(--ink);color:#fff;border-radius:8px;padding:0 5px}
+.backdrop.b-kingdom{opacity:1}
+.scene .ray{animation:ray 6s ease-in-out infinite}
+@keyframes ray{50%{opacity:.12}}
+.scene .rbow{opacity:.42}
+.night .scene .rbow{opacity:.12}
+.night .scene .win{fill:#fff2a8}
+.night .backdrop.b-kingdom .scene{filter:brightness(.82) saturate(1.1)}
+/* 신화 · 세계수의 숲 */
+.backdrop.b-worldtree{opacity:1}
+.scene .glow{opacity:.18}
+.scene .aur0{opacity:.35;animation:aur 7s ease-in-out infinite}
+.scene .aur1{opacity:.28;animation:aur 9s ease-in-out 1s infinite reverse}
+.scene .aur2{opacity:.25;animation:aur 11s ease-in-out 2s infinite}
+@keyframes aur{50%{transform:translateX(-14px);opacity:.12}}
+.scene .fall{animation:fallw .6s steps(2) infinite}
+@keyframes fallw{to{transform:translateY(2px)}}
+.scene .mist{opacity:.6}
+.scene .float0{animation:boat 4s ease-in-out infinite}
+.scene .float1{animation:boat 5s ease-in-out 1s infinite}
+.scene .petal{animation:petal 9s linear infinite}
+.scene .p1{animation-delay:3s}.scene .p2{animation-delay:6s}
+@keyframes petal{to{transform:translate(-30px,90px)}}
+.furni.myth{animation:myth 3s ease-in-out infinite}
+@keyframes myth{50%{filter:drop-shadow(0 0 6px #7ef0d8) drop-shadow(0 0 12px #c9a6ff) brightness(1.1)}}
+.shop button.myth,.chips2 .myth{border-color:#9b7bff;background:#f6f0ff}
+.ground.g-moss{background:radial-gradient(circle at 5px 4px,#7ef0d8 1.5px,transparent 2.5px) 0 0/18px 10px,radial-gradient(circle at 13px 6px,#ffd6f0 1.5px,transparent 2.5px) 0 0/18px 10px,#2f6b4f;border-top:3px solid #24543d;animation:moss 3s ease-in-out infinite}
+@keyframes moss{50%{filter:brightness(1.25)}}
+.photo-btn{cursor:pointer;flex:none;width:38px;height:38px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pimg{display:block;max-width:180px;max-height:140px;border-radius:8px;border:1px solid var(--line2);margin-top:2px;cursor:zoom-in;object-fit:cover}
+.pimg.big{max-width:100%;max-height:none;cursor:zoom-out}
+/* 1.4.1 몽환 세계수 */
+.scene .orb{animation:orb 9s ease-in infinite;opacity:0}
+.scene .o1{animation-delay:2.2s}.scene .o2{animation-delay:4.5s}.scene .o3{animation-delay:6.7s}
+@keyframes orb{0%{opacity:0;transform:translateY(0)}15%{opacity:.95}100%{opacity:0;transform:translateY(-60px)}}
+.scene .shim{animation:tw 3.2s ease-in-out infinite}
+.scene .refl{animation:refl 4s ease-in-out infinite}
+@keyframes refl{50%{transform:translateX(1px)}}
+.scene .mist{animation:mistm 8s ease-in-out infinite}
+@keyframes mistm{50%{transform:translateX(-10px);opacity:.35}}
+.backdrop.b-worldtree .scene .aur0,.backdrop.b-worldtree .scene .aur1,.backdrop.b-worldtree .scene .aur2{opacity:.7}

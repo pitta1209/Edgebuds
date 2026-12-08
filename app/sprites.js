@@ -258,6 +258,8 @@
     earmuff: { label: '귀마개 (12월 한정)', slot: 'head', at: 'top', rows: ['.111111.', '1......1', '1......1', '55....55', '55....55'] },
     hanbok: { label: '색동 고름 (1월 한정)', slot: 'neck', at: 'neck', rows: ['1650946', '...1....', '...11...'] },
     choco: { label: '하트 머리핀 (2월 한정)', slot: 'head', at: 'side', rows: ['11.11', '11111', '.111.', '..1..'] },
+    flowercrown: { label: '꽃 화관 (신화)', slot: 'head', at: 'top', rows: ['.5.6.5.6.', '545464545', '.4.4.4.4.'] },
+    leafcape: { label: '세계수 잎 망토 (신화)', slot: 'neck', at: 'neck', rows: ['4b44b44b44b', 'b44b44b44b4', '.4b4...4b4.'] },
     umbrella: { label: '우산', slot: 'weather', at: 'over', rows: ['....000000....', '..0000000000..', '.000000000000.', '00000000000000', '......3.......', '......3.......'] }
   };
   const DESK = ['......8888......', '..777777777777..', '..7..........7..', '..7..........7..'];
@@ -366,7 +368,7 @@
   };
 
   // 가구 팔레트: 소품 색 + 나무, 돌, 유리 같은 색
-  const FURNI_PAL = Object.assign({}, ACC_PAL, { a: '#a8693f', b: '#8fd16f', c: '#5c3d2e', d: '#c9c2b8', e: '#ff9f43', f: '#7e57c2', g: '#2e7d4f', h: '#fff2a8', i: '#d6efff', j: '#e8b923', k: '#b8860b', l: '#ff6fae' });
+  const FURNI_PAL = Object.assign({}, ACC_PAL, { m: '#7ef0d8', n: '#c9a6ff', o: '#3a2a5c', p: '#ffd6f0', q: '#5ad1ff', a: '#a8693f', b: '#8fd16f', c: '#5c3d2e', d: '#c9c2b8', e: '#ff9f43', f: '#7e57c2', g: '#2e7d4f', h: '#fff2a8', i: '#d6efff', j: '#e8b923', k: '#b8860b', l: '#ff6fae' });
   const FU = (label, price, cat, act, rows, more) => Object.assign({ label, price, cat, act, rows: norm(rows) }, more || {});
   Object.assign(FURNI.plant, { cat: 'nature', act: 'look' });
   Object.assign(FURNI.chair, { cat: 'home', act: 'perch' });
@@ -415,12 +417,17 @@
     fountain: FU('무지개 분수', 300, 'legend', 'look', ['....9.9....', '...9.9.9...', '..1e6450f..', '....999....', '..d99999d..', '.ddddddddd.', 'dd9999999dd', '.ddddddddd.'], { alt: norm(['...9.9.9...', '..9.9.9.9..', '..f0546e1..', '....999....', '..d99999d..', '.ddddddddd.', 'dd9999999dd', '.ddddddddd.']), legend: true }),
     throne: FU('황금 왕좌', 250, 'legend', 'perch', ['.j.j.j.', 'jjjjjjj', 'j11111j', 'j11111j', 'jjjjjjj', 'j.....j', 'k.....k'], { legend: true }),
     starlamp: FU('별빛 가로등', 200, 'legend', 'look', ['..6..', '.666.', '66h66', '.6.6.', '..k..', '..k..', '..k..', '..k..', '.kkk.'], { legend: true, glow: true }),
+    sapling: FU('세계수 묘목', 900, 'myth', 'look', ['...m.m...', '..mbbbm..', '.mbgbbbm.', '..bgbgb..', '...bcb...', '....c....', '..ddcdd..', '.ddddddd.'], { myth: true, alt: norm(['..m...m..', '..mbbbm..', '.mbgbbbm.', '.mbgbgbm.', '...bcb...', '....c....', '..ddcdd..', '.ddddddd.']) }),
+    fairylamp: FU('요정 등불', 500, 'myth', 'look', ['..3..', '.333.', '3hmh3', '3mhm3', '3hmh3', '.333.', '..3..', '..3..', '..3..', '.333.'], { myth: true, glow: true }),
+    glowshroom: FU('빛나는 버섯', 500, 'myth', 'look', ['.mm.....', 'mmmm..n.', 'mqmm.nnn', '.cc.nnnn', '.cc..cc.', 'bbbbbbbb'], { myth: true, glow: true }),
+    crystal: FU('수정 군락', 700, 'myth', 'look', ['...q....', '..qq..n.', '..qiq.nn', '.qqiq.nn', '.qiqqnnn', 'qqqiqnnn', 'dddddddd'], { myth: true }),
+    spring: FU('요정의 샘', 800, 'myth', 'fish', ['..m...m..', '...m.m...', '.ddqqqdd.', 'dqqiqqiqd', 'dqqqqqqqd', '.ddddddd.'], { myth: true, alt: norm(['...m.m...', '..m...m..', '.ddqqqdd.', 'dqiqqiqqd', 'dqqqqqqqd', '.ddddddd.']) }),
     dragonst: FU('용 석상', 350, 'legend', 'look', ['.......dd.', '......dddd', '..d..dd3d.', '.dddddddd.', 'dddddddd..', 'd.dddddd..', '..d....d..', 'kkkkkkkkkk'], { legend: true })
   });
   // 땅과 배경 테마
-  const GROUNDS = { none: ['없음', 0], grass: ['잔디', 10], snow: ['눈밭', 10], sand: ['모래사장', 10], wood: ['나무 마루', 15], flower: ['꽃길', 20], brick: ['벽돌 길', 15], gold: ['황금 길 (전설)', 150] };
-  const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], kingdom: ['황금 왕국 (전설)', 200] };
-  const FURNI_CATS = { nature: '자연', home: '집과 생활', play: '놀이', season: '이번 달 한정', legend: '전설 · 황금 왕국' };
+  const GROUNDS = { none: ['없음', 0], grass: ['잔디', 10], snow: ['눈밭', 10], sand: ['모래사장', 10], wood: ['나무 마루', 15], flower: ['꽃길', 20], brick: ['벽돌 길', 15], gold: ['황금 길 (전설)', 150], moss: ['빛나는 이끼 (신화)', 400] };
+  const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], kingdom: ['황금 왕국 (전설)', 200], worldtree: ['세계수의 숲 (신화)', 1000] };
+  const FURNI_CATS = { nature: '자연', home: '집과 생활', play: '놀이', season: '이번 달 한정', legend: '전설 · 황금 왕국', myth: '신화 · 세계수의 숲' };
   const CAKE = norm(['...1....', '...2....', '55555555', '88888888', '55555555', '88888888']);
   const GIFT = norm(['..6..6..', '...66...', '11166111', '11166111', '66666666', '11166111', '11166111']);
   const BUSH = norm(['....444..44...', '..444444444...', '.44444444444..', '4444444444444.', '44444444444444', '44444444444444', '.444444444444.', '..4444444444..']);

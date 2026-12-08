@@ -273,9 +273,44 @@
     hist.push(m);
     hist.sort((a, b) => a.ts - b.ts);
     if (hist.length > 150) hist = hist.slice(-150);
-    store(histKey(), hist);
+    // 사진은 용량이 커서 최근 6장만 저장해요
+    const imgs = hist.filter((h) => h.img); const keep = new Set(imgs.slice(-6));
+    store(histKey(), hist.map((h) => (h.img && !keep.has(h) ? Object.assign({}, h, { img: undefined, text: '(지난 사진)' }) : h)));
     renderLog();
     return true;
+  }
+  const validImg = (s) => typeof s === 'string' && s.length < 450000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
+  // ---------- 사진 ----------
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//.test(file.type)) return reject(new Error('이미지 파일만 보낼 수 있어요'));
+      const im = new Image(), fr = new FileReader();
+      im.onload = () => {
+        let side = 560, q = 0.72, out = '';
+        for (let k = 0; k < 6; k++) {
+          const sc = Math.min(1, side / Math.max(im.width, im.height));
+          const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc));
+          const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); cx.drawImage(im, 0, 0, c.width, c.height);
+          out = c.toDataURL('image/jpeg', q);
+          if (out.length < 200000) break;
+          side = Math.round(side * 0.8); q = Math.max(0.45, q - 0.08);
+        }
+        resolve(out);
+      };
+      im.onerror = () => reject(new Error('사진을 열 수 없어요'));
+      fr.onload = () => { im.src = fr.result; };
+      fr.onerror = () => reject(new Error('사진을 읽을 수 없어요'));
+      fr.readAsDataURL(file);
+    });
+  }
+  async function sendPhoto(file) {
+    if (!room || !connected) { game.toast('연결된 뒤에 보낼 수 있어요', 1600); return; }
+    let img;
+    try { img = await shrinkImage(file); } catch (e) { game.toast(e.message, 1800); return; }
+    const mid = N.newId();
+    room.emit({ t: 'photo', mid, img, name: me.name, animal: me.animal });
+    pushHist({ mid, from: me.id, name: me.name, animal: me.animal, text: '(사진)', img, ts: Date.now() });
+    ACH.bump('msg');
   }
   function sysLog(text, keep) {
     const m = { mid: keep ? N.newId() : null, sys: true, text, ts: Date.now() };
@@ -289,7 +324,7 @@
     logEl.innerHTML = items.map((m) => m.sys
       ? '<li class="sys">' + esc(m.text) + ' · <time>' + hhmm(m.ts) + '</time></li>'
       : '<li class="' + (m.from === me.id ? 'mine' : '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time></span><span class="txt">' +
-        (m.doodle && extras2 && extras2.validDoodle(m.doodle) ? '<span class="dlog">' + extras2.doodleSvg(m.doodle, 6) + '</span>' : esc(m.text)) + '</span></li>').join('');
+        (m.img && validImg(m.img) ? '<img class="pimg" alt="사진" src="' + m.img + '">' : m.doodle && extras2 && extras2.validDoodle(m.doodle) ? '<span class="dlog">' + extras2.doodleSvg(m.doodle, 6) + '</span>' : esc(m.text)) + '</span></li>').join('');
     logEl.scrollTop = logEl.scrollHeight;
   }
 
@@ -342,6 +377,17 @@
     const from = peers.get(ev.from);
     if (grow) grow.onReceive(ev);
     switch (ev.t) {
+      case 'photo': {
+        if (!validImg(ev.img)) return;
+        const name = from ? from.name : String(ev.name || '친구').slice(0, 12);
+        const animal = from ? from.animal : (ANIMALS[ev.animal] ? ev.animal : 'deer');
+        if (pushHist({ mid: String(ev.mid || N.newId()), from: ev.from, name, animal, text: '(사진)', img: ev.img, ts: ev.ts || Date.now() })) {
+          if (from) bubble(from, '사진을 보냈어요', 2200);
+          if (!panelOpen) { unread++; setBadge(); }
+          if (extras3) extras3.sfx('msg');
+        }
+        break;
+      }
       case 'msg': {
         const text = String(ev.text || '').slice(0, 80);
         if (!text) return;
@@ -569,6 +615,9 @@
   });
 
   // 채팅
+  $('photoIn').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendPhoto(f); });
+  $('msg').addEventListener('paste', (e) => { const it = Array.from((e.clipboardData || {}).items || []).find((x) => /^image\//.test(x.type)); if (it) { e.preventDefault(); sendPhoto(it.getAsFile()); } });
+  logEl.addEventListener('click', (e) => { const im = e.target.closest('.pimg'); if (im) im.classList.toggle('big'); });
   $('send').addEventListener('submit', (e) => {
     e.preventDefault();
     const inp = $('msg');
