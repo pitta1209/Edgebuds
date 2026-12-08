@@ -62,7 +62,7 @@
         will: { topic: this.presTopic, payload: '', retain: true, qos: 1 }
       });
       c.on('connect', () => {
-        c.subscribe([this.base + '/p/+', this.base + '/e'], { qos: 1 }, (err) => {
+        c.subscribe([this.base + '/p/+', this.base + '/e', this.base + '/m/' + this.me.id + '/+'], { qos: 1 }, (err) => {
           if (err) { this.on.status('bad', err.message); return; }
           this.on.status('ok');
           this.announce();
@@ -118,9 +118,26 @@
         this.on.presence(p);
         return;
       }
+      // 부재중 쪽지함: 받으면 바로 비워요
+      const mpfx = this.base + '/m/' + this.me.id + '/';
+      if (topic.startsWith(mpfx)) {
+        if (!s) return;
+        const fromId = topic.slice(mpfx.length);
+        const m = await this.open(s);
+        if (this.client && this.client.connected) this.client.publish(topic, '', { retain: true, qos: 1 });
+        if (m && m.from === fromId && this.on.mail) this.on.mail(m);
+        return;
+      }
       const ev = await this.open(s);
       if (!ev || ev.from === this.me.id) return;
       this.on.event(ev);
+    }
+
+    async sendMail(toId, obj) {
+      if (!this.client || !this.client.connected) return false;
+      const body = await this.seal(Object.assign({}, obj, { from: this.me.id, ts: Date.now() }));
+      this.client.publish(this.base + '/m/' + toId + '/' + this.me.id, body, { retain: true, qos: 1 });
+      return true;
     }
 
     leave() {

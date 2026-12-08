@@ -39,7 +39,19 @@
     START, REQ, SPECIAL,
     onUnlock: null,      // (k) => 캐릭터 열기
     get: (k) => +stats[k] || 0,
-    bump(k, n) { stats[k] = (+stats[k] || 0) + (n == null ? 1 : n); save(); A.check(k); },
+    bump(k, n) {
+      const v = n == null ? 1 : n;
+      stats[k] = (+stats[k] || 0) + v;
+      // 이번 주 기록 (월요일 시작)
+      if (k === 'studyMin' || k === 'hearts' || k === 'wins') {
+        const wk = A.weekId();
+        if (!stats.wk || stats.wk.id !== wk) stats.wk = { id: wk, studyMin: 0, hearts: 0, wins: 0 };
+        stats.wk[k] += v;
+      }
+      save(); A.check(k);
+    },
+    weekId() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); },
+    week() { const w = stats.wk; return w && w.id === A.weekId() ? w : { id: A.weekId(), studyMin: 0, hearts: 0, wins: 0 }; },
     setMax(k, v) { if (v > (+stats[k] || 0)) { stats[k] = v; save(); A.check(k); } },
     check(stat) {
       if (!A.onUnlock) return;

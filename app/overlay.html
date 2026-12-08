@@ -77,6 +77,10 @@
         <button type="button" class="gcard" data-g="kung"><b>쿵쿵따</b><span>세 글자만</span></button>
         <button type="button" class="gcard" data-g="rev"><b>앞말잇기</b><span>앞 글자로 끝내기</span></button>
         <button type="button" class="gcard" data-g="quiz"><b>초성 퀴즈</b><span>5문제 빨리 맞히기</span></button>
+        <span class="glab">머리 쓰기</span>
+        <button type="button" class="gcard" data-g="liar"><b>라이어 게임</b><span>3명 이상 · 거짓말쟁이 찾기</span></button>
+        <button type="button" class="gcard" data-g="base"><b>숫자 야구</b><span>세 자리 숫자 먼저 맞히기</span></button>
+        <button type="button" class="gcard" data-g="bingo"><b>빙고</b><span>불린 숫자로 3줄 먼저</span></button>
       </div>
     </div>
     <div class="tabp" data-tab="todo" role="tabpanel" hidden>
@@ -117,6 +121,10 @@
       </div>
     </div>
     <div class="tabp" data-tab="friends" role="tabpanel" hidden>
+      <div id="weekBox" class="week"></div>
+      <div class="field"><span class="lab">부재중 쪽지 <em>친구가 켜면 내 캐릭터가 걸어가서 전해줘요</em></span>
+        <div class="row"><select id="noteTo" aria-label="받는 친구"></select></div>
+        <div class="row"><input id="noteText" maxlength="80" placeholder="예: 내일 같이 공부하자!" autocomplete="off" aria-label="쪽지 내용"><button type="button" class="btn primary" id="noteSend">남기기</button></div></div>
       <div class="tabhead"><b>친구 · 독촉하기</b></div>
       <div class="field"><span class="lab">독촉 메시지</span>
         <select id="nagLine" aria-label="독촉 문구"></select>
@@ -127,6 +135,7 @@
     <div class="tabp" data-tab="deco" role="tabpanel" hidden>
       <div class="tabhead"><b>꾸미기</b><span class="sub">하트 <b id="heartCount">0</b>개</span></div>
       <div class="field"><span class="lab">옷과 소품</span><div class="shop" id="shop"></div></div>
+      <div class="field"><span class="lab">염색 <em>한 번 사면 계속 바꿀 수 있어요</em></span><div class="shop" id="dyeShop"></div></div>
       <div class="field"><span class="lab">바닥 가구 <em>끌어서 옮길 수 있어요</em></span><div class="shop" id="furniShop"></div></div>
       <div class="field"><span class="lab">선물하기 <em>내 하트로 사서 보내요</em></span>
         <div class="row"><select id="giftTo" aria-label="받는 친구"></select><select id="giftItem" aria-label="선물"></select></div>
@@ -165,6 +174,7 @@
     <label class="switch"><input type="checkbox" id="eAway" role="switch"><span class="track" aria-hidden="true"></span>자리 비움으로 표시</label>
     <label class="switch"><input type="checkbox" id="eWeather" role="switch"><span class="track" aria-hidden="true"></span>날씨 연동 <span class="sub" id="weatherNow">(대략적인 위치 사용)</span></label>
     <label class="switch"><input type="checkbox" id="eSeason" role="switch"><span class="track" aria-hidden="true"></span>계절 장식</label>
+    <label class="switch"><input type="checkbox" id="eSound" role="switch"><span class="track" aria-hidden="true"></span>효과음 (공부 중·조용 모드엔 꺼져요)</label>
     <label class="switch"><input type="checkbox" id="eRemind" role="switch"><span class="track" aria-hidden="true"></span>물·스트레칭 알림 (50분마다)</label>
     <h3 class="sec">그룹</h3>
     <div class="code">
@@ -192,6 +202,7 @@
 <script src="achieve.js"></script>
 <script src="extras.js"></script>
 <script src="extras2.js"></script>
+<script src="extras3.js"></script>
 <script src="games2.js"></script>
 <script src="overlay.js"></script>
 </body>

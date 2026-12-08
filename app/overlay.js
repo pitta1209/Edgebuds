@@ -14,7 +14,7 @@
   let moveMode = load('eb_move', 'walk') === 'still' ? 'still' : 'walk';
   let draggingAny = false;
   let gameStill = false;
-  let extras = null, games2 = null, extras2 = null;
+  let extras = null, games2 = null, extras2 = null, extras3 = null;
   let unlocked = load('eb_unlocked', []);
   if (!Array.isArray(unlocked)) unlocked = [];
   const ACH = window.EB_ACH;
@@ -127,6 +127,7 @@
   function renderDock() {
     peers.forEach((p) => { renderPal(p); if (!p.el.isConnected) dock.appendChild(p.el); });
     renderPal(me); if (!me.el.isConnected) dock.appendChild(me.el);
+    if (extras3) extras3.applyDyes();
     updateGroupLine();
   }
 
@@ -217,6 +218,7 @@
       if (k < 1) requestAnimationFrame(step);
       else {
         it.remove();
+        if (extras3) extras3.sfx(item === 'cookie' ? 'pop' : 'hit');
         if (extras2 && extras2.onItemLand(from, to, item)) return;
         to.el.classList.remove('hit'); void to.el.offsetWidth; to.el.classList.add('hit'); if (to.walker) to.walker.hit(from.walker && from.walker.x > to.walker.x);
         setTimeout(() => to.el && to.el.classList.remove('hit'), 520);
@@ -319,6 +321,7 @@
     renderDock();
     if (extras) extras.onPresence(rec, p);
     if (extras2) extras2.onPresence(rec, p, isNew && joinedAt && Date.now() - joinedAt > 4000);
+    if (extras3) extras3.onPresence(rec, p);
     if (isNew && Date.now() - joinedAt > 4000) sysLog(rec.name + '님이 들어왔어요.');
   }
 
@@ -343,6 +346,7 @@
         if (pushHist({ mid: ev.mid, from: ev.from, name, animal, text, ts: ev.ts })) {
           if (from) { from.el.classList.remove('typing'); bubble(from, esc(text), msgMs(text)); }
           if (!panelOpen) { unread++; setBadge(); }
+          if (extras3) extras3.sfx('msg');
         }
         break;
       }
@@ -425,7 +429,8 @@
         },
         presence: onPresence,
         leave: onLeave,
-        event: onEvent
+        event: onEvent,
+        mail: (m) => { if (extras3) extras3.onMail(m); }
       }
     });
     try { await room.connect(); }
@@ -468,6 +473,7 @@
     if (v === 'settings') {
       if (extras) extras.bindSettings();
       if (extras2) extras2.bindSettings();
+      if (extras3) extras3.bindSettings();
       $('eName').value = me.name;
       $('eAway').checked = manualAway;
       $('eCode').textContent = group ? N.fmtCode(group.code) : '';
@@ -612,6 +618,7 @@
     manualAway = $('eAway').checked;
     store('eb_away', manualAway);
     if (extras2) extras2.saveSettings();
+    if (extras3) extras3.saveSettings();
     if (extras) extras.saveSettings();
     me.status = myStatus();
     renderPal(me);
@@ -662,7 +669,7 @@
     onEnd: (ids) => {
       ids.forEach((id) => cheer(id, 'dance', 3));
       if (ids.includes(me.id) && extras) extras.addHearts(5, '별 잡기 우승');
-      if (ids.includes(me.id)) ACH.bump('wins');
+      if (ids.includes(me.id)) { ACH.bump('wins'); if (extras3) extras3.sfx('win'); }
       if (ids.includes(me.id) && !unlocked.includes('sunmu')) {
         unlocked.push('sunmu'); store('eb_unlocked', unlocked);
         setTimeout(() => {
@@ -700,6 +707,7 @@
     unlocked.push(k); store('eb_unlocked', unlocked);
     setTimeout(() => {
       game.toast('새 캐릭터 ' + label + ' 얻었어요!', 3500);
+      if (extras3) extras3.sfx('unlock');
       sysLog('새 캐릭터 ' + label + '을(를) 얻었어요. 설정 > 캐릭터에서 고를 수 있어요.', true);
       renderPick($('ePick'), pickEdit, $('ePickName'));
     }, 1800);
@@ -759,6 +767,9 @@
       Object.keys(o).forEach((k) => { if (ex[k] !== o[k]) { ex[k] = o[k]; ch = true; } });
       if (ch) { clearTimeout(api._ann); api._ann = setTimeout(announceMe, 300); }
     },
+    sendMail: (to, obj) => (room && connected ? room.sendMail(to, obj) : Promise.resolve(false)),
+    pushNote: (q, n) => { pushHist({ mid: 'n' + q.from + n.ts, from: q.from, name: q.name, animal: q.animal, text: '[쪽지] ' + String(n.text).slice(0, 80), ts: +n.ts || Date.now() }); if (panelOpen) renderLog(); },
+    sfx: (k) => extras3 && extras3.sfx(k),
     pushDoodle: (rec, d) => pushHist({ mid: N.newId(), from: rec.id, name: rec.name, animal: rec.animal, text: '(그림 쪽지)', doodle: d, ts: Date.now() }),
     dragging: (v) => { draggingAny = !!v; if (v) eb.setIgnore(false); },
     menuAction: (a) => {
@@ -770,6 +781,7 @@
   };
   extras = window.EB_EXTRAS.init(api);
   extras2 = window.EB_EXTRAS2.init(api);
+  extras3 = window.EB_EXTRAS3.init(api);
   games2 = window.EB_GAMES2.init(api);
   // 패널 탭
   const tabBtns = Array.from(document.querySelectorAll('.tabs [data-tab]'));
@@ -777,6 +789,7 @@
     tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
     document.querySelectorAll('.tabp').forEach((p) => { p.hidden = p.dataset.tab !== name; });
     extras2.onTab(name);
+    extras3.onTab(name);
     if (name === 'deco') extras.renderShop();
     if (name === 'todo') renderFocus();
     if (name === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }

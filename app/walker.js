@@ -39,14 +39,14 @@
 
     setAnimal(animal) {
       this.animal = animal;
-      this.f = root.EB_SPRITES.frames(animal, this.px, this.acc);
+      this.f = root.EB_SPRITES.frames(animal, this.px, this.accName);
       this.floats = this.f.whale;
       this.el.classList.toggle('whale', this.floats);
       this.shown = null;
       this.draw();
     }
     setPx(px) { if (px !== this.px) { this.px = px; this.setAnimal(this.animal); } }
-    setAcc(acc) { const a = String(acc || ''); if (a !== (this.acc || '')) { this.acc = a; this.setAnimal(this.animal); } }
+    setAcc(acc) { const a = String(acc || ''); if (a !== (this.accName || '')) { this.accName = a; this.setAnimal(this.animal); } }
 
     // 특별 동작들
     hugWith(other) {   // other: 다른 Walker
@@ -212,6 +212,7 @@
       cl.toggle('napping', this.act === 'nap' && this.mode === 'ground');
       cl.toggle('fishing', this.act === 'fish' && this.mode === 'ground');
       cl.toggle('riding', this.mode === 'ride');
+      cl.toggle('frozen', this.act === 'freeze' && this.mode === 'ground');
       cl.toggle('angry', this.angryT > 0 || !!this.charging);
     }
 
@@ -220,6 +221,11 @@
       if (this.studying) return this.start('study', 1e9);
       if (this.away) return this.start('nap', 1e9);
       if (this.lead) return this.start('idle', 0.3);
+      // 순무 에디션 초록 꽃삔: 가만히 못 있고 데굴데굴 구르거나, 꽁꽁 얼어붙어요
+      if (this.animal === 'sunmu' && /flowerpin/.test(this.accName || '') && !this.still && Math.random() < 0.55) {
+        if (Math.random() < 0.55) { this.dir = Math.random() < 0.5 ? -1 : 1; return this.start('roll', rand(2.5, 4.5)); }
+        return this.start('freeze', rand(4, 7));
+      }
       if (root.EB_NIGHT && Math.random() < 0.35) return this.start('nap', rand(5, 10));
       if (!this.still && root.EB_SPOT && Math.random() < 0.3) {
         const sp = root.EB_SPOT(this);
@@ -252,7 +258,7 @@
     tick(dt, minX, maxX, maxY, W) {
       const b = this.bounds;
       b.minX = minX; b.maxX = maxX; b.maxY = maxY || 600; b.W = W || (maxX + this.width());
-      this.acc = Math.min(this.acc + dt, 0.1);
+      this.acc = Math.min((isFinite(this.acc) ? this.acc : 0) + dt, 0.1);
       while (this.acc >= STEP) { this.step(STEP); this.acc -= STEP; }
       this.draw();
       const w = this.width();
@@ -367,7 +373,7 @@
         if (this.x < minX || this.x > maxX) { this.x = Math.max(minX, Math.min(maxX, this.x)); this.vx = -this.vx * 0.4; }
       } else this.vx = 0;
       // 회전은 가장 가까운 바로 선 자세로 천천히 돌아옴
-      if (this.act !== 'spin') {
+      if (this.act !== 'spin' && this.act !== 'roll') {
         const target = Math.round(this.rot / 360) * 360;
         this.rot = ease(this.rot, target, 9, dt);
         if (Math.abs(this.rot - target) < 0.5) this.rot = 0;
@@ -429,6 +435,14 @@
         case 'eat':
           this.sq = ease(this.sq, -0.1 + Math.sin(this.ft * 14) * 0.05, 10, dt);
           break;
+        case 'roll': {
+          this.x += this.dir * 120 * dt;
+          if (this.x <= minX) { this.x = minX; this.dir = 1; this.poke(4); }
+          if (this.x >= maxX) { this.x = maxX; this.dir = -1; this.poke(4); }
+          this.rot += this.dir * 400 * dt;
+          if (this.actT - dt <= 0) this.rot = Math.round(this.rot / 360) * 360;
+          break;
+        }
         case 'spin': {
           const k = Math.min(1, 1 - this.actT / 0.9);
           this.rot = 360 * (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);   // 천천히 시작해 천천히 끝남

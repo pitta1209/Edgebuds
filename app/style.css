@@ -375,3 +375,52 @@ select{font:inherit;min-height:38px;border:1px solid var(--line2);border-radius:
 #rescueBtn{align-self:flex-start}
 .wvote{padding:10px 12px;border-radius:10px;background:#fff6d6;border:1px solid #f0d77a;margin:4px 0 8px;font-size:13px}
 .wvote p{margin:0 0 6px}.wvote .row{gap:6px}
+
+/* ---------- 1.1 ---------- */
+/* 밤 모드: 잠옷 모자 */
+.night .pal .body{position:relative}
+.night .pal .body::before{content:"";position:absolute;left:50%;top:-4px;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:16px solid #5b6fd6;translate:-30% 0;rotate:-14deg;z-index:2;pointer-events:none}
+.night .pal .body::after{content:"";position:absolute;left:50%;top:-10px;width:7px;height:7px;border-radius:50%;background:#fff;translate:-10% 0;z-index:3;pointer-events:none}
+/* 꽃삔: 꽁꽁 */
+.pal.frozen .fl{filter:saturate(.35) brightness(1.18) hue-rotate(160deg);animation:shiver .12s steps(2) infinite}
+.pal.frozen .body{outline:2px dashed #9ad0ff;outline-offset:2px;border-radius:8px}
+@keyframes shiver{50%{translate:1px 0}}
+/* 같이 공부 */
+.deskchip{position:fixed;bottom:118px;translate:-50% 0;padding:4px 10px;border-radius:10px;background:#fff;border:2px solid var(--ink);font-size:12.5px;font-weight:700;pointer-events:none;box-shadow:0 2px 0 rgba(0,0,0,.15);font-variant-numeric:tabular-nums}
+.deskchip[hidden]{display:none}
+/* 주간 왕관 */
+.wcrown{position:absolute;left:50%;top:-14px;translate:-50% 0;pointer-events:none;animation:bob 1.6s ease-in-out infinite}
+/* 주간 기록 */
+.week{display:flex;flex-direction:column;gap:10px}
+.ggoal{padding:12px;border-radius:12px;background:var(--paper2);display:flex;flex-direction:column;gap:6px}
+.ggoal .bar,.week .bar{height:8px;border-radius:4px;background:#fff;overflow:hidden;display:block}
+.ggoal .bar i{display:block;height:100%;background:#3f9a74}
+.rank{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rk{padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:12px;min-width:0}
+.rk b{display:block;margin-bottom:4px}
+.rk ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.rk li{display:flex;align-items:center;gap:3px;min-width:0}
+.rk li.mine .nm4{font-weight:700}
+.rk .nm4{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk em{font-style:normal;color:var(--muted);white-space:nowrap}
+#noteText{flex:1}
+/* 쪽지 배달 */
+.visitor{position:fixed;left:0;bottom:0;display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:5}
+.visitor .vb{display:block;order:2}
+.visitor .nm{order:1;opacity:.8}
+.visitor .env{position:absolute;bottom:14px;right:-8px;width:16px;height:11px;background:#ffd23f;border:2px solid #2b2622;border-radius:2px;order:3}
+.visitor.give .env{animation:give .6s ease-in-out infinite alternate}
+@keyframes give{to{translate:10px -14px;rotate:12deg}}
+.dyeic svg{width:28px;height:28px}
+.blog{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto}
+.blog li{display:grid;grid-template-columns:70px 1fr auto;gap:6px;align-items:center;padding:4px 8px;background:var(--paper2);border-radius:8px;font-size:13px}
+.blog li.mine{background:var(--acc)}
+.blog li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.blog li em{font-style:normal;font-weight:700}
+.bgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px}
+.bgrid button{aspect-ratio:1;border:1px solid var(--line2);border-radius:8px;background:#fff;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.bgrid button.hot{border:2px solid #f0b400;background:#fff6d6}
+.bgrid button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0}
+.liarcard{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;background:#fff6d6;border:1px solid #f0d77a;margin-bottom:6px}
+.liarcard span{font-size:12px;color:var(--muted)}

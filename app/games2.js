@@ -3,7 +3,7 @@
 (function (root) {
   const S = () => root.EB_SPRITES;
   const rid = () => Math.random().toString(36).slice(2, 10);
-  const NAMES = { snow: '눈싸움 대전', dodge: '메테오 피하기', rps: '가위바위보', hide: '숨바꼭질', race: '달리기 경주', word: '끝말잇기', kung: '쿵쿵따', rev: '앞말잇기', quiz: '초성 퀴즈' };
+  const NAMES = { snow: '눈싸움 대전', dodge: '메테오 피하기', rps: '가위바위보', hide: '숨바꼭질', race: '달리기 경주', word: '끝말잇기', kung: '쿵쿵따', rev: '앞말잇기', quiz: '초성 퀴즈', base: '숫자 야구', bingo: '빙고', liar: '라이어 게임' };
   const WORDISH = ['word', 'kung', 'rev'];
   const KUNG_WORDS = ['자전거', '고양이', '눈사람', '도서관', '바나나', '비행기', '호랑이', '컴퓨터', '냉장고', '무지개', '개구리', '피아노', '토마토', '선생님'];
   // 초성 퀴즈 문제: [정답, 주제]
@@ -69,7 +69,7 @@
     function close() {
       clearInterval(tick); tick = null;
       if (g) {
-        clearTimeout(g.timer); clearTimeout(g.mtT);
+        clearTimeout(g.timer); clearTimeout(g.mtT); clearInterval(g.callT);
         if (g.bushEl) g.bushEl.remove();
         if (g.g === 'hide') Object.keys(g.spots || {}).forEach((id) => { const r = recOf(id); if (r && r.walker && id !== me.id) r.walker.still = false; });
         everyone().forEach((id) => { const r = recOf(id); if (r && r.el) { r.el.classList.remove('teamA', 'teamB', 'ko', 'hiding'); if (r.walker && (r.walker.act === 'sad' || r.walker.act === 'nap')) r.walker.start('idle', 1); } });
@@ -86,6 +86,7 @@
     function start(kind) {
       if (g || api.busy()) { api.toast('이미 게임이 진행 중이에요'); return; }
       const ids = everyone();
+      if (kind === 'liar' && ids.length < 3) { api.toast('라이어 게임은 3명 이상이 필요해요', 2200); return; }
       if (['snow', 'rps', 'hide', 'word', 'kung', 'rev'].includes(kind) && ids.length < 2) { api.toast('친구가 1명 이상 접속해 있어야 해요', 2200); return; }
       const names = {}; ids.forEach((id) => { names[id] = id === me.id ? me.name : nameOf(id); });
       const base = { t: 'game', g: kind, gid: rid(), a: 'start', host: me.id, ids, names };
@@ -105,6 +106,7 @@
         base.spots = {}; hiders.forEach((id, i) => { base.spots[id] = order[i]; });
       }
       if (kind === 'race') base.dur = 30;
+      if (kind === 'liar') { const q = QUIZ[Math.floor(Math.random() * QUIZ.length)]; base.word = q[0]; base.cat = q[1]; base.liar = ids[Math.floor(Math.random() * ids.length)]; base.order = ids.slice().sort(() => Math.random() - 0.5); }
       if (WORDISH.includes(kind)) { base.order = ids.slice().sort(() => Math.random() - 0.5); const L = kind === 'kung' ? KUNG_WORDS : START_WORDS; base.first = L[Math.floor(Math.random() * L.length)]; }
       api.emit(base);
       onEvent(Object.assign({ from: me.id }, base));
@@ -123,6 +125,9 @@
         if (ev.g === 'race') startRace(ev);
         if (WORDISH.includes(ev.g)) startWord(ev);
         if (ev.g === 'quiz') startQuiz(ev);
+        if (ev.g === 'base') startBase(ev);
+        if (ev.g === 'bingo') startBingo(ev);
+        if (ev.g === 'liar') startLiar(ev);
         api.played();
         return true;
       }
@@ -134,6 +139,9 @@
       if (g.g === 'race') raceEvent(ev);
       if (WORDISH.includes(g.g)) wordEvent(ev);
       if (g.g === 'quiz') quizEvent(ev);
+      if (g.g === 'base') baseEvent(ev);
+      if (g.g === 'bingo') bingoEvent(ev);
+      if (g.g === 'liar') liarEvent(ev);
       return true;
     }
 
@@ -143,7 +151,7 @@
       const won = winnerIds.includes(me.id);
       api.toast(text, 3800);
       winnerIds.forEach((id) => { const r = recOf(id); if (r && r.walker) { r.walker.start('dance', 3); } });
-      if (won) { api.addHearts(5, NAMES[g.g] + ' 우승'); if (api.ach) api.ach.bump('wins'); }
+      if (won) { api.addHearts(5, NAMES[g.g] + ' 우승'); if (api.ach) api.ach.bump('wins'); if (api.sfx) api.sfx('win'); }
       const kind = g.g;
       if (won && kind === 'snow') api.unlock('snowman', '눈사람');
       if (won && kind === 'dodge') api.unlock('dragon', '꼬마 용');
@@ -677,6 +685,183 @@
         $b.querySelectorAll('.wform input, .wform button').forEach((x) => { x.disabled = true; });
         finish(ids, ids.length ? '초성 퀴즈 우승: ' + ids.map(nameOf).join(', ') : '아무도 못 맞혔어요');
       }
+    }
+
+    // 남은 시간 표시 공통
+    function countdown(until, label) { const l = Math.max(0, Math.ceil((until - Date.now()) / 1000)); $s.textContent = (label ? label + ' · ' : '') + l + '초'; return l; }
+    function endWith(ids, msg) {
+      g.over = true; clearTimeout(g.timer);
+      $b.querySelectorAll('input, .g-act').forEach((x) => { x.disabled = true; });
+      $s.textContent = '끝';
+      finish(ids, msg);
+    }
+
+    // =============== 숫자 야구 ===============
+    const BASE_SEC = 90;
+    function startBase() {
+      g.hist = []; g.until = g.t0 + BASE_SEC * 1000; g.cool = 0;
+      if (isHost()) { const d = '123456789'.split('').sort(() => Math.random() - 0.5); g.secret = d.slice(0, 3).join(''); }
+      open('숫자 야구'); renderBase();
+      tick = setInterval(() => {
+        if (!g || g.g !== 'base' || g.over) return;
+        countdown(g.until);
+        if (isHost() && Date.now() > g.until && !g.ending) { g.ending = true; send({ a: 'end', win: [], ans: g.secret }); }
+      }, 300);
+    }
+    function renderBase(msg) {
+      $b.innerHTML = '<p class="g2note">서로 다른 숫자 3개 (1~9). <b>S</b>는 자리까지 맞음, <b>B</b>는 숫자만 맞음. 먼저 3S면 승리!</p>' +
+        '<form class="row wform"><input maxlength="3" inputmode="numeric" autocomplete="off" aria-label="세 자리 숫자" placeholder="예: 582"><button class="btn primary g-act" type="submit">던지기</button></form>' +
+        '<p class="err wErr" role="alert">' + (msg || '') + '</p><ol class="blog">' + g.hist.slice(-8).reverse().map((h) => '<li class="' + (h.id === me.id ? 'mine' : '') + '"><span>' + esc(nameOf(h.id)) + '</span><b>' + esc(h.n) + '</b><em>' + (h.s === 3 ? '홈런!' : h.s + 'S ' + h.b + 'B') + '</em></li>').join('') + '</ol>';
+      const f = $b.querySelector('.wform'), inp = f.querySelector('input');
+      f.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!g || g.over) return;
+        const n = inp.value.trim();
+        if (!/^[1-9]{3}$/.test(n) || new Set(n).size !== 3) { $b.querySelector('.wErr').textContent = '1~9 중 서로 다른 숫자 3개'; return; }
+        if (Date.now() < g.cool) { $b.querySelector('.wErr').textContent = '2초에 한 번만 던질 수 있어요'; return; }
+        g.cool = Date.now() + 2000;
+        send({ a: 'guess', n });
+      });
+      api.focus(); setTimeout(() => inp.focus(), 40);
+    }
+    function baseEvent(ev) {
+      if (g.over) return;
+      if (ev.a === 'guess' && isHost() && g.ids.includes(ev.from) && /^[1-9]{3}$/.test(String(ev.n))) {
+        const n = String(ev.n); let st = 0, bl = 0;
+        for (let i = 0; i < 3; i++) { if (n[i] === g.secret[i]) st++; else if (g.secret.includes(n[i])) bl++; }
+        send({ a: 'res', id: ev.from, n, s: st, b: bl });
+        if (st === 3) send({ a: 'end', win: [ev.from], ans: g.secret });
+      }
+      if (ev.a === 'res' && ev.from === g.host) {
+        g.hist.push({ id: ev.id, n: String(ev.n), s: +ev.s, b: +ev.b });
+        const r = recOf(ev.id); if (r) api.bubble(r, esc(String(ev.n)) + ' → ' + (+ev.s === 3 ? '홈런!' : ev.s + 'S ' + ev.b + 'B'), 1800);
+        const keep = $b.querySelector('.wform input'); const v = keep ? keep.value : '';
+        renderBase(); const i2 = $b.querySelector('.wform input'); if (i2) i2.value = ev.id === me.id ? '' : v;
+      }
+      if (ev.a === 'end' && ev.from === g.host) {
+        const ids = Array.isArray(ev.win) ? ev.win : [];
+        endWith(ids, (ids.length ? nameOf(ids[0]) + ' 홈런! ' : '시간 끝! ') + '정답은 ' + esc(String(ev.ans || '???')));
+      }
+    }
+
+    // =============== 빙고 ===============
+    const BINGO_SEC = 120, BINGO_LINES = 3;
+    const LINES = (() => { const L = []; for (let i = 0; i < 5; i++) { L.push([0, 1, 2, 3, 4].map((j) => i * 5 + j)); L.push([0, 1, 2, 3, 4].map((j) => j * 5 + i)); } L.push([0, 6, 12, 18, 24]); L.push([4, 8, 12, 16, 20]); return L; })();
+    const countLines = (m) => LINES.filter((l) => l.every((i) => m[i])).length;
+    function startBingo() {
+      const nums = []; for (let i = 1; i <= 40; i++) nums.push(i);
+      nums.sort(() => Math.random() - 0.5);
+      g.board = nums.slice(0, 25); g.mark = g.board.map((_, i) => i === 12); g.called = [];
+      g.until = g.t0 + BINGO_SEC * 1000;
+      open('빙고'); renderBingo();
+      tick = setInterval(() => {
+        if (!g || g.g !== 'bingo' || g.over) return;
+        countdown(g.until, g.called.length ? '방금 ' + g.called[g.called.length - 1] : '');
+        if (isHost() && Date.now() > g.until && !g.ending) { g.ending = true; send({ a: 'end', win: [] }); }
+      }, 300);
+      if (isHost()) {
+        const left = []; for (let i = 1; i <= 40; i++) left.push(i); left.sort(() => Math.random() - 0.5);
+        g.callT = setInterval(() => { if (!g || g.g !== 'bingo' || g.over || !left.length) return clearInterval(g && g.callT); send({ a: 'call', n: left.pop() }); }, 2600);
+      }
+    }
+    function renderBingo(msg) {
+      const lines = countLines(g.mark);
+      $b.innerHTML = '<p class="g2note">불린 숫자를 눌러서 지워요. 가운데는 공짜. ' + BINGO_LINES + '줄이면 "빙고!"</p><div class="bgrid">' +
+        g.board.map((n, i) => '<button type="button" class="g-act' + (g.mark[i] ? ' on' : '') + (g.called.includes(n) && !g.mark[i] ? ' hot' : '') + '" data-i="' + i + '">' + (i === 12 ? '★' : n) + '</button>').join('') + '</div>' +
+        '<button type="button" class="btn primary wide g-act" id="bingoBtn"' + (lines >= BINGO_LINES ? '' : ' disabled') + '>빙고! (' + lines + '/' + BINGO_LINES + '줄)</button><p class="err wErr" role="alert">' + (msg || '') + '</p>';
+      $b.querySelectorAll('.bgrid button').forEach((b) => b.addEventListener('click', () => {
+        if (g.over) return;
+        const i = +b.dataset.i, n = g.board[i];
+        if (i === 12 || g.mark[i]) return;
+        if (!g.called.includes(n)) { renderBingo(n + '은(는) 아직 안 불렸어요'); return; }
+        g.mark[i] = true; renderBingo();
+      }));
+      $b.querySelector('#bingoBtn').addEventListener('click', () => { if (!g.over && countLines(g.mark) >= BINGO_LINES) send({ a: 'bingo', b: g.board, m: g.mark.map((x) => (x ? 1 : 0)).join('') }); });
+    }
+    function bingoEvent(ev) {
+      if (g.over) return;
+      if (ev.a === 'call' && ev.from === g.host) { const n = +ev.n; if (n >= 1 && n <= 40 && !g.called.includes(n)) g.called.push(n); renderBingo(); api.sfx && api.sfx('pop'); }
+      if (ev.a === 'bingo' && isHost() && Array.isArray(ev.b) && ev.b.length === 25 && /^[01]{25}$/.test(String(ev.m))) {
+        const m = String(ev.m).split('').map((x, i) => x === '1' && (i === 12 || g.called.includes(+ev.b[i])));
+        if (countLines(m) >= BINGO_LINES) send({ a: 'end', win: [ev.from] });
+      }
+      if (ev.a === 'end' && ev.from === g.host) { clearInterval(g.callT); const ids = Array.isArray(ev.win) ? ev.win : []; endWith(ids, ids.length ? nameOf(ids[0]) + ' 빙고!' : '시간 끝! 아무도 빙고를 못 했어요'); }
+    }
+
+    // =============== 라이어 게임 ===============
+    const LIAR_TURN = 20, LIAR_VOTE = 20;
+    function startLiar(ev) {
+      g.word = String(ev.word || ''); g.cat = String(ev.cat || ''); g.liar = ev.liar;
+      g.order = (Array.isArray(ev.order) ? ev.order : g.ids).filter((id) => g.ids.includes(id));
+      g.hints = []; g.turn = 0; g.phase = 'hint'; g.until = Date.now() + LIAR_TURN * 1000 + 3000; g.votes = {};
+      open('라이어 게임'); renderLiar();
+      tick = setInterval(() => {
+        if (!g || g.g !== 'liar' || g.over) return;
+        countdown(g.until, g.phase === 'hint' ? nameOf(g.order[g.turn]) + ' 설명' : g.phase === 'vote' ? '투표' : '라이어 정답');
+        if (!isHost() || Date.now() < g.until + 500 || g.sentFor === g.phase + g.turn) return;
+        g.sentFor = g.phase + g.turn;
+        if (g.phase === 'hint') send({ a: 'hint', by: g.order[g.turn], x: '(패스)' });
+        else if (g.phase === 'vote') tallyLiar();
+        else if (g.phase === 'guess') send({ a: 'end', win: g.ids.filter((id) => id !== g.liar), msg: '라이어가 정답을 못 맞혔어요' });
+      }, 300);
+    }
+    function tallyLiar() {
+      const cnt = {}; Object.values(g.votes).forEach((id) => { cnt[id] = (cnt[id] || 0) + 1; });
+      const best = Math.max(0, ...Object.values(cnt));
+      const top = Object.keys(cnt).filter((id) => cnt[id] === best);
+      send({ a: 'reveal', top: best ? top : [] });
+    }
+    function renderLiar(msg) {
+      const amLiar = g.liar === me.id;
+      let h = '<div class="liarcard">' + (amLiar ? '<b>당신은 라이어!</b><span>주제: ' + esc(g.cat) + ' · 들키지 말고 아는 척 설명하세요</span>' : '<b>제시어: ' + esc(g.word) + '</b><span>주제: ' + esc(g.cat) + ' · 라이어는 제시어를 몰라요</span>') + '</div>';
+      h += '<ol class="blog">' + g.hints.map((x) => '<li><span>' + esc(nameOf(x.by)) + '</span><b>' + esc(x.t) + '</b></li>').join('') + '</ol>';
+      if (g.phase === 'hint') {
+        const mine = g.order[g.turn] === me.id;
+        h += '<form class="row wform"><input maxlength="20" autocomplete="off" aria-label="설명" placeholder="' + (mine ? '한 마디로 설명하기' : esc(nameOf(g.order[g.turn])) + ' 차례') + '"' + (mine ? '' : ' disabled') + '><button class="btn primary g-act" type="submit"' + (mine ? '' : ' disabled') + '>말하기</button></form>';
+      } else if (g.phase === 'vote') {
+        h += '<p class="g2note"><b>라이어는 누구?</b> ' + (g.votes[me.id] ? '투표했어요 (' + Object.keys(g.votes).length + '/' + g.ids.length + ')' : '한 명을 골라요') + '</p><div class="vgrid">' +
+          g.ids.filter((id) => id !== me.id).map((id) => '<button type="button" class="btn g-act' + (g.votes[me.id] === id ? ' primary' : '') + '" data-v="' + esc(id) + '"' + (g.votes[me.id] ? ' disabled' : '') + '>' + esc(nameOf(id)) + '</button>').join('') + '</div>';
+      } else if (g.phase === 'guess') {
+        h += '<p class="g2note">' + esc(nameOf(g.liar)) + '이(가) 라이어였어요! 제시어를 맞히면 라이어 역전승</p>' + (amLiar ? '<form class="row wform"><input maxlength="10" autocomplete="off" aria-label="제시어 추측" placeholder="제시어는?"><button class="btn primary g-act" type="submit">맞히기</button></form>' : '');
+      }
+      h += '<p class="err wErr" role="alert">' + (msg || '') + '</p>';
+      $b.innerHTML = h;
+      const f = $b.querySelector('.wform');
+      if (f) {
+        const inp = f.querySelector('input');
+        f.addEventListener('submit', (e) => {
+          e.preventDefault(); const t = inp.value.trim(); if (!t || g.over) return;
+          if (g.phase === 'hint') send({ a: 'hint', by: me.id, x: t.slice(0, 20) });
+          if (g.phase === 'guess') send({ a: 'lguess', w: t.slice(0, 10) });
+        });
+        if (!inp.disabled) { api.focus(); setTimeout(() => inp.focus(), 40); }
+      }
+      $b.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => { if (!g.votes[me.id]) send({ a: 'vote', id: b.dataset.v }); }));
+    }
+    function liarEvent(ev) {
+      if (g.over) return;
+      if (ev.a === 'hint' && g.phase === 'hint' && ev.by === g.order[g.turn] && (ev.from === ev.by || ev.from === g.host)) {
+        g.hints.push({ by: ev.by, t: String(ev.x || '').slice(0, 20) });
+        const r = recOf(ev.by); if (r) api.bubble(r, esc(String(ev.x || '')), 2400);
+        g.turn++;
+        if (g.turn >= g.order.length) { g.phase = 'vote'; g.until = Date.now() + LIAR_VOTE * 1000; }
+        else g.until = Date.now() + LIAR_TURN * 1000;
+        renderLiar();
+      }
+      if (ev.a === 'vote' && g.phase === 'vote' && g.ids.includes(ev.from) && !g.votes[ev.from] && g.ids.includes(ev.id) && ev.id !== ev.from) {
+        g.votes[ev.from] = ev.id; renderLiar();
+        if (isHost() && Object.keys(g.votes).length >= g.ids.length && g.sentFor !== 'vote' + g.turn) { g.sentFor = 'vote' + g.turn; tallyLiar(); }
+      }
+      if (ev.a === 'reveal' && ev.from === g.host && g.phase === 'vote') {
+        const top = Array.isArray(ev.top) ? ev.top : [];
+        if (top.length === 1 && top[0] === g.liar) { g.phase = 'guess'; g.until = Date.now() + 20000; renderLiar(); }
+        else if (isHost()) send({ a: 'end', win: [g.liar], msg: '라이어를 못 찾았어요! 라이어는 ' + nameOf(g.liar) });
+      }
+      if (ev.a === 'lguess' && isHost() && ev.from === g.liar && g.phase === 'guess') {
+        const ok = String(ev.w || '').replace(/\s/g, '') === g.word;
+        send({ a: 'end', win: ok ? [g.liar] : g.ids.filter((id) => id !== g.liar), msg: ok ? '라이어가 제시어 "' + g.word + '"를 맞혀서 역전승!' : '라이어가 "' + String(ev.w || '').slice(0, 10) + '"라고 했지만 정답은 "' + g.word + '"' });
+      }
+      if (ev.a === 'end' && ev.from === g.host) { const ids = Array.isArray(ev.win) ? ev.win : []; endWith(ids, esc(String(ev.msg || '끝!'))); }
     }
 
     // 눈싸움 중 친구 클릭 가로채기

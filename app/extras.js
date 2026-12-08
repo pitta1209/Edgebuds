@@ -2,8 +2,8 @@
 // 하트와 꾸미기 상점, 같이 공부(뽀모도로), 날씨 연동, 계절 장식
 (function (root) {
   const S = () => root.EB_SPRITES;
-  const PRICES = { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40 };
-  const SLOT = { santa: 'head', crown: 'head', ribbon: 'head', glasses: 'face', scarf: 'neck' };
+  const PRICES = { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40, flowerpin: 30 };
+  const SLOT = { santa: 'head', crown: 'head', ribbon: 'head', glasses: 'face', scarf: 'neck', medal: 'badge', flowerpin: 'head' };
   const STUDY_OPTS = [15, 25, 50, 90];
   const isDecember = () => new Date().getMonth() === 11;
 
@@ -253,7 +253,7 @@
       const box = $('shop'); if (!box) return;
       $('heartCount').textContent = String(hearts);
       if ($('hdrHearts')) $('hdrHearts').textContent = String(hearts);
-      box.innerHTML = Object.keys(PRICES).map((k) => {
+      box.innerHTML = Object.keys(PRICES).filter((k) => k !== 'flowerpin' || me.animal === 'sunmu').concat(owned.filter((k) => !PRICES[k] && S().ACC[k] && SLOT[k])).map((k) => {
         const a = S().ACC[k], has = owned.includes(k), on = equipped.includes(k);
         const label = has ? (on ? '착용 중' : '착용') : PRICES[k] + '하트';
         return '<button type="button" data-k="' + k + '" class="' + (on ? 'on' : '') + (has ? '' : ' locked') + '" aria-pressed="' + on + '">' +
