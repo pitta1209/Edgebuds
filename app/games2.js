@@ -22,6 +22,18 @@
   const QUIZ_ROUNDS = 5, QUIZ_SEC = 20;
   const START_WORDS = ['사과', '나무', '구름', '바다', '토끼', '자전거', '고양이', '우산', '기차', '노을', '연필', '하늘', '감자', '시계', '눈사람'];
   const lastChar = (w) => w[w.length - 1];
+  // 낱말 사전: 처음 말놀이를 열 때 한 번만 불러와요 (약 19만 개)
+  let DICT = null, dictLoading = false;
+  function loadDict() {
+    if (DICT || dictLoading || typeof document === 'undefined') return;
+    dictLoading = true;
+    const sc = document.createElement('script'); sc.src = 'words.js';
+    sc.onload = () => { try { DICT = new Set(String(root.EB_WORDS || '').split('\n')); root.EB_WORDS = null; } catch (e) {} };
+    sc.onerror = () => { dictLoading = false; };
+    document.head.appendChild(sc);
+  }
+  const inDict = (w) => !!(DICT && DICT.has(w));
+  const VOTE_SEC = 8;
   // 두음법칙: 녀→여, 랴→야, 라→나 처럼 받침 없는 첫소리 바꾸기 허용
   function headAlts(ch) {
     const c = ch.charCodeAt(0) - 0xac00; if (c < 0 || c > 11171) return [ch];
@@ -462,6 +474,7 @@
     function startWord(ev) {
       g.order = (Array.isArray(ev.order) ? ev.order : g.ids).filter((id) => g.ids.includes(id));
       g.alive = {}; g.order.forEach((id) => { g.alive[id] = true; });
+      loadDict(); g.vote = null;
       g.words = [String(ev.first || '사과')]; g.turn = 0; g.deadline = Date.now() + WORD_SEC * 1000 + 1500;
       open(NAMES[g.g]);
       renderWord(true);
@@ -470,6 +483,18 @@
         const left = Math.max(0, Math.ceil((g.deadline - Date.now()) / 1000));
         $s.textContent = nameOf(g.order[g.turn]) + ' 차례 · ' + left + '초';
         const bar = $b.querySelector('.wbar i'); if (bar) bar.style.width = Math.min(100, left / WORD_SEC * 100) + '%';
+        if (g.vote) {
+          const vl = Math.max(0, Math.ceil((g.vote.until - Date.now()) / 1000));
+          $s.textContent = '투표 중 · ' + vl + '초';
+          const voters = g.order.filter((id) => g.alive[id] && id !== g.vote.from);
+          const done = voters.every((id) => g.vote.yes[id] || g.vote.no[id]);
+          if (isHost() && !g.vote.sent && (done || Date.now() > g.vote.until)) {
+            g.vote.sent = true;
+            const y = Object.keys(g.vote.yes).length, n = Object.keys(g.vote.no).length;
+            send({ a: 'verdict', w: g.vote.w, ok: y > 0 && y >= n, y, n });
+          }
+          return;
+        }
         if (isHost() && Date.now() > g.deadline + 600 && !g.outSent) { g.outSent = true; send({ a: 'out', id: g.order[g.turn] }); }
       }, 250);
     }
@@ -490,7 +515,7 @@
         '<div class="wbar"><i></i></div>' +
         '<p class="g2note">' + (mine ? '<b>내 차례!</b> ' + (g.g === 'rev' ? '"' + esc(last[0]) + '"(으)로 끝나는 말' : '"' + esc(headAlts(lastChar(last)).join('/')) + '"(으)로 시작하는 ' + (g.g === 'kung' ? '세 글자' : '말')) : esc(nameOf(cur)) + ' 생각하는 중…') + '</p>' +
         '<form class="row wform"><input maxlength="8" autocomplete="off" aria-label="단어" placeholder="' + (mine ? '단어 입력' : '기다리는 중') + '"' + (mine ? '' : ' disabled') + '><button class="btn primary" type="submit"' + (mine ? '' : ' disabled') + '>내기</button></form>' +
-        '<p class="err wErr" role="alert"></p>' +
+        '<p class="err wErr" role="alert"></p>' + (g.vote ? '<div class="wvote"></div>' : '') +
         '<ol class="g-list">' + g.order.map((id) => '<li class="' + (id === me.id ? 'mine' : '') + (g.alive[id] ? '' : ' out') + '"><span class="av">' + api.avatar(animalOf(id)) + '</span><span class="nm2">' + esc(nameOf(id)) + '</span><b>' + (g.alive[id] ? (id === cur ? '차례' : '') : '탈락') + '</b></li>').join('') + '</ol>';
       const f = $b.querySelector('.wform'), inp = f.querySelector('input');
       f.addEventListener('submit', (e) => {
@@ -499,9 +524,27 @@
         const w = inp.value.trim();
         const bad = wordOk(w);
         if (bad) { $b.querySelector('.wErr').textContent = bad; return; }
+        if (g.vote) return;
+        if (DICT && !inDict(w)) $b.querySelector('.wErr').textContent = '사전에 없는 말이라 친구들 투표로 가요';
         send({ a: 'word', w });
       });
-      if (mine && focus) { api.focus(); setTimeout(() => inp.focus(), 40); }
+      if (g.vote) { renderVote(); inp.disabled = true; f.querySelector('button').disabled = true; }
+      if (mine && focus && !g.vote) { api.focus(); setTimeout(() => inp.focus(), 40); }
+    }
+    function acceptWord(w, by) {
+      g.words.push(w);
+      const r = recOf(by); if (r) api.bubble(r, g.g === 'kung' ? esc(w) + ' 쿵쿵따!' : esc(w), 2200);
+      nextTurn(); renderWord(true);
+    }
+    function renderVote() {
+      const box = $b.querySelector('.wvote'); if (!box || !g.vote) return;
+      const v = g.vote, mine = v.from === me.id, voted = v.yes[me.id] || v.no[me.id];
+      const y = Object.keys(v.yes).length, n = Object.keys(v.no).length;
+      box.innerHTML = '<p><b>"' + esc(v.w) + '"</b>은(는) 사전에 없어요. 인정할까요?</p>' +
+        (mine ? '<p class="sub">친구들이 판정하는 중… 인정 ' + y + ' · 반칙 ' + n + '</p>'
+          : voted ? '<p class="sub">투표했어요 · 인정 ' + y + ' · 반칙 ' + n + '</p>'
+          : '<div class="row"><button type="button" class="btn primary" data-v="1">인정</button><button type="button" class="btn" data-v="0">반칙!</button></div>');
+      box.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => send({ a: 'vote', ok: b.dataset.v === '1' })));
     }
     function nextTurn() {
       for (let k = 1; k <= g.order.length; k++) { const j = (g.turn + k) % g.order.length; if (g.alive[g.order[j]]) { g.turn = j; break; } }
@@ -509,16 +552,38 @@
     }
     function wordEvent(ev) {
       if (g.over) return;
+      // 낸 말은 게임을 연 사람이 사전으로 확인: 있으면 바로 통과, 없으면 친구들 투표
       if (ev.a === 'word') {
-        if (ev.from !== g.order[g.turn]) return;
+        if (ev.from !== g.order[g.turn] || g.vote) return;
         const w = String(ev.w || '');
         if (wordOk(w)) return;
-        g.words.push(w);
-        const r = recOf(ev.from); if (r) api.bubble(r, g.g === 'kung' ? esc(w) + ' 쿵쿵따!' : esc(w), 2200);
-        nextTurn(); renderWord(true);
+        if (isHost()) send(inDict(w) ? { a: 'acc', w, by: ev.from } : { a: 'ask', w, by: ev.from });
+      }
+      if ((ev.a === 'acc' || ev.a === 'ask') && ev.from === g.host) {
+        const w = String(ev.w || '');
+        if (ev.by !== g.order[g.turn] || wordOk(w)) return;
+        if (ev.a === 'acc') return acceptWord(w, ev.by);
+        g.vote = { w, from: ev.by, yes: {}, no: {}, until: Date.now() + VOTE_SEC * 1000 };
+        const r = recOf(ev.by); if (r) api.bubble(r, esc(w) + '…?', 2200);
+        if (ev.by !== me.id) api.focus();
+        renderWord(false);
+      }
+      if (ev.a === 'vote' && g.vote && ev.from !== g.vote.from && g.alive[ev.from] && !g.vote.yes[ev.from] && !g.vote.no[ev.from]) {
+        (ev.ok ? g.vote.yes : g.vote.no)[ev.from] = 1;
+        renderVote();
+      }
+      if (ev.a === 'verdict' && ev.from === g.host && g.vote) {
+        const v = g.vote; g.vote = null;
+        if (ev.ok) { api.toast('"' + v.w + '" 인정! (' + (+ev.y || 0) + ':' + (+ev.n || 0) + ')', 1800); acceptWord(v.w, v.from); }
+        else {
+          const r = recOf(v.from); if (r) { api.bubble(r, '반칙이래…', 1600); if (r.walker) r.walker.start('sad', 2); }
+          api.toast('"' + v.w + '" 반칙! 다른 말을 내야 해요', 2200);
+          g.deadline = Date.now() + 8000; g.outSent = false;
+          renderWord(true);
+        }
       }
       if (ev.a === 'out') {
-        if (ev.id !== g.order[g.turn] || !g.alive[ev.id]) return;
+        if (ev.id !== g.order[g.turn] || !g.alive[ev.id] || g.vote) return;
         g.alive[ev.id] = false;
         const r = recOf(ev.id); if (r) { api.bubble(r, '으앙 시간 초과', 1600); if (r.walker) r.walker.start('sad', 3); }
         const left = g.order.filter((id) => g.alive[id]);
