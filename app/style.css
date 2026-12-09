@@ -1099,7 +1099,7 @@ details.fold[open]>summary{margin-bottom:10px}
 .rv-box.s1,.rv-box.s2,.rv-box.s3{opacity:1}
 /* 오른쪽 위 상태판 + 여행 중 이름표 숨기기 */
 .pal.trip .nm,.pal.trip .sign{display:none}
-.statusstack{position:fixed;top:10px;right:12px;z-index:9;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;opacity:.72;transition:opacity .3s}
+.statusstack{position:fixed;bottom:6px;right:12px;z-index:9;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;opacity:.72;transition:opacity .3s}
 .statusstack .deskchip{position:static;translate:none;left:auto!important;bottom:auto;padding:3px 9px;border-width:1px;border-color:rgba(43,38,34,.25);background:rgba(255,255,255,.82);font-size:11.5px;box-shadow:none}
 .tripbar{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding:6px 9px;border-radius:10px;background:rgba(255,255,255,.78);border:1px solid rgba(43,38,34,.18);font-size:11.5px;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .tripbar[hidden]{display:none}
@@ -1109,3 +1109,6 @@ details.fold[open]>summary{margin-bottom:10px}
 .tripbar .tr em{font-style:normal;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 .dnd .statusstack{display:none}
 .rv-card .pv:has(.aura){background:#2a1f52;border-radius:12px;padding:14px 22px}
+/* 여행 중엔 머리 위 표시(말풍선 · zzz · 간식 아이콘 · 왕관 · 오라)까지 전부 숨겨요 */
+.pal.trip,.pal.trip *{visibility:hidden!important}
+.pal.tripping .zz,.pal.tripping .emo,.pal.tripping .bub,.pal.tripping .aura{visibility:hidden}

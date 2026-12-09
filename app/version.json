@@ -1,7 +1,7 @@
 {
-  "version": "1.10.0",
+  "version": "1.10.2",
   "shell": 1,
-  "date": "2026-12-09T07:53:46.040Z",
+  "date": "2026-12-09T07:58:10.424Z",
   "files": {
     "achieve.js": "242604bab33dee38aa4855c75cd33adf1725c1bbe833fc7648cf4859be05e5c3",
     "daily.js": "effea285a5485582584cdcd85b1ba311dde7a5ae5dc5a4baf51d66bd74ed3323",
@@ -23,7 +23,7 @@
     "scenery2.js": "bbcbd1214bcb9b52adc854b695964a55c209aebda20cd58b144aa95731d6a3e6",
     "scenery3.js": "6dcf7c0eba0c87caf631881e2183499eb62d6a9021049f2279d0bafba2cda81b",
     "sprites.js": "6e1e8d4590ff866c6d63575b18ad863bc89d84ac318ed66737afe2d8ebed4540",
-    "style.css": "2b2e5634135b3c5da65506a77ac8d1aa17162dfe9e6c7e537a45da2fbfbb276c",
+    "style.css": "23ea32364cc579b11efc0b5743b9f7119fcd5220f78762ecac56d2b35da1be54",
     "travel.js": "93120f18e3c6680e7318852903073a740091e7a98c794c60acf4666ba66abb4e",
     "vendor/mqtt.min.js": "75edc7f9be6a86d5ed6e6dcb76037df682b289fa5db2cd2d927a61608f95b546",
     "walker.js": "1f834f077154d83fe419964493bad06106f130cd02341628224e69201447c961",
