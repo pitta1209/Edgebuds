@@ -283,7 +283,7 @@
         if (window.EB_ACH) { EB_ACH.bump('study'); EB_ACH.bump('studyMin', studyMin); }
         heartsBurst(me, 6 + Math.min(combo, 5) * 2);
         if (me.walker) me.walker.start('cheer', 1.4);
-        if (chalOn && focusClean) { store('eb_chal', { d: new Date().toDateString(), n: chalCount() + 1 }); addHearts(CH_REWARD, fmtMin(studyMin) + ' 완벽 집중 챌린지'); heartsBurst(me, 30); sysLog('완벽 집중 챌린지 성공! ' + fmtMin(studyMin) + ' 동안 한 번도 딴짓 안 했어요. 하트 +' + CH_REWARD, true); if (api.sfx) api.sfx('win'); }
+        if (chalOn && focusClean) { store('eb_chal', { d: new Date().toDateString(), n: chalCount() + 1 }); const tot = (+load('eb_chaltot', 0) || 0) + 1; store('eb_chaltot', tot); if (tot % 5 === 0 && api.grantTrial) { if (!api.grantTrial('fawn', 3600000)) sysLog('집중 챌린지 ' + tot + '번 성공! (노말 순무는 이미 가지고 있어요)', true); } addHearts(CH_REWARD, fmtMin(studyMin) + ' 완벽 집중 챌린지'); heartsBurst(me, 30); sysLog('완벽 집중 챌린지 성공! ' + fmtMin(studyMin) + ' 동안 한 번도 딴짓 안 했어요. 하트 +' + CH_REWARD, true); if (api.sfx) api.sfx('win'); }
         sysLog('공부 ' + fmtMin(studyMin) + ' 완료! 오늘 ' + combo + '번째' + (days > 1 ? ', ' + days + '일 연속' : '') + (together ? ', 친구 ' + together + '명이 같이 했어요' : '') + '.', true);
       } else {
         const st = streakInfo();
@@ -295,6 +295,7 @@
     function renderStudyBtn() {
       const b = $('studyBtn'); if (!b) return;
       b.textContent = studyEnd ? '공부 그만하기' : '공부';
+      const tp = $('trialProg'); if (tp) { const t = +load('eb_chaltot', 0) || 0; tp.innerHTML = '집중 챌린지 성공 <b>' + (t % 5) + ' / 5</b> → 노말 순무 1시간 체험권'; }
       const ch = $('focusCh');
       if (ch) { const on = studyEnd && chalOn; ch.hidden = !on; ch.className = 'focusch' + (on && !focusClean ? ' fail' : ''); ch.innerHTML = on ? (focusClean ? '<b>완벽 집중 챌린지 진행 중</b><span>채팅·사진·그림 쪽지를 안 보내고 끝내면 하트 ' + CH_REWARD + '</span>' : '<b>챌린지 실패</b><span>이번엔 메시지를 보냈어요. 공부 보상은 그대로 받아요.</span>') : ''; }
       b.setAttribute('aria-pressed', String(!!studyEnd));

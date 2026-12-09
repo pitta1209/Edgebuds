@@ -24,6 +24,24 @@
     const shown = () => (showStg == null || showStg > myStage ? myStage : showStg);
     const SPECIAL = ['sunmu', 'snowman', 'dragon'];
     let mySkin = String(load('eb_skin', '') || ''), skinsOwned = load('eb_skins', []) || [];
+    // 체험권: 정해진 시간 동안만 입을 수 있는 스킨 { k, until }
+    let trial = load('eb_trial', null);
+    const trialOn = (k) => !!(trial && trial.k === k && trial.until > Date.now());
+    const owns = (k) => !k || skinsOwned.includes(k) || trialOn(k);
+    function grantTrial(k, ms) {
+      if (!S().SKINS[k] || skinsOwned.includes(k)) return false;
+      const base = trialOn(k) ? trial.until : Date.now();
+      trial = { k, until: base + ms }; store('eb_trial', trial);
+      sysLog('"' + S().SKINS[k].label + '" ' + Math.round(ms / 60000) + '분 체험권을 받았어요! 꾸미기 → 캐릭터에서 입어보세요', true);
+      if (api.sfx) api.sfx('unlock'); renderGrow(); return true;
+    }
+    setInterval(() => {
+      if (trial && trial.until <= Date.now()) {
+        const k = trial.k; trial = null; store('eb_trial', null);
+        if (mySkin === k && !skinsOwned.includes(k)) { mySkin = ''; store('eb_skin', ''); api.setExtra({ skin: '' }); applyStages(); api.toast('"' + S().SKINS[k].label + '" 체험 시간이 끝났어요', 2600); }
+        renderGrow();
+      }
+    }, 20000);
     function applyStages() {
       all().forEach((r) => {
         if (!r.el) return;
@@ -157,16 +175,16 @@
         '<div class="gc-moves">' + STAGE_MOVES.slice(1).map((m, i) => '<button type="button" class="btn sm" data-mv="' + (i + 1) + '"' + (i + 1 > s ? ' disabled title="' + STAGES[i + 1][1] + ' 단계에서 열려요"' : '') + '>' + m + '</button>').join('') + '</div>' +
         (myStage > 0 ? '<div class="gc-pick"><span class="sub">보이는 모습</span>' + STAGES.slice(0, myStage + 1).map(([, l], i) => '<button type="button" class="chip' + (shown() === i ? ' on' : '') + '" data-show="' + i + '">' + l + '</button>').join('') + '</div>' : '') +
         (me.animal === 'sunmu' ? '<div class="skins"><span class="sub">순무 특별 스킨</span><div class="skinrow">' + [['', '기본 순무', 0]].concat(Object.entries(S().SKINS).map(([k, v]) => [k, v.label, v.price])).map(([k, l, pr]) => {
-          const has = !k || skinsOwned.includes(k), on = mySkin === k;
+          const has = owns(k), on = mySkin === k, tr = k && trialOn(k) && !skinsOwned.includes(k);
           const bx = k && S().SKINS[k].box;
-          return '<button type="button" class="skinb' + (on ? ' on' : '') + (bx ? ' boxonly' : '') + '" data-skin="' + k + '"><span class="ic">' + S().frames('sunmu', 2, '', k).idle + '</span><b>' + l + '</b><em>' + (on ? '입는 중' : has ? '입기' : bx ? '상자 전용' : pr + '하트') + '</em></button>';
+          return '<button type="button" class="skinb' + (on ? ' on' : '') + (bx ? ' boxonly' : '') + '" data-skin="' + k + '"><span class="ic">' + S().frames('sunmu', 2, '', k).idle + '</span><b>' + l + '</b><em>' + (tr ? '체험 ' + Math.max(1, Math.ceil((trial.until - Date.now()) / 60000)) + '분 남음' : on ? '입는 중' : has ? '입기' : bx ? '상자 전용' : pr + '하트') + '</em></button>';
         }).join('') + '</div></div>' : '') +
         '<div class="stamp"><b>출석 연속 ' + att.streak + '일</b><span class="sub">보호권 ' + att.shield + '장 · 총 ' + att.total + '일' + (nextReward ? ' · ' + nextReward[0] + '일째 "' + S().ACC[nextReward[1]].label.replace(/ \(.*\)/, '') + '"' : '') + '</span>' +
         '<div class="dots">' + Array.from({ length: 7 }, (_, i) => '<i class="' + (i < (att.streak % 7 || (att.streak ? 7 : 0)) ? 'on' : '') + '"></i>').join('') + '</div></div>';
       box.querySelectorAll('[data-skin]').forEach((b) => b.addEventListener('click', () => {
         const k = b.dataset.skin;
-        if (k && !skinsOwned.includes(k) && S().SKINS[k].box) { api.toast('랜덤 상자에서만 나오는 스킨이에요 (시장 탭)', 2200); return; }
-        if (k && !skinsOwned.includes(k)) { const pr = S().SKINS[k].price; if (!api.spendHearts(pr)) { api.toast('하트가 ' + pr + '개 필요해요', 1600); return; } skinsOwned.push(k); store('eb_skins', skinsOwned); sysLog('"' + S().SKINS[k].label + '" 스킨을 얻었어요!', true); api.sfx('unlock'); api.heartsBurst(me, 14); }
+        if (k && !owns(k) && S().SKINS[k].box) { api.toast('랜덤 상자에서만 나오는 스킨이에요 (시장 탭)', 2200); return; }
+        if (k && !owns(k)) { const pr = S().SKINS[k].price; if (!api.spendHearts(pr)) { api.toast('하트가 ' + pr + '개 필요해요', 1600); return; } skinsOwned.push(k); store('eb_skins', skinsOwned); sysLog('"' + S().SKINS[k].label + '" 스킨을 얻었어요!', true); api.sfx('unlock'); api.heartsBurst(me, 14); }
         mySkin = k; store('eb_skin', mySkin); api.setExtra({ skin: mySkin }); applyStages(); renderGrow();
       }));
       box.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.show; showStg = i === myStage ? null : i; store('eb_showstg', showStg); api.setExtra({ stg: shown() }); applyStages(); renderGrow(); }));
@@ -202,7 +220,7 @@
     setInterval(() => { stamp(); applyStages(); }, 60000);
 
     function grantSkin(k) { if (!skinsOwned.includes(k)) { skinsOwned.push(k); store('eb_skins', skinsOwned); } }
-    return { bond, onEmit, onReceive, onPresence, onTab, applyStages, stageMove, grantSkin, hasSkin: (k) => skinsOwned.includes(k), bondLv: (id) => bondLv(bonds[id] || 0), get stage() { return myStage; }, get stageName() { return STAGES[myStage][1]; }, att: () => att };
+    return { bond, onEmit, onReceive, onPresence, onTab, applyStages, stageMove, grantSkin, grantTrial, hasSkin: (k) => skinsOwned.includes(k), bondLv: (id) => bondLv(bonds[id] || 0), get stage() { return myStage; }, get stageName() { return STAGES[myStage][1]; }, att: () => att };
   }
 
   root.EB_GROW = { init };

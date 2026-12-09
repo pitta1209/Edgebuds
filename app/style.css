@@ -1126,3 +1126,4 @@ details.fold[open]>summary{margin-bottom:10px}
 .dfly.away{transition:transform 1.2s ease-in,opacity 1.2s;transform:translate(80px,-260px)!important;opacity:0}
 .dfly.got .dw{animation-duration:.05s}
 .calm .dfly .dw{animation:none}
+.trialprog{margin:0;font-size:12px;padding:6px 10px;border-radius:10px;background:#f3ecff;border:1px dashed #b89cf0;color:#5a3fa0}

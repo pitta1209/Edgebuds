@@ -908,6 +908,7 @@
     placeFurni: (k) => extras2 && extras2.placeFurni(k),
     studying: () => !!(extras && extras.studying),
     profile: (r) => market && market.showProfile(r),
+    grantTrial: (k, ms) => !!(grow && grow.grantTrial(k, ms)),
     listItem: (i, n, p) => market && market.addListing(i, n, p),
     listedOf: (i) => (market ? market.listedOf(i) : 0),
     refreshAcc: () => { if (!extras) return; extras.applyAcc(me); peers.forEach((r) => extras.applyAcc(r)); },
