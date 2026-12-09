@@ -42,7 +42,7 @@
   function dndCard(rec, name, animal, text) {
     const box = document.querySelector('.dndstack') || (() => { const d = document.createElement('div'); d.className = 'dndstack'; document.body.appendChild(d); return d; })();
     const el = document.createElement('div'); el.className = 'dndcard';
-    el.innerHTML = '<span class="av">' + avatar(animal) + '</span><div class="dtx"><b>' + esc(name) + '</b><span>' + esc(text) + '</span></div><div class="dbt"><button type="button" class="icon-btn" data-r="👍" aria-label="좋아요">👍</button><button type="button" class="icon-btn" data-r="👎" aria-label="별로예요">👎</button></div><i class="dbar"></i>';
+    el.innerHTML = '<span class="av">' + avatar(animal) + '</span><div class="dtx"><b>' + esc(name) + '</b><span>' + esc(text) + '</span></div><div class="dbt"><button type="button" class="icon-btn" data-r="👍" aria-label="좋아요">👍</button><button type="button" class="icon-btn" data-r="👎" aria-label="별로예요">👎</button><button type="button" class="busyb" data-r="지금 바빠요! 나중에 답할게요 🙏" aria-label="바빠요">바빠요</button></div><i class="dbar"></i>';
     box.appendChild(el);
     const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
     el.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => { sendChat(b.dataset.r + ' @' + name); close(); }));
@@ -714,6 +714,23 @@
     if (quiet) peers.forEach(hideBubble);
   }
   if ($('dndBtn')) $('dndBtn').addEventListener('click', () => setDnd(!dnd));
+  // 배경 움직임 줄이기: CSS 애니메이션과 SVG 애니메이션을 멈춰요
+  let calm = !!load('eb_calm', false);
+  window.EB_CALM = () => { document.body.classList.toggle('calm', calm); document.querySelectorAll('svg.scene').forEach((sv) => { try { if (calm) sv.pauseAnimations(); else sv.unpauseAnimations(); } catch (e) { /* 무시 */ } }); };
+  if ($('eCalm')) { $('eCalm').checked = calm; $('eCalm').addEventListener('change', (e) => { calm = !!e.target.checked; store('eb_calm', calm); window.EB_CALM(); game.toast(calm ? '배경 움직임을 멈췄어요' : '배경이 다시 움직여요', 1600); }); }
+  setTimeout(() => window.EB_CALM(), 500);
+  // 오른쪽 위 상태판: 여행 중인 친구들과 같이 공부 타이머를 작고 투명하게 모아 보여줘요 (화면 아래를 가리지 않게)
+  const stack = document.createElement('div'); stack.className = 'statusstack'; stack.setAttribute('aria-live', 'polite');
+  stack.innerHTML = '<div class="tripbar" hidden></div>'; document.body.appendChild(stack);
+  function tripBar() {
+    const dc = document.querySelector('body > .deskchip'); if (dc) stack.insertBefore(dc, stack.firstChild);
+    const bar = stack.querySelector('.tripbar');
+    const list = [me].concat(Array.from(peers.values())).filter((r) => r.el && (r.el.classList.contains('trip') || r.tripping));
+    bar.hidden = !list.length;
+    bar.innerHTML = list.length ? '<b>여행 중</b>' + list.map((r) => { const sg = r.el.querySelector('.sign'), t = sg ? sg.textContent.replace('여행 중 · ', '') : ''; return '<span class="tr"><span class="av">' + avatar(r.animal) + '</span>' + esc(r.me ? '나' : r.name) + '<em>' + esc(t) + '</em></span>'; }).join('') : '';
+  }
+  setInterval(tripBar, 5000); setTimeout(tripBar, 1500);
+  window.EB_TRIPBAR = tripBar;
   $('quiet').addEventListener('change', (e) => { setQuiet(e.target.checked); eb.setQuiet(quiet); });
 
   // 설정
@@ -752,7 +769,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard'));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2'));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
@@ -890,6 +907,9 @@
     furniIds: (k) => (extras2 ? extras2.furniIds(k) : []),
     placeFurni: (k) => extras2 && extras2.placeFurni(k),
     studying: () => !!(extras && extras.studying),
+    profile: (r) => market && market.showProfile(r),
+    listItem: (i, n, p) => market && market.addListing(i, n, p),
+    listedOf: (i) => (market ? market.listedOf(i) : 0),
     refreshAcc: () => { if (!extras) return; extras.applyAcc(me); peers.forEach((r) => extras.applyAcc(r)); },
     onFloor: () => api.farm && api.farm.overlay(),
     setExtra: (o) => {

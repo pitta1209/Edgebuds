@@ -5,7 +5,7 @@
   const PRICES = Object.fromEntries(Object.entries(root.EB_SPRITES.ACC).filter(([, a]) => a.price).map(([k, a]) => [k, a.price]));
   const SLOT = Object.fromEntries(Object.entries(root.EB_SPRITES.ACC).filter(([, a]) => a.slot && a.slot !== 'weather').map(([k, a]) => [k, a.slot]));
   const fmtMin = (m) => (m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분');
-  const STUDY_OPTS = [15, 25, 50, 90, 120];
+  const STUDY_OPTS = [15, 25, 50, 90, 120, 180];
   const isDecember = () => new Date().getMonth() === 11;
 
   function init(api) {
@@ -14,8 +14,11 @@
     let owned = load('eb_owned', []); if (!Array.isArray(owned)) owned = [];
     let equipped = load('eb_acc', []); if (!Array.isArray(equipped)) equipped = [];
     let sign = String(load('eb_sign', '') || '').slice(0, 10);
-    let studyEnd = 0, studyMin = 25, focusClean = true;
+    let studyEnd = 0, studyMin = 25, focusClean = true, chalOn = false;
     const CHALLENGE = 120, CH_REWARD = 500;
+    // 챌린지 보상은 하루 2번: 첫 번째는 2시간, 두 번째는 3시간 공부여야 해요
+    const chalCount = () => { const c = load('eb_chal', null); return c && c.d === new Date().toDateString() ? +c.n || 0 : 0; };
+    const chalNeed = () => [120, 180][chalCount()] || Infinity;
     let weather = 'clear';
     let weatherOn = !!load('eb_weather', false);
     let seasonOn = load('eb_season', true) !== false;
@@ -52,12 +55,12 @@
       rec.el.classList.add('tripping');
       if (rec.tripAnim) rec.tripAnim.cancel();
       rec.tripAnim = body.animate([{ translate: '0 0' }, { translate: dir * dist + 'px 0' }], { duration: 3000, easing: 'linear', fill: 'forwards' });
-      rec.tripAnim.onfinish = () => { if (rec.tripping) { rec.el.classList.add('trip'); rec.el.classList.remove('tripping'); } };
+      rec.tripAnim.onfinish = () => { if (rec.tripping) { rec.el.classList.add('trip'); rec.el.classList.remove('tripping'); if (window.EB_TRIPBAR) window.EB_TRIPBAR(); } };
     }
     function tripIn(rec) {
       rec.tripping = false;
       const w = rec.walker, body = rec.el.querySelector('.body');
-      rec.el.classList.remove('trip');
+      rec.el.classList.remove('trip'); if (window.EB_TRIPBAR) setTimeout(window.EB_TRIPBAR, 50);
       if (!w || !body) return;
       const r = rec.el.getBoundingClientRect(), cx = r.left + r.width / 2, from = -(rec.tripDir || 1);
       const dist = (from > 0 ? window.innerWidth - cx : cx) + 90;
@@ -251,9 +254,11 @@
     function startStudy(min) {
       studyMin = STUDY_OPTS.includes(+min) ? +min : 25;
       studyEnd = Date.now() + studyMin * 60000;
-      focusClean = true;
+      focusClean = true; chalOn = studyMin >= chalNeed();
       syncExtra();
-      if (studyMin >= CHALLENGE) sysLog('완벽 집중 챌린지 시작! 2시간 동안 채팅·사진·그림 쪽지를 안 보내면 하트 ' + CH_REWARD + '개.', true);
+      if (chalOn) sysLog('완벽 집중 챌린지 시작! ' + fmtMin(studyMin) + ' 동안 채팅·사진·그림 쪽지를 안 보내면 하트 ' + CH_REWARD + '개 (오늘 ' + (chalCount() + 1) + '번째).', true);
+      else if (studyMin >= CHALLENGE && chalNeed() === 180) sysLog('오늘 두 번째 집중 챌린지는 3시간 공부여야 해요. 이번엔 챌린지 없이 공부해요.', true);
+      else if (studyMin >= CHALLENGE && chalNeed() === Infinity) sysLog('오늘 집중 챌린지 보상(2번)은 다 받았어요.', true);
       const st = streakInfo();
       sysLog(fmtMin(studyMin) + ' 공부를 시작했어요.' + (st.combo ? ' 오늘 ' + (st.combo + 1) + '번째, 끝내면 연속 보너스!' : ' 친구들 화면에도 공부 중으로 보여요.'), true);
       renderStudyBtn();
@@ -261,7 +266,7 @@
     }
     function stopStudy(done) {
       if (!studyEnd) return;
-      const finished = done && Date.now() >= studyEnd - 1000, wasClean = focusClean, minDone = studyMin;
+      const finished = done && Date.now() >= studyEnd - 1000, wasClean = focusClean && chalOn, minDone = studyMin;
       const tripMates = Array.from(peers.values()).filter((p) => p.extra && p.extra.study && p.extra.study > Date.now() - 60000);
       studyEnd = 0;
       syncExtra();
@@ -278,7 +283,7 @@
         if (window.EB_ACH) { EB_ACH.bump('study'); EB_ACH.bump('studyMin', studyMin); }
         heartsBurst(me, 6 + Math.min(combo, 5) * 2);
         if (me.walker) me.walker.start('cheer', 1.4);
-        if (studyMin >= CHALLENGE && focusClean) { addHearts(CH_REWARD, '2시간 완벽 집중 챌린지'); heartsBurst(me, 30); sysLog('완벽 집중 챌린지 성공! 2시간 동안 한 번도 딴짓 안 했어요. 하트 +' + CH_REWARD, true); if (api.sfx) api.sfx('win'); }
+        if (chalOn && focusClean) { store('eb_chal', { d: new Date().toDateString(), n: chalCount() + 1 }); addHearts(CH_REWARD, fmtMin(studyMin) + ' 완벽 집중 챌린지'); heartsBurst(me, 30); sysLog('완벽 집중 챌린지 성공! ' + fmtMin(studyMin) + ' 동안 한 번도 딴짓 안 했어요. 하트 +' + CH_REWARD, true); if (api.sfx) api.sfx('win'); }
         sysLog('공부 ' + fmtMin(studyMin) + ' 완료! 오늘 ' + combo + '번째' + (days > 1 ? ', ' + days + '일 연속' : '') + (together ? ', 친구 ' + together + '명이 같이 했어요' : '') + '.', true);
       } else {
         const st = streakInfo();
@@ -291,7 +296,7 @@
       const b = $('studyBtn'); if (!b) return;
       b.textContent = studyEnd ? '공부 그만하기' : '공부';
       const ch = $('focusCh');
-      if (ch) { const on = studyEnd && studyMin >= CHALLENGE; ch.hidden = !studyEnd || studyMin < CHALLENGE; ch.className = 'focusch' + (on && !focusClean ? ' fail' : ''); ch.innerHTML = on ? (focusClean ? '<b>완벽 집중 챌린지 진행 중</b><span>채팅·사진·그림 쪽지를 안 보내고 끝내면 하트 ' + CH_REWARD + '</span>' : '<b>챌린지 실패</b><span>이번엔 메시지를 보냈어요. 공부 보상은 그대로 받아요.</span>') : ''; }
+      if (ch) { const on = studyEnd && chalOn; ch.hidden = !on; ch.className = 'focusch' + (on && !focusClean ? ' fail' : ''); ch.innerHTML = on ? (focusClean ? '<b>완벽 집중 챌린지 진행 중</b><span>채팅·사진·그림 쪽지를 안 보내고 끝내면 하트 ' + CH_REWARD + '</span>' : '<b>챌린지 실패</b><span>이번엔 메시지를 보냈어요. 공부 보상은 그대로 받아요.</span>') : ''; }
       b.setAttribute('aria-pressed', String(!!studyEnd));
     }
 
@@ -450,7 +455,7 @@
       onEvent, onPresence, onMyDrop, friendClick, openEmoteMenu, bindSettings, saveSettings, addHearts, showIcon,
       toggleStudy: (min) => (studyEnd ? stopStudy(false) : startStudy(min)),
       get studying() { return !!studyEnd; }, streakInfo,
-      breakFocus: (why) => { if (!studyEnd || studyMin < CHALLENGE || !focusClean) return; focusClean = false; api.toast('완벽 집중 챌린지 실패 (' + why + ')', 2600); sysLog('공부 중에 ' + why + ' 집중 챌린지 500하트는 놓쳤어요.', true); renderStudyBtn(); },
+      breakFocus: (why) => { if (!studyEnd || !chalOn || !focusClean) return; focusClean = false; api.toast('완벽 집중 챌린지 실패 (' + why + ')', 2600); sysLog('공부 중에 ' + why + ' 집중 챌린지 500하트는 놓쳤어요.', true); renderStudyBtn(); },
       renderStudyBtn, applyAcc, renderTag, attachPet, heartsBurst, renderShop,
       spendHearts: (n) => { if (hearts < n) return false; hearts -= n; store('eb_hearts', hearts); renderShop(); return true; },
       grantAcc: (k) => { if (S().ACC[k] && !owned.includes(k)) { owned.push(k); store('eb_owned', owned); renderShop(); } },

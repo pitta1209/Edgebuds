@@ -258,7 +258,7 @@
       const t = visiting ? visiting : theme;
       ground.className = 'ground g-' + t.ground; backdrop.className = 'backdrop b-' + t.backdrop;
       const key = t.backdrop + '@' + window.innerWidth;
-      if (backdrop.dataset.key !== key) { backdrop.dataset.key = key; backdrop.innerHTML = root.EB_SCENE ? root.EB_SCENE(t.backdrop, window.innerWidth) : ''; }
+      if (backdrop.dataset.key !== key) { backdrop.dataset.key = key; backdrop.innerHTML = root.EB_SCENE ? root.EB_SCENE(t.backdrop, window.innerWidth) : ''; if (root.EB_CALM) root.EB_CALM(); }
       const gk = t.ground + '@' + window.innerWidth, gs = root.EB_GROUND ? root.EB_GROUND(t.ground, window.innerWidth) : '';
       if (ground.dataset.key !== gk) { ground.dataset.key = gk; ground.innerHTML = gs || ''; }
       if (gs) ground.classList.add('g-svg');
@@ -551,7 +551,7 @@
       const ids = Object.keys(known).sort((a, b) => (peers.has(b) - peers.has(a)) || known[b].seen - known[a].seen);
       ul.innerHTML = ids.length ? ids.map((id) => {
         const k = known[id], on = peers.has(id);
-        return '<li data-id="' + esc(id) + '"><span class="av">' + api.avatar(k.animal) + '</span><span class="fi"><b>' + esc(k.name) + '</b><span class="sub">' + (on ? '접속 중' : ago(k.seen) + ' 접속') + '</span></span><span class="fb">' +
+        return '<li data-id="' + esc(id) + '"><button type="button" class="fprof" data-prof="' + esc(id) + '" title="' + (on ? '프로필 보기' : '접속하면 프로필을 볼 수 있어요') + '"' + (on ? '' : ' disabled') + '><span class="av">' + api.avatar(k.animal) + '</span><span class="fi"><b>' + esc(k.name) + '</b><span class="sub">' + (on ? '접속 중 · 프로필 보기' : ago(k.seen) + ' 접속') + '</span></span></button><span class="fb">' +
           (on ? '<button type="button" class="btn sm" data-nag="' + esc(id) + '">콕 독촉</button>' : '') +
           (on && peers.get(id).extra && peers.get(id).extra.room ? '<button type="button" class="btn sm" data-visit="' + esc(id) + '">방 구경</button>' : '') +
           (k.ig ? '<button type="button" class="btn sm" data-ig="' + esc(id) + '">인스타</button>' : '') +
@@ -559,6 +559,7 @@
           (!on && !k.ig && !k.tel ? '<span class="sub">연락처 없음</span>' : '') + '</span></li>';
       }).join('') : '<li class="empty">같은 초대 코드로 접속한 적 있는 친구가 여기 보여요.</li>';
       ul.querySelectorAll('[data-nag]').forEach((b) => b.addEventListener('click', () => sendNag(b.dataset.nag)));
+      ul.querySelectorAll('[data-prof]').forEach((b) => b.addEventListener('click', () => { const r = peers.get(b.dataset.prof); if (r && api.profile) api.profile(r); }));
       ul.querySelectorAll('[data-visit]').forEach((b) => b.addEventListener('click', () => visitRoom(peers.get(b.dataset.visit))));
       ul.querySelectorAll('[data-ig]').forEach((b) => b.addEventListener('click', () => {
         const k = known[b.dataset.ig]; const t = nagText() + ' - ' + me.name + ' (Edgebuds)';

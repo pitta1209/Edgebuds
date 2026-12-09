@@ -72,7 +72,7 @@
       render(); overlay();
     }
     function sell(key, n) {
-      const have = st.inv[key] || 0; n = Math.min(n, have); if (n <= 0) return;
+      const have = (st.inv[key] || 0) - (api.listedOf ? api.listedOf('c:' + key) : 0); n = Math.min(n, have); if (n <= 0) { api.toast('팔 수 있는 게 없어요 (장터에 올린 건 빼고)', 1800); return; }
       const gold = key.startsWith('g:'), k = gold ? key.slice(2) : key, got = sellPrice(k, gold) * n;
       st.inv[key] = have - n; if (!st.inv[key]) delete st.inv[key]; save();
       api.addHearts(got, (gold ? '황금 ' : '') + crop(k)[1] + ' ' + n + '개 판매'); api.sfx('pop'); render();
@@ -117,7 +117,7 @@
         const total = keys.reduce((a, k) => a + sellPrice(k.replace('g:', ''), k.startsWith('g:')) * st.inv[k], 0);
         h += '<section class="card"><header class="ch"><b>창고</b><span class="sub">전부 팔면 ' + total.toLocaleString() + '하트</span></header>';
         h += keys.length ? '<ul class="lst">' + keys.map((key) => { const g = key.startsWith('g:'), k = g ? key.slice(2) : key, c = crop(k), ch = change(k);
-          return '<li class="' + (g ? 'goldrow' : '') + '"><span class="ic' + (g ? ' gold' : '') + '">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + (g ? '황금 ' : '') + c[1] + ' ×' + st.inv[key] + '</span><b>' + sellPrice(k, g) + '♥ <em class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲' : '▼') + Math.abs(ch) + '%</em></b><button type="button" class="btn sm" data-sell="' + key + '">1개</button><button type="button" class="btn sm ghost" data-sellall="' + key + '">전부</button></li>'; }).join('') + '</ul>' : '<p class="empty">수확한 작물이 여기 모여요.</p>';
+          return '<li class="' + (g ? 'goldrow' : '') + '"><span class="ic' + (g ? ' gold' : '') + '">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + (g ? '황금 ' : '') + c[1] + ' ×' + st.inv[key] + '</span><b>' + sellPrice(k, g) + '♥ <em class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲' : '▼') + Math.abs(ch) + '%</em></b><button type="button" class="btn sm" data-sell="' + key + '">1개</button><button type="button" class="btn sm ghost" data-sellall="' + key + '">전부</button><button type="button" class="btn sm ghost" data-list="' + key + '">장터</button></li>'; }).join('') + '</ul>' : '<p class="empty">수확한 작물이 여기 모여요.</p>';
         h += '<p class="hint">작물 시세도 매일 ±10% 안에서 바뀌어요.</p></section>';
       } else {
         h += '<section class="card"><header class="ch"><b>작물 도감</b><span class="sub">비쌀수록 오래 걸려요</span></header><ul class="lst">' + CROPS.slice().reverse().map((c, r) => '<li><span class="ic">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + (r < 3 ? '<i class="crank">' + (r + 1) + '</i>' : '') + c[1] + '<br><span class="sub">' + dur(c[2]).replace(' 남음', '') + ' · 씨앗 ' + c[3] + '♥</span></span><b>' + sellPrice(c[0]) + '♥' + (c[6] ? '<br><span class="sub gold">황금 ' + sellPrice(c[0], true) + '♥</span>' : '') + '</b></li>').join('') + '</ul></section>';
@@ -132,6 +132,13 @@
       box.querySelectorAll('[data-buyplot]').forEach((b) => b.addEventListener('click', buyPlot));
       box.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', () => sell(b.dataset.sell, 1)));
       box.querySelectorAll('[data-sellall]').forEach((b) => b.addEventListener('click', () => sell(b.dataset.sellall, 9999)));
+      box.querySelectorAll('[data-list]').forEach((b) => b.addEventListener('click', () => {
+        const key = b.dataset.list, li = b.closest('li'), old = li.nextElementSibling; if (old && old.classList.contains('lform')) { old.remove(); return; }
+        const f = document.createElement('li'); f.className = 'lform';
+        f.innerHTML = '<label>개수 <input type="number" min="1" value="1" class="ln"></label><label>개당 <input type="number" min="1" value="' + sellPrice(key.replace('g:', ''), key.startsWith('g:')) + '" class="lp"></label><button type="button" class="btn sm primary">올리기</button>';
+        li.after(f);
+        f.querySelector('button').addEventListener('click', () => { if (api.listItem) api.listItem('c:' + key, Math.round(+f.querySelector('.ln').value), Math.round(+f.querySelector('.lp').value)); });
+      }));
     }
 
     // 친구가 물 주기
@@ -152,7 +159,17 @@
 
     setInterval(() => { tick(); overlay(); render(); }, 20000);
     setTimeout(() => { tick(); overlay(); }, 1500);
-    return { render, overlay, onEvent, waterFriend, onTab: (n) => { if (n === 'market') render(); }, readyCount: () => plotIds().filter((id) => ready(plot(id))).length };
+    const ck = (key) => { const g = key.startsWith('g:'), k = g ? key.slice(2) : key, c = crop(k); return c && (!g || c[6]) ? { g, k, c } : null; };
+    const api2 = {
+      cropOk: (key) => !!ck(key),
+      cropName: (key) => { const x = ck(key); return x ? (x.g ? '황금 ' : '') + x.c[1] : '?'; },
+      cropSvg: (key, px) => { const x = ck(key); return x ? '<span class="' + (x.g ? 'ic gold' : '') + '">' + S().sprite(x.c[5], S().FURNI_PAL, px || 2) + '</span>' : ''; },
+      have: (key) => st.inv[key] || 0,
+      take: (key, n) => { st.inv[key] = (st.inv[key] || 0) - n; if (st.inv[key] <= 0) delete st.inv[key]; save(); render(); },
+      give: (key, n) => { if (!ck(key)) return; st.inv[key] = (st.inv[key] || 0) + n; save(); render(); },
+      price: (key) => { const x = ck(key); return x ? sellPrice(x.k, x.g) : 0; }
+    };
+    return { ...api2, render, overlay, onEvent, waterFriend, onTab: (n) => { if (n === 'market') render(); }, readyCount: () => plotIds().filter((id) => ready(plot(id))).length };
   }
   root.EB_FARM = { init, CROPS, plotPrice };
 })(typeof window !== 'undefined' ? window : globalThis);

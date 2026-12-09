@@ -84,17 +84,19 @@
     const studyEnd = (r) => +((r.me ? me.extra : r.extra) || {}).study || 0;
     function deskTick() {
       const now = Date.now();
-      const st = all().filter((r) => r.walker && r.el && studyEnd(r) > now && r.walker.mode === 'ground');
-      if (st.length < 2) { deskChip.hidden = true; return; }
+      const studying = all().filter((r) => r.walker && r.el && studyEnd(r) > now);
+      const st = studying.filter((r) => r.walker.mode === 'ground' && !r.tripping && !r.el.classList.contains('trip'));
+      if (studying.length < 2) { deskChip.hidden = true; return; }
+      if (st.length) {
       st.sort((a, b) => a.walker.x - b.walker.x);
       const gap = Math.max(...st.map((r) => r.walker.width())) * 1.08;
       const cx = st.reduce((s, r) => s + r.walker.x, 0) / st.length;
       const left = Math.max(10, Math.min(window.innerWidth - gap * st.length - 10, cx - gap * (st.length - 1) / 2));
       st.forEach((r, i) => { const w = r.walker, tx = left + i * gap; w.x += (tx - w.x) * 0.3; if (Math.abs(tx - w.x) < 1) w.x = tx; });
-      const mine = studyEnd(me) > now ? studyEnd(me) : Math.min(...st.map(studyEnd));
+      }
+      const mine = studyEnd(me) > now ? studyEnd(me) : Math.min(...studying.map(studyEnd));
       const s = Math.max(0, Math.round((mine - now) / 1000));
-      deskChip.textContent = '같이 공부 ' + st.length + '명 · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-      deskChip.style.left = (left + gap * st.length / 2 - gap * 0.04) + 'px';
+      deskChip.textContent = '같이 공부 ' + studying.length + '명 · ' + Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
       deskChip.hidden = false;
     }
 

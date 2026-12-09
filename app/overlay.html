@@ -96,10 +96,11 @@
           <button type="button" class="btn sm" data-m="50">50분</button>
           <button type="button" class="btn sm" data-m="90">90분 <i class="tagc">엽서</i></button>
           <button type="button" class="btn sm" data-m="120">2시간 <i class="tagc">♥500</i></button>
+          <button type="button" class="btn sm" data-m="180">3시간 <i class="tagc">♥500</i></button>
         </div>
         <div id="focusCh" class="focusch" hidden></div>
         <button type="button" class="btn sm wide" id="studyBtn" aria-pressed="false">공부 그만하기</button>
-        <p class="hint">90분 이상이면 캐릭터가 <b>여행</b>을 떠났다가 엽서를 들고 와요. 2시간은 <b>완벽 집중 챌린지</b>: 채팅·사진·그림 쪽지를 안 보내고 끝내면 하트 500개, 희귀한 엽서가 더 잘 나와요.</p>
+        <p class="hint">90분 이상이면 캐릭터가 <b>여행</b>을 떠났다가 엽서를 들고 와요. <b>완벽 집중 챌린지</b>: 채팅·사진·그림 쪽지를 안 보내고 끝내면 하트 500개, 희귀 엽서도 잘 나와요. 하루 2번까지 (첫 번째 2시간, 두 번째 3시간).</p>
       </section>
       <section class="card">
         <header class="ch"><b>오늘 할 일</b><span class="sub" id="todoCount"></span></header>
@@ -228,9 +229,9 @@
     <!-- 친구 -->
     <div class="tabp" data-tab="friends" role="tabpanel" hidden>
       <section class="card">
-        <header class="ch"><b>친구들</b><span class="sub">콕 찌르기 · 방 구경</span></header>
+        <header class="ch"><b>친구들</b><span class="sub">이름을 누르면 프로필</span></header>
         <ul class="flist" id="friendList"></ul>
-        <div class="profrow"><span class="lab">프로필 보기</span><div class="chips2" id="profileBox"></div></div>
+        <div class="profrow"><span class="lab">프로필</span><div class="chips2" id="profileBox"></div></div>
       </section>
       <section class="card"><div id="weekBox" class="week"></div></section>
       <details class="card fold">
@@ -279,6 +280,7 @@
     <label class="switch"><input type="checkbox" id="eAway" role="switch"><span class="track" aria-hidden="true"></span>자리 비움으로 표시</label>
     <label class="switch"><input type="checkbox" id="eWeather" role="switch"><span class="track" aria-hidden="true"></span>날씨 연동 <span class="sub" id="weatherNow">(대략적인 위치 사용)</span></label>
     <label class="switch"><input type="checkbox" id="eSeason" role="switch"><span class="track" aria-hidden="true"></span>계절 장식</label>
+    <label class="switch"><input type="checkbox" id="eCalm" role="switch"><span class="track" aria-hidden="true"></span>배경 움직임 줄이기 <span class="sub">(컴퓨터가 느리거나 팬이 돌 때)</span></label>
     <label class="switch"><input type="checkbox" id="eSound" role="switch"><span class="track" aria-hidden="true"></span>효과음 (공부 중·조용 모드엔 꺼져요)</label>
     <label class="switch"><input type="checkbox" id="eRemind" role="switch"><span class="track" aria-hidden="true"></span>물·스트레칭 알림 (50분마다)</label>
     <h3 class="sec">그룹</h3>

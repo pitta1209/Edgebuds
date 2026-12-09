@@ -934,7 +934,7 @@ details.fold[open]>summary{margin-bottom:10px}
 .bragcard.r5{border-color:#ffb400;box-shadow:0 0 24px #ffd23f,var(--shadow)}
 .bragcard.r5 .bfish{background:linear-gradient(#ffe9a8,#ffb84a)}
 /* 여행 */
-.seg5{grid-template-columns:repeat(5,1fr);gap:4px}
+.seg5{grid-template-columns:repeat(3,1fr);gap:4px}
 .seg5 .btn{padding:0 2px;font-size:12px;flex-direction:column;line-height:1.1;height:42px}
 .seg5 .tagc{display:block;margin:0}
 .pal.trip .body{opacity:0;transition:opacity 1.2s}
@@ -1039,3 +1039,73 @@ details.fold[open]>summary{margin-bottom:10px}
 .dicegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .dc{display:flex;flex-direction:column;padding:8px;border-radius:10px;background:var(--paper2);font-size:12.5px}
 .dc.mine{background:#fff1c4}.dc span b{font-size:16px}
+.dnd .deskchip{display:none!important}
+.dndcard{width:340px}
+.dndcard .busyb{height:30px;padding:0 8px;border:1px solid var(--line2);border-radius:8px;background:#fff;font-size:12px;font-weight:700;white-space:nowrap;margin-left:2px}
+.dndcard .busyb:hover{background:var(--paper2)}
+.fprof{display:flex;align-items:center;gap:8px;flex:1;min-width:0;border:0;background:none;padding:2px 4px;border-radius:10px;text-align:left}
+.fprof:not([disabled]):hover{background:var(--paper2)}
+.fprof[disabled]{cursor:default;color:inherit}
+/* 배경 움직임 줄이기 */
+.calm .scene,.calm .scene *{animation:none!important}
+.calm .setfx{display:none}
+.calm .ground svg *{animation:none!important}
+/* 랜덤 상자 열기 2판 */
+.reveal2{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 50%,#2a1f52 0,#0e0820 70%);cursor:pointer}
+.reveal2.hint{background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--tc) 25%,#2a1f52) 0,#0e0820 70%)}
+.rv-stage{position:relative;width:320px;height:320px;display:grid;place-items:center}
+.rv-flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+.reveal2.t4.burst .rv-flash,.reveal2.t5.burst .rv-flash{animation:rvflash .7s ease-out}
+@keyframes rvflash{0%{opacity:0}15%{opacity:.9}100%{opacity:0}}
+.rv-rays{position:absolute;inset:-60px;border-radius:50%;background:repeating-conic-gradient(var(--tc) 0 8deg,transparent 8deg 22deg);opacity:0;transform:scale(.3);-webkit-mask-image:radial-gradient(circle,#000 20%,transparent 68%);mask-image:radial-gradient(circle,#000 20%,transparent 68%)}
+.reveal2.burst .rv-rays{opacity:.75;transform:scale(1);transition:transform .5s cubic-bezier(.2,1.4,.4,1),opacity .3s;animation:spinr 8s linear infinite}
+.reveal2.t5.burst .rv-rays{background:repeating-conic-gradient(#ff4fa3 0 6deg,transparent 6deg 15deg,#ffd23f 15deg 21deg,transparent 21deg 30deg,#3fd0ff 30deg 36deg,transparent 36deg 45deg)}
+.rv-glow{position:absolute;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#fff 0,transparent 70%);opacity:.15;transition:all .6s}
+.reveal2.hint .rv-glow{background:radial-gradient(circle,var(--tc) 0,transparent 70%);opacity:.6;transform:scale(1.4)}
+.reveal2.hint2 .rv-glow{opacity:.95;transform:scale(2.2)}
+.rv-box{position:relative;width:96px;height:84px;transform:translateY(-140%);opacity:0}
+.rv-box.in{animation:rvdrop .6s cubic-bezier(.3,1.5,.5,1) forwards}
+@keyframes rvdrop{0%{transform:translateY(-160%);opacity:0}60%{opacity:1}100%{transform:translateY(0);opacity:1}}
+.rv-box .base{position:absolute;left:4px;right:4px;bottom:0;height:56px;border-radius:6px;background:linear-gradient(#fff6 0,#fff6 100%) center/14px 100% no-repeat,var(--bc);box-shadow:inset 0 -8px 0 #0003}
+.rv-box .lid{position:absolute;left:0;right:0;top:6px;height:26px;border-radius:6px;background:linear-gradient(#fff8,#fff8) center/16px 100% no-repeat,var(--bc);filter:brightness(1.15);box-shadow:inset 0 -5px 0 #0002;z-index:2}
+.rv-box .lid::before,.rv-box .lid::after{content:"";position:absolute;top:-14px;width:22px;height:16px;border:5px solid #fff;border-radius:50% 50% 0 50%;opacity:.9}
+.rv-box .lid::before{left:22px;transform:rotate(-20deg)}.rv-box .lid::after{right:22px;transform:scaleX(-1) rotate(-20deg)}
+.rv-box.s1{animation:rvshake .22s ease-in-out infinite}
+.rv-box.s2{animation:rvshake .14s ease-in-out infinite;filter:drop-shadow(0 0 14px var(--tc))}
+.rv-box.s3{animation:rvshake2 .08s linear infinite;filter:drop-shadow(0 0 26px var(--tc)) brightness(1.2)}
+@keyframes rvshake{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg) translateY(-3px)}}
+@keyframes rvshake2{0%,100%{transform:rotate(-8deg) scale(1.06)}50%{transform:rotate(8deg) scale(1.1) translateY(-5px)}}
+.reveal2.burst .rv-box{animation:none;opacity:1}
+.reveal2.burst .rv-box .lid{transition:transform .5s cubic-bezier(.2,.8,.3,1),opacity .5s;transform:translateY(-120px) rotate(-35deg);opacity:0}
+.reveal2.burst .rv-box .base{transition:opacity .4s .15s;opacity:0}
+.rv-parts{position:absolute;left:50%;top:50%}
+.rv-parts .pt{position:absolute;width:8px;height:8px;border-radius:2px;background:var(--tc);opacity:0}
+.rv-parts .pt:nth-child(3n){background:#fff;width:5px;height:5px;border-radius:50%}
+.rv-parts .pt:nth-child(4n){background:var(--bc)}
+.reveal2.t5 .rv-parts .pt:nth-child(5n){background:#ff4fa3}.reveal2.t5 .rv-parts .pt:nth-child(5n+1){background:#3fd0ff}
+.reveal2.burst .rv-parts .pt{animation:rvpt .9s cubic-bezier(.1,.8,.3,1) var(--d) forwards}
+@keyframes rvpt{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r))}}
+.rv-card{position:absolute;display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 24px 20px;border-radius:18px;background:#fff;min-width:230px;text-align:center;opacity:0;transform:scale(.3) rotate(-8deg);pointer-events:none;box-shadow:0 0 0 3px var(--tc),0 0 40px var(--tc)}
+.reveal2.done .rv-card{opacity:1;transform:none;pointer-events:auto;transition:transform .45s cubic-bezier(.2,1.6,.4,1),opacity .2s}
+.rv-card .tg{padding:2px 12px;border-radius:9px;color:#fff;background:var(--tc);font-size:12px;font-weight:800}
+.reveal2.t5 .rv-card .tg{background:linear-gradient(90deg,#ff4fa3,#a855f7,#3b82f6,#3fd0a0,#ffd23f);background-size:200% 100%;animation:rainbowbg 3s linear infinite}
+.rv-card .pv{min-height:64px;display:grid;place-items:center}
+.rv-card .pv svg{display:block}
+.rv-card .aura.demo.big{width:80px;height:22px}
+.rv-card .skinpv svg{width:56px;height:56px}
+.rv-card b{font-size:18px}
+.rv-skip{position:absolute;bottom:40px;color:#ffffff88;font-size:12px;margin:0}
+.reveal2.done .rv-skip{display:none}
+.rv-box.s1,.rv-box.s2,.rv-box.s3{opacity:1}
+/* 오른쪽 위 상태판 + 여행 중 이름표 숨기기 */
+.pal.trip .nm,.pal.trip .sign{display:none}
+.statusstack{position:fixed;top:10px;right:12px;z-index:9;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none;opacity:.72;transition:opacity .3s}
+.statusstack .deskchip{position:static;translate:none;left:auto!important;bottom:auto;padding:3px 9px;border-width:1px;border-color:rgba(43,38,34,.25);background:rgba(255,255,255,.82);font-size:11.5px;box-shadow:none}
+.tripbar{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding:6px 9px;border-radius:10px;background:rgba(255,255,255,.78);border:1px solid rgba(43,38,34,.18);font-size:11.5px;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.tripbar[hidden]{display:none}
+.tripbar>b{font-size:10.5px;color:var(--muted);letter-spacing:.02em}
+.tripbar .tr{display:flex;align-items:center;gap:5px;font-weight:700}
+.tripbar .tr .av{display:flex}.tripbar .tr .av svg{width:15px;height:15px}
+.tripbar .tr em{font-style:normal;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.dnd .statusstack{display:none}
+.rv-card .pv:has(.aura){background:#2a1f52;border-radius:12px;padding:14px 22px}
