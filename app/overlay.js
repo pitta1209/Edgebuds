@@ -310,6 +310,7 @@
     try { img = await shrinkImage(file); } catch (e) { game.toast(e.message, 1800); return; }
     const mid = N.newId();
     room.emit({ t: 'photo', mid, img, name: me.name, animal: me.animal });
+    if (extras) extras.breakFocus('사진을 보내서');
     pushHist({ mid, from: me.id, name: me.name, animal: me.animal, text: '(사진)', img, ts: Date.now() });
     ACH.bump('msg');
   }
@@ -430,8 +431,14 @@
       case 'pet': case 'hug': case 'poke': case 'emote':
         if (extras) extras.onEvent(ev);
         break;
-      case 'buy': case 'sold':
+      case 'buy': case 'sold': case 'fishbrag': case 'fishwow':
         if (market) market.onEvent(ev);
+        break;
+      case 'water': case 'goldcrop':
+        if (api.farm) api.farm.onEvent(ev);
+        break;
+      case 'postcard':
+        if (api.trip) api.trip.onEvent(ev);
         break;
       case 'boxwin': {
         const r = peers.get(ev.from);
@@ -644,6 +651,7 @@
     pushHist({ mid, from: me.id, name: me.name, animal: me.animal, text, ts: Date.now() });
     bubble(me, esc(text), msgMs(text));
     room.emit({ t: 'msg', mid, text, name: me.name, animal: me.animal });
+    if (extras) extras.breakFocus('채팅을 보내서');
     ACH.bump('msg');
     inp.value = '';
   });
@@ -708,7 +716,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile'));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard'));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
@@ -817,7 +825,7 @@
   renderDock();
   const api = {
     me, peers, $, load, store, esc, sysLog, bubble, avatar, animateThrow,
-    emit: (ev) => { if (room && connected) { room.emit(ev); if (grow) grow.onEmit(ev); } },
+    emit: (ev) => { if (room && connected) { room.emit(ev); if (grow) grow.onEmit(ev); if (extras && (ev.t === 'doodle' || ev.t === 'fishbrag')) extras.breakFocus(ev.t === 'doodle' ? '그림 쪽지를 보내서' : '물고기를 자랑해서'); } },
     bond: (id, n) => grow && grow.bond(id, n),
     season: () => (daily ? daily.season() : null),
     grantFurni: (k) => extras2 && extras2.grantFurni(k),
@@ -843,6 +851,10 @@
     grantAura: (k) => deco && deco.grantAura(k),
     bondLv: (id) => (grow ? grow.bondLv(id) : 0),
     addFish: (i) => market && market.addFish(i, 1),
+    furniIds: (k) => (extras2 ? extras2.furniIds(k) : []),
+    placeFurni: (k) => extras2 && extras2.placeFurni(k),
+    studying: () => !!(extras && extras.studying),
+    onFloor: () => api.farm && api.farm.overlay(),
     setExtra: (o) => {
       const ex = me.extra || (me.extra = {});
       let ch = false;
@@ -870,24 +882,27 @@
   deco = window.EB_DECO.init(api);
   extras2.refreshRoom();
   market = window.EB_MARKET.init(api);
-  $('doodToggle').addEventListener('click', () => { const w = $('doodWrap'); w.hidden = !w.hidden; $('doodToggle').setAttribute('aria-expanded', String(!w.hidden)); $('doodToggle').textContent = w.hidden ? '그림 쪽지 그리기' : '그림 쪽지 닫기'; if (!w.hidden) extras2.onTab('doodle'); });
+  const travel = window.EB_TRAVEL.init(api); api.trip = travel;
+  const farm = window.EB_FARM.init(api); api.farm = farm; farm.overlay();
+  $('doodToggle').addEventListener('click', () => { const w = $('doodWrap'); w.hidden = !w.hidden; $('doodToggle').setAttribute('aria-expanded', String(!w.hidden)); $('doodToggle').setAttribute('aria-pressed', String(!w.hidden)); if (!w.hidden) extras2.onTab('doodle'); });
   games2 = window.EB_GAMES2.init(api);
   // 패널 탭
   const tabBtns = Array.from(document.querySelectorAll('.tabs [data-tab]'));
   function showTab(name) {
     tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
     document.querySelectorAll('.tabp').forEach((p) => { p.hidden = p.dataset.tab !== name; });
-    extras2.onTab(name);
-    extras3.onTab(name);
-    grow.onTab(name);
-    daily.onTab(name);
-    deco.onTab(name);
-    market.onTab(name);
+    (name === 'deco' ? ['deco', 'room'] : [name]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); });
     if (name === 'deco') extras.renderShop();
     if (name === 'todo') renderFocus();
     if (name === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }
   }
   tabBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.querySelectorAll('.tabp > .subtabs').forEach((st) => st.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sub]'); if (!b) return;
+    st.querySelectorAll('[data-sub]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    st.parentElement.querySelectorAll(':scope > .subp').forEach((p) => { p.hidden = p.dataset.sub !== b.dataset.sub; });
+    st.parentElement.scrollTop = 0;
+  }));
   $('giftSend').addEventListener('click', () => extras2.sendGift());
   extras.renderStudyBtn();
   renderLog();

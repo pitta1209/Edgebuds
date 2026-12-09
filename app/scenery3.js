@@ -81,7 +81,7 @@
     const H = 120, Hpx = 270, W = unitsFor(Wpx, H, Hpx), c = canvas(W, H, 41), R = c.R, cx = Math.floor(W / 2);
     const wl = H - 15, LW = 112, n1 = noise(5), n2 = noise(9), n3 = noise(13);
     c.grad('wt3sky', [[0, '#120e3a', 0], [0.28, '#2a1f6a', 0.4], [0.58, '#5a3a9a', 0.6], [0.8, '#c46aa8', 0.62], [1, '#ffb8c8', 0.7]]);
-    [[0.18, 24, 42, '#7a4ad8'], [0.8, 18, 48, '#2aa8b8'], [0.5, 8, 60, '#c44a9a'], [0.35, 40, 30, '#3a6ad8']].forEach(([fx, y, r, col]) => c.glow(Math.round(W * fx), y, r, col, 0.32, 7));
+    [[0.18, 24, 42, '#7a4ad8'], [0.8, 18, 48, '#2aa8b8'], [0.5, 8, 60, '#c44a9a'], [0.35, 40, 30, '#3a6ad8']].forEach(([fx, y, r, col]) => c.glow(Math.round(W * fx), y, r, col, 0.16, 7));
     for (let i = 0; i < W / 2; i++) c.r(Math.floor(R() * W), Math.floor(R() * 74), 1, 1, ['#ffffff', '#fff3c0', '#c8f4ff', '#ffd6f0'][i % 4], i % 4 ? 'tw' + (i % 3) : '');
     for (let i = 0; i < 7; i++) { const x = Math.floor(R() * W), y = 4 + Math.floor(R() * 44); c.r(x - 1, y, 3, 1, '#ffffff', 'tw' + (i % 3)); c.r(x, y - 1, 1, 3, '#ffffff', 'tw' + (i % 3)); }
     // 두 개의 달
@@ -97,24 +97,45 @@
     c.add('</g>');
     // 별똥별
     c.add('<g shape-rendering="auto">'); for (let i = 0; i < 3; i++) { const sx = Math.floor(W * (0.2 + 0.3 * i)), sy = 4 + i * 5; c.add('<g class="wt-shoot s' + i + '"><line x1="' + sx + '" y1="' + sy + '" x2="' + (sx + 16) + '" y2="' + (sy - 6) + '" stroke="#ffffff" stroke-width=".7" stroke-linecap="round"/><circle cx="' + sx + '" cy="' + sy + '" r="1" fill="#fff"/></g>'); } c.add('</g>');
-    // 하늘을 헤엄치는 빛의 고래
-    c.add('<g shape-rendering="auto" opacity=".8"><animateTransform attributeName="transform" type="translate" values="-50 30;' + (W * 0.5) + ' 22;' + (W + 50) + ' 30" dur="140s" repeatCount="indefinite"/><g class="whale">' +
-      '<g filter="url(#gb2)"><ellipse cx="0" cy="0" rx="17" ry="6" fill="#8fe8ff" opacity=".45"/></g>' +
-      '<path d="M-16 0 Q-6 -6 8 -4 Q16 -2 17 1 Q10 5 -4 4 Q-12 3 -16 0Z" fill="#c8f6ff"/><path d="M-6 3 Q4 6 14 2 Q8 5 -4 4Z" fill="#ffffff"/>' +
-      '<path d="M-16 0 L-24 -5 L-21 0 L-24 4Z" fill="#a8eeff"/><path d="M2 3 L-2 8 L5 4Z" fill="#a8eeff"/><circle cx="12" cy="-1" r=".8" fill="#2a1f6a"/>' +
-      '<circle cx="-4" cy="-3" r=".6" fill="#fff6c0" class="tw0"/><circle cx="4" cy="-4" r=".5" fill="#fff6c0" class="tw1"/><circle cx="-10" cy="-1" r=".5" fill="#ffd6f0" class="tw2"/>' +
-      '<circle cx="-26" cy="-1" r=".6" fill="#ffffff" class="tw1"/><circle cx="-31" cy="2" r=".4" fill="#ffffff" class="tw0"/><circle cx="-36" cy="0" r=".3" fill="#ffffff" class="tw2"/></g></g>');
+    // 하늘을 헤엄치는 빛의 고래 (엄마와 아기)
+    c.add('<defs><g id="wtwhale">' +
+      '<g filter="url(#gb4)"><ellipse cx="0" cy="0" rx="32" ry="11" fill="#8fe8ff" opacity=".35"/></g>' +
+      '<g><animateTransform attributeName="transform" type="rotate" values="-9 -24 0;11 -24 0;-9 -24 0" dur="3.2s" repeatCount="indefinite"/><path d="M-24 0 L-30 -2 Q-36 -9 -41 -8 Q-35 -3 -33 0 Q-35 3 -41 8 Q-36 9 -30 2Z" fill="#7ad0f0"/><path d="M-33 0 Q-37 -6 -40 -7 M-33 0 Q-37 6 -40 7" stroke="#d8f8ff" stroke-width=".5" fill="none"/></g>' +
+      '<path d="M-24 0 Q-14 -9 6 -8 Q20 -7 26 -1 Q24 4 14 6 Q-2 8 -16 4 Q-22 2 -24 0Z" fill="#a8e8fa"/>' +
+      '<path d="M-22 -1 Q-12 -8 6 -8 Q20 -7 26 -1 Q14 -4 0 -3.5 Q-12 -3 -22 -1Z" fill="#6cc4e8"/>' +
+      '<path d="M-14 4 Q0 9 16 5 Q22 3 25 0 Q16 3 4 3.2 Q-6 3.4 -14 4Z" fill="#f2fdff"/>' +
+      [0, 4, 8, 12].map((g) => '<path d="M' + (g - 2) + ' ' + (4.4 - g * 0.05) + ' L' + (g + 2) + ' ' + (6 - g * 0.08) + '" stroke="#b8e4f2" stroke-width=".45"/>').join('') +
+      '<path d="M26 -1 Q20 1.2 12 1.3" stroke="#4a9ac8" stroke-width=".45" fill="none"/>' +
+      '<circle cx="17" cy="-2" r="1.1" fill="#1a1440"/><circle cx="17.4" cy="-2.4" r=".4" fill="#ffffff"/>' +
+      '<polyline points="-16,-4 -9,-6.4 -2,-6.8 5,-6.6 11,-5.4" stroke="#ffffff" stroke-width=".3" fill="none" opacity=".55"/>' +
+      [[-16, -4, 0.8], [-9, -6.4, 0.6], [-2, -6.8, 0.9], [5, -6.6, 0.6], [11, -5.4, 0.7], [-6, -2, 0.5], [2, -1.5, 0.5], [-12, 0, 0.45]].map(([x, y, r], k) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + (k % 3 ? '#ffffff' : '#fff3a8') + '" class="tw' + (k % 3) + '"/>').join('') +
+      '<g><animateTransform attributeName="transform" type="rotate" values="-12 4 3;18 4 3;-12 4 3" dur="3.2s" repeatCount="indefinite"/><path d="M4 3 Q1 9 -6 11 Q0 8 6 4Z" fill="#6cc4e8"/></g>' +
+      '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="2.4s" repeatCount="indefinite"/><circle cx="21" cy="-9" r=".6" fill="#e0fbff" opacity=".8"/><circle cx="20" cy="-12" r=".5" fill="#e0fbff" opacity=".6"/><circle cx="22" cy="-14" r=".4" fill="#e0fbff" opacity=".4"/></g>' +
+      [[-46, -1, 0.7], [-52, 2, 0.5], [-57, -2, 0.45], [-62, 1, 0.35], [-68, -1, 0.3], [-74, 1, 0.25]].map(([x, y, r], k) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + ['#ffffff', '#fff3a8', '#c8fff4'][k % 3] + '" class="tw' + (k % 3) + '"/>').join('') +
+      '</g></defs>');
+    c.add('<g shape-rendering="auto"><animateTransform attributeName="transform" type="translate" values="-90 30;' + (W * 0.5) + ' 20;' + (W + 90) + ' 30" dur="150s" repeatCount="indefinite"/><g class="whale"><use href="#wtwhale" opacity=".88"/><g transform="translate(-58 9) scale(.45)"><g class="bob2"><use href="#wtwhale"/></g></g></g></g>');
     // 먼 산 (반복 없는 능선) 과 안개
-    land(c, (x) => 70 + n1(x) * 18, ['#6a5aa8', '#4f428c'], null, null, 'atmo');
-    for (let i = 0; i < 4; i++) { const x = Math.floor(W * (0.08 + i * 0.27 + R() * 0.06)); if (Math.abs(x - cx) < 70) continue; const y = Math.round(70 + n1(x) * 18); c.add('<g class="fall atmo">'); for (let yy = y; yy < y + 14; yy += 2) c.r(x, yy, 1, 1, '#c8f4ff'); c.add('</g>'); }
+    land(c, (x) => 70 + n1(x) * 18, ['#6a5aa8', '#4f428c'], null, null, 'atmo far');
+    for (let i = 0; i < 4; i++) { const x = Math.floor(W * (0.08 + i * 0.27 + R() * 0.06)); if (Math.abs(x - cx) < 70) continue; const y = Math.round(70 + n1(x) * 18); c.add('<g class="fall3 atmo">'); for (let yy = y; yy < y + 16; yy += 3) { c.r(x, yy, 1, 2, '#e0fbff'); c.r(x + 1, yy + 1, 1, 2, '#a8e8ff'); } c.add('</g>'); c.glow(x, y + 16, 3, '#e0fbff', 0.5, 2); }
     haze(c, 80, 8, '#d8c8ff', 0.35);
-    land(c, (x) => 86 + n2(x) * 10, ['#4a5aa0', '#33407a'], null, null, 'atmo');
+    land(c, (x) => 86 + n2(x) * 10, ['#4a5aa0', '#33407a'], null, null, 'atmo far');
     haze(c, 92, 6, '#ffd6ec', 0.3);
     // 호수
     const sh = (x) => { const d = Math.abs(x - cx) - LW; return d < 0 ? H + 6 : wl - Math.min(1, d / 24) * (8 + n3(x) * 6) - 1; };
     c.r(0, wl, W, H - wl, '#2e2a74'); c.r(0, wl, W, 1, '#c8f4ff');
     for (let y = wl + 2; y < H; y += 2) for (let x = (y * 7) % 11; x < W; x += 9 + ((x * 5 + y) % 13)) c.r(x, y, 2 + (x % 3), 1, y < wl + 6 ? '#8fe8ff' : '#5a5aa8', 'shim');
     c.glow(cx, wl + 6, 50, '#7ef0d8', 0.35, 7);
+    // 폭포: 여러 줄기, 위쪽 물거품, 아래 물보라와 튀는 물방울
+    const wfall = (x, y0, y1, w) => {
+      if (y1 - y0 < 3) return;
+      c.add('<rect class="atmo" x="' + x + '" y="' + y0 + '" width="' + w + '" height="' + (y1 - y0) + '" fill="#b8f0ff" opacity=".45"/>');
+      for (let i = 0; i < w; i++) { c.add('<g class="fall3 f' + (i % 3) + '">'); for (let yy = y0 - 3 + (i % 3); yy < y1; yy += 3) c.r(x + i, Math.max(y0, yy), 1, 2, ['#ffffff', '#d8f8ff', '#9ee4f8'][(i + yy) % 3]); c.add('</g>'); }
+      c.r(x - 1, y0, w + 2, 1, '#ffffff'); c.r(x - 1, y0 + 1, 1, 1, '#d8f8ff'); c.r(x + w, y0 + 1, 1, 1, '#d8f8ff');
+      c.glow(x + w / 2, y1 - 1, w + 4, '#e0fbff', 0.75, 4);
+      c.ell(x + w / 2, y1, w / 2 + 3, 1.4, '#f0fdff');
+      c.add('<g shape-rendering="auto">'); for (let i = 0; i < 5; i++) { const sx = x + w / 2 + (i - 2) * 1.6; c.add('<circle cx="' + sx.toFixed(1) + '" cy="' + y1 + '" r=".45" fill="#ffffff" opacity="0"><animate attributeName="cy" values="' + y1 + ';' + (y1 - 3 - (i % 3)) + ';' + y1 + '" dur="' + (0.8 + i * 0.13).toFixed(2) + 's" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="' + (0.8 + i * 0.13).toFixed(2) + 's" repeatCount="indefinite"/></circle>'); } c.add('</g>');
+      c.add('<g class="atmo mist2" filter="url(#gb2)" shape-rendering="auto"><ellipse cx="' + (x + w / 2) + '" cy="' + (y1 - 2) + '" rx="' + (w + 3) + '" ry="2.5" fill="#ffffff" opacity=".35"/></g>');
+    };
     // 떠 있는 섬 (아래로 빛 폭포)
     const isle = (x, y, w, fall, seed) => {
       const r2 = rng(seed);
@@ -123,7 +144,7 @@
       c.r(x - w, y - 1, w * 2, 1, '#7ef0b8');
       const tx = x - Math.round(w * 0.35); c.r(tx, y - 7, 1, 7, '#8a78c8'); c.blob(tx, y - 9, 4, 3, seed, '#4fd8b8', 0.3); c.blob(tx - 1, y - 10, 2, 1.5, seed + 1, '#aefcf0', 0.3); c.r(tx + 1, y - 10, 1, 1, '#ffffff', 'tw1');
       c.r(x + 2, y - 4, 2, 4, '#c9a6ff'); c.r(x + 2, y - 5, 1, 1, '#ffffff'); c.glow(x + 3, y - 3, 4, '#c9a6ff', 0.7, 2);
-      if (fall) { const fx = x + Math.round(w * 0.45), to = Math.min(wl, sh(fx)); c.add('<g class="fall">'); for (let yy = y + 1; yy < to; yy += 2) c.r(fx, yy, 2, 1, yy % 4 ? '#c8f4ff' : '#ffffff'); c.add('</g>'); c.glow(fx + 1, to - 1, 5, '#e0fbff', 0.8, 2); }
+      if (fall) { const fx = x + Math.round(w * 0.4), to = Math.min(wl, sh(fx + 1)); wfall(fx, y + 1, to, 3); }
     };
     c.add('<g class="float0">'); isle(cx - LW + 4, 52, 11, true, 3); c.add('</g>');
     c.add('<g class="float1">'); isle(cx + LW - 2, 44, 13, true, 7); c.add('</g>');
@@ -175,6 +196,10 @@
     [[52, 14, 10, '#c8fff4'], [38, 10, 7, '#fff3a8'], [62, 18, 14, '#ffd1ea'], [30, 7, 6, '#ffffff']].forEach(([rx, ry, dur, col], k) => { const oy = crY + 14 + k * 7, path = 'M' + (cx - rx) + ' ' + oy + ' a' + rx + ' ' + ry + ' 0 1 0 ' + (2 * rx) + ' 0 a' + rx + ' ' + ry + ' 0 1 0 ' + (-2 * rx) + ' 0'; for (let j = 0; j < 2; j++) c.add('<circle r="' + (2.4 - j * 0.7) + '" fill="' + col + '"><animateMotion dur="' + dur + 's" begin="-' + (j * dur / 2 + k) + 's" repeatCount="indefinite" path="' + path + '"/></circle>'); });
     for (let i = 0; i < 8; i++) { const d = 'M' + cx + ' ' + wl + ' C' + (cx - 20) + ' ' + (wl - 16) + ' ' + (cx + 20) + ' ' + (wl - 34) + ' ' + (cx - 6) + ' ' + (wl - 50) + ' S' + (cx + 12) + ' ' + (crY + 4) + ' ' + (cx + (i % 2 ? 40 : -40)) + ' ' + (crY - 18); c.add('<circle r="1.3" fill="' + ['#fff3a8', '#c8fff4', '#ffffff'][i % 3] + '" opacity="0"><animateMotion dur="7s" begin="' + (i * 0.85) + 's" repeatCount="indefinite" path="' + d + '"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.8;1" dur="7s" begin="' + (i * 0.85) + 's" repeatCount="indefinite"/></circle>'); }
     c.add('</g>');
+    // 호수 위 연잎과 등불 배, 왕관 둘레의 빛나비
+    for (let i = 0; i < 14; i++) { const side = i % 2 ? 1 : -1, lx = cx + side * (30 + Math.floor(R() * (LW - 36))), ly = wl + 3 + Math.floor(R() * 8); c.ell(lx, ly, 3, 1, '#2f8a6a'); c.r(lx - 1, ly - 1, 2, 1, '#4fb89a'); if (i % 3 === 0) { c.r(lx, ly - 2, 1, 1, i % 2 ? '#ffe08a' : '#ff9cc4'); c.glow(lx, ly - 2, 3, '#ff9cc4', 0.6, 2); } }
+    c.add('<g><animateTransform attributeName="transform" type="translate" values="0 0;' + (LW - 40) + ' 1;0 0" dur="60s" repeatCount="indefinite"/><g class="bob2">'); { const bx = cx - LW + 20, byy = wl + 6; c.r(bx - 5, byy, 10, 2, '#8a6a4a'); c.r(bx - 6, byy - 1, 1, 1, '#8a6a4a'); c.r(bx + 5, byy - 1, 1, 1, '#8a6a4a'); c.r(bx, byy - 6, 1, 6, '#5a4a3a'); c.r(bx - 1, byy - 8, 3, 3, '#ffe08a'); c.glow(bx, byy - 7, 6, '#ffe08a', 0.8, 2); c.ell(bx, byy + 4, 6, 1, '#ffe08a'); } c.add('</g></g>');
+    c.add('<g shape-rendering="auto">'); for (let i = 0; i < 6; i++) { const p = 'M' + (cx - 70 + i * 26) + ' ' + (crY + 30 - (i % 3) * 8) + ' c10 -10 20 10 30 0 s20 -14 -10 -6 s-24 8 -20 6'; c.add('<g><animateMotion dur="' + (9 + i * 2) + 's" repeatCount="indefinite" path="' + p + '"/><path d="M0 0 L-2 -2 L-2 1Z M0 0 L2 -2 L2 1Z" fill="' + ['#ffd1ea', '#c8fff4', '#ffe08a'][i % 3] + '"><animate attributeName="d" values="M0 0 L-2 -2 L-2 1Z M0 0 L2 -2 L2 1Z;M0 0 L-1 -2 L-1 1Z M0 0 L1 -2 L1 1Z;M0 0 L-2 -2 L-2 1Z M0 0 L2 -2 L2 1Z" dur=".4s" repeatCount="indefinite"/></path><circle r="2" fill="#ffffff" opacity=".25"/></g>'); } c.add('</g>');
     // 마법진과 물결
     c.add('<g class="atmo" shape-rendering="auto" filter="url(#gb2)" opacity=".8"><g class="wt-rune" style="transform-origin:' + cx + 'px ' + (wl + 4) + 'px"><ellipse cx="' + cx + '" cy="' + (wl + 4) + '" rx="44" ry="3.6" fill="none" stroke="#aefcf0" stroke-width=".7" stroke-dasharray="4 2 1 2"/><ellipse cx="' + cx + '" cy="' + (wl + 4) + '" rx="30" ry="2.4" fill="none" stroke="#ffe08a" stroke-width=".5" stroke-dasharray="1 3"/></g></g>');
     for (let i = 0; i < 6; i++) c.add('<ellipse class="wt-rip r' + (i % 5) + '" cx="' + (cx - 60 + i * 24 + Math.floor(R() * 6)) + '" cy="' + (wl + 4 + (i % 3) * 3) + '" rx="6" ry="1" fill="none" stroke="#ffffff" stroke-width=".4" shape-rendering="auto"/>');
@@ -183,13 +208,47 @@
       [26, (c, x, y, R, k) => { const cols = k % 2 ? ['#c9a6ff', '#7a5ad8', '#f0e6ff'] : ['#7ef0ff', '#3a98c8', '#e0fcff']; c.glow(x, y - 8, 15, cols[0], 0.5, 4); [[-9, 10, 3], [-4, 19, 4], [3, 14, 3], [9, 8, 2], [0, 7, 2]].forEach(([dx, h, w]) => { poly(c, [[x + dx - w, y + 1], [x + dx - w, y - h + w], [x + dx, y - h], [x + dx + w, y - h + w], [x + dx + w, y + 1]], cols[1]); poly(c, [[x + dx - w, y + 1], [x + dx - w, y - h + w], [x + dx, y - h], [x + dx, y + 1]], cols[0]); c.r(x + dx - 1, y - h + w, 1, Math.max(1, h - w - 3), cols[2]); }); c.r(x - 4, y - 21, 1, 1, '#ffffff', 'tw2'); c.r(x + 3, y - 16, 1, 1, '#ffffff', 'tw0'); }],
       [30, (c, x, y, R, k) => { [[-8, 14, 7, '#ff6fae'], [3, 20, 9, '#c96ad8'], [11, 9, 5, '#4fd8b8']].forEach(([dx, h, r, col], i) => { const cc = k % 2 ? ['#4fd8b8', '#ff6fae', '#c96ad8'][i] : col; c.r(x + dx - 1, y - h, 3, h, '#e8e0f6'); c.r(x + dx - 1, y - h, 1, h, '#ffffff'); c.ell(x + dx, y - h, r, Math.max(2, r * 0.55), cc); c.ell(x + dx - 1, y - h - 1, r * 0.6, Math.max(1, r * 0.3), '#ffffff', ''); for (let s = 0; s < r; s += 3) c.r(x + dx - r + 2 + s, y - h - 1 + (s % 2), 1, 1, '#fff6c8', 'tw' + (s % 3)); c.glow(x + dx, y - h, r + 3, cc, 0.55, 4); }); }],
       [34, (c, x, y, R, k) => { const st = ['#8a84a8', '#6a6488', '#b0aac8']; c.r(x - 14, y - 26, 6, 26, st[0]); c.r(x + 8, y - 26, 6, 26, st[0]); c.r(x - 14, y - 26, 1, 26, st[2]); c.r(x + 8, y - 26, 1, 26, st[2]); for (let yy = y - 24; yy < y; yy += 5) { c.r(x - 14, yy, 6, 1, st[1]); c.r(x + 8, yy, 6, 1, st[1]); } c.shape(x - 15, x + 15, y - 36, y - 24, (xx, yy) => { const d = Math.hypot(xx - x, (yy - (y - 24)) * 1.3); return d <= 15 && d >= 9; }, st[0]); c.r(x - 16, y - 27, 32, 2, st[1]); c.add('<g class="wt-rune2" shape-rendering="auto" style="transform-origin:' + x + 'px ' + (y - 14) + 'px"><circle cx="' + x + '" cy="' + (y - 14) + '" r="6" fill="none" stroke="#7ef0ff" stroke-width=".7" stroke-dasharray="2 1.5"/><circle cx="' + x + '" cy="' + (y - 14) + '" r="3" fill="none" stroke="#ffe08a" stroke-width=".5"/></g>'); c.glow(x, y - 14, 9, '#7ef0ff', 0.6, 4); for (let i = 0; i < 16; i++) c.r(x - 14 + Math.floor(R() * 28), y - 30 + Math.floor(R() * 26), 1, 2, i % 4 ? '#3f9a6a' : '#ff9cc4'); }],
-      [36, (c, x, y, R, k) => { const top = y - 30; for (let yy = top; yy < y; yy++) { const ww = 16 + Math.round(Math.sin(yy * 0.7) * 1.5); c.r(x - ww, yy, ww * 2, 1, (yy * 3) % 7 < 2 ? '#4f468a' : '#5f58a0'); } c.r(x - 16, top, 32, 2, '#3f9a8a'); c.r(x - 15, top - 1, 30, 1, '#7ef0b8'); pine(c, x + 9, top, 8, R, ['#4a3a6a', '#2f7a72', '#5ac8a0']); c.add('<g class="fall">'); for (let yy = top + 1; yy < y + 1; yy += 2) c.r(x - 4, yy, 5, 1, yy % 4 ? '#c8f4ff' : '#ffffff'); c.add('</g>'); c.ell(x - 2, y + 1, 10, 2, '#8fe8ff'); c.glow(x - 2, y - 1, 9, '#e0fbff', 0.7, 4); }],
+      [36, (c, x, y, R, k) => { const top = y - 30; for (let yy = top; yy < y; yy++) { const ww = 16 + Math.round(Math.sin(yy * 0.7) * 1.5); c.r(x - ww, yy, ww * 2, 1, (yy * 3) % 7 < 2 ? '#4f468a' : '#5f58a0'); } c.r(x - 16, top, 32, 2, '#3f9a8a'); c.r(x - 15, top - 1, 30, 1, '#7ef0b8'); pine(c, x + 9, top, 8, R, ['#4a3a6a', '#2f7a72', '#5ac8a0']); c.ell(x - 2, y + 1, 11, 2, '#8fe8ff'); wfall(x - 5, top + 1, y + 1, 6); for (let i = 0; i < 4; i++) c.r(x - 6 + (i % 2) * 8, top + 3 + i * 6, 1, 3, '#3f9a8a'); }],
       [28, (c, x, y, R, k) => { const deer = (dx, big) => { const col = '#eafcff'; c.r(x + dx, y - 7, 9, 4, col); c.r(x + dx + 8, y - 11, 3, 5, col); c.r(x + dx + 10, y - 9, 2, 1, col); [0, 2, 6, 8].forEach((l) => c.r(x + dx + l, y - 3, 1, 3, col)); c.r(x + dx - 1, y - 7, 1, 2, col); if (big) { c.r(x + dx + 8, y - 15, 1, 4, col); c.r(x + dx + 10, y - 15, 1, 4, col); c.r(x + dx + 7, y - 14, 1, 1, col); c.r(x + dx + 11, y - 14, 1, 1, col); } c.glow(x + dx + 5, y - 7, 9, '#aefcf0', 0.6, 4); }; c.add('<g class="bob2">'); deer(-12, true); c.add('</g><g class="bob2 d2">'); deer(2, false); c.add('</g>'); for (let i = 0; i < 6; i++) c.r(x - 12 + Math.floor(R() * 24), y - 14 - Math.floor(R() * 10), 1, 1, '#fff6c8', 'tw' + (i % 3)); }],
       [30, (c, x, y, R, k) => { c.r(x - 1, y - 22, 3, 22, '#6a58a8'); c.r(x - 1, y - 22, 1, 22, '#a090e0'); c.blob(x, y - 24, 12, 6, x, '#1f5e72', 0.2); c.blob(x - 2, y - 26, 8, 3, x + 1, '#33a092', 0.25); c.add('<g class="sway" style="transform-origin:' + x + 'px ' + (y - 24) + 'px">'); for (let i = 0; i < 18; i++) { const dx = -12 + Math.floor(R() * 25), l = 8 + Math.floor(R() * 14); for (let j = 0; j < l; j++) c.r(x + dx, y - 22 + j, 1, 1, j % 3 ? '#4fd8b8' : '#2f8a80'); c.r(x + dx, y - 22 + l, 1, 1, k % 2 ? '#ffe08a' : '#aefcf0', 'tw' + (i % 3)); } c.add('</g>'); c.glow(x, y - 14, 14, '#4fd8b8', 0.3, 4); }],
       [34, (c, x, y, R, k) => { [[-14, 12, 4], [-6, 17, 5], [3, 20, 5], [11, 14, 4]].forEach(([dx, h, w], i) => { c.shape(x + dx - w / 2, x + dx + w / 2, y - h, y, (xx, yy) => yy >= y - h + Math.abs(xx - (x + dx)) * 0.6, '#7a7498'); c.r(x + dx - Math.floor(w / 2), y - h + 2, 1, h - 2, '#9a94b8'); c.r(x + dx, y - h + 5, 1, 3, '#7ef0ff', 'tw' + (i % 3)); c.r(x + dx - 1, y - h + 6, 3, 1, '#7ef0ff', 'tw' + (i % 3)); }); c.ell(x - 1, y - 3, 3, 2, '#fff6c8'); c.glow(x - 1, y - 4, 7, '#ffe08a', 0.8, 4); c.add('<g class="flick" style="transform-origin:' + (x - 1) + 'px ' + y + 'px">'); c.r(x - 2, y - 7, 2, 3, '#ffe08a'); c.r(x - 1, y - 9, 1, 2, '#ffffff'); c.add('</g>'); }],
       [20, (c, x, y, R, k) => { c.r(x - 6, y - 4, 12, 4, '#8a84a8'); c.r(x - 7, y - 5, 14, 1, '#b0aac8'); c.r(x - 2, y - 12, 4, 8, '#9a94b8'); c.r(x - 4, y - 13, 8, 1, '#b0aac8'); c.add('<g class="float0">'); c.ell(x, y - 19, 3, 3, k % 2 ? '#ffd6f0' : '#c8fff4'); c.r(x - 1, y - 20, 1, 1, '#ffffff'); c.glow(x, y - 19, 8, k % 2 ? '#ff9cc4' : '#7ef0d8', 0.8, 4); c.add('</g>'); [-5, 5].forEach((d) => c.r(x + d, y - 6, 1, 1, '#7ef0ff', 'tw1')); }]
+      ,
+      [30, (c, x, y, R, k) => { c.ell(x, y, 14, 3, '#2e2a74'); c.ell(x, y - 1, 13, 1, '#8fe8ff'); for (let i = 0; i < 5; i++) { const lx = x - 10 + i * 5; c.ell(lx, y, 2, 1, '#2f8a6a'); if (i % 2 === 0) { c.r(lx - 1, y - 2, 3, 1, k % 2 ? '#ffe08a' : '#ff9cc4'); c.r(lx, y - 3, 1, 1, '#ffffff'); c.glow(lx, y - 2, 4, '#ff9cc4', 0.7, 2); } } c.r(x + 8, y - 2, 3, 2, '#4fd8b8'); c.r(x + 9, y - 3, 1, 1, '#1f3a2a'); for (let i = 0; i < 4; i++) c.add('<circle r=".7" fill="#fff6c8"><animateMotion dur="' + (4 + i) + 's" repeatCount="indefinite" path="M' + (x - 8 + i * 5) + ' ' + (y - 4) + ' q3 -6 6 0 q-3 -4 -6 0"/></circle>'); }],
+      [28, (c, x, y, R, k) => { c.r(x - 10, y - 16, 20, 16, '#5a4a7a'); c.r(x - 10, y - 16, 2, 16, '#7a6a9a'); for (let yy = y - 15; yy < y; yy += 3) c.r(x - 8 + (yy % 2) * 3, yy, 5, 1, '#4a3a6a'); c.ell(x, y - 16, 10, 2, '#8a78b8'); c.ell(x, y - 16, 7, 1, '#3a2e5a'); c.shape(x - 3, x + 3, y - 8, y, (xx, yy) => yy >= y - 5 || Math.hypot(xx - x, yy - (y - 5)) <= 3, '#ffe08a', 'win'); c.r(x + 5, y - 12, 3, 3, '#ffe08a', 'win'); c.r(x - 8, y - 11, 2, 2, '#7ef0ff', 'win'); c.glow(x, y - 4, 8, '#ffe08a', 0.6, 4); [[-12, 4, '#ff6fae'], [11, 3, '#4fd8b8'], [-9, 2, '#c96ad8']].forEach(([dx, h, col]) => { c.r(x + dx, y - h, 1, h, '#e8e0f6'); c.ell(x + dx, y - h, 2, 1, col); }); c.r(x + 2, y - 21, 1, 4, '#8a78c8'); c.blob(x + 2, y - 22, 3, 2, x, '#33a092', 0.3); c.r(x + 2, y - 26, 1, 3, '#d8d0e8', 'smoke'); }],
+      [26, (c, x, y, R, k) => { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, mx = x + Math.round(Math.cos(a) * 11), my = y - 1 + Math.round(Math.sin(a) * 2); c.r(mx, my - 2, 1, 2, '#e8e0f6'); c.ell(mx, my - 3, 1.5, 1, i % 2 ? '#ff6fae' : '#ffe08a'); } c.add('<g shape-rendering="auto" filter="url(#gb2)">'); for (let j = 0; j < 4; j++) c.add('<circle r="1.2" fill="' + ['#fff6c8', '#c8fff4', '#ffd1ea', '#ffffff'][j] + '"><animateMotion dur="5s" begin="-' + (j * 1.25) + 's" repeatCount="indefinite" path="M' + (x - 8) + ' ' + (y - 6) + ' a8 3 0 1 0 16 0 a8 3 0 1 0 -16 0"/><animate attributeName="cy" values="0;-3;0" dur="1.3s" repeatCount="indefinite"/></circle>'); c.add('</g>'); c.glow(x, y - 4, 11, '#ffe08a', 0.35, 4); }],
+      [22, (c, x, y, R, k, s) => { let px = x; for (let i = 0; i < 22; i++) { if (i % 4 === 3) px += s; c.r(px, y - i, 2, 1, '#4a3a6a'); } c.r(Math.min(px, px - s * 8), y - 15, 9, 1, '#4a3a6a'); c.r(px - s * 5, y - 19, 1, 4, '#4a3a6a'); const ox = px - s * 6; c.r(ox - 2, y - 21, 5, 5, '#a090c0'); c.r(ox - 2, y - 22, 1, 1, '#a090c0'); c.r(ox + 2, y - 22, 1, 1, '#a090c0'); c.r(ox - 1, y - 20, 1, 1, '#ffe08a', 'blinkr2'); c.r(ox + 1, y - 20, 1, 1, '#ffe08a', 'blinkr2'); c.r(ox, y - 19, 1, 1, '#e8a040'); c.r(ox - 1, y - 17, 3, 1, '#c0b0e0'); for (let i = 0; i < 4; i++) c.r(px + (i % 2 ? 2 : -2), y - 8 - i * 4, 1, 2, '#4fd8b8'); }],
+      [18, (c, x, y, R, k) => { c.r(x, y - 24, 1, 24, '#2f7a6a'); for (let i = 0; i < 4; i++) c.r(x + (i % 2 ? 1 : -3), y - 6 - i * 5, 3, 1, '#3f9a7a'); c.ell(x, y - 26, 4, 3, k % 2 ? '#c96ad8' : '#4fd8b8'); c.ell(x, y - 27, 2, 1, '#ffffff'); c.glow(x, y - 26, 9, k % 2 ? '#c96ad8' : '#4fd8b8', 0.7, 4); for (let i = 0; i < 5; i++) c.add('<circle cx="' + (x - 2 + i) + '" cy="' + (y - 27) + '" r=".6" fill="#ffffff" opacity="0"><animate attributeName="cy" from="' + (y - 27) + '" to="' + (y - 60) + '" dur="' + (4 + i) + 's" begin="' + i * 0.9 + 's" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="' + (4 + i) + 's" begin="' + i * 0.9 + 's" repeatCount="indefinite"/></circle>'); c.r(x - 4, y - 3, 3, 3, '#3f9a7a'); c.r(x + 2, y - 2, 3, 2, '#3f9a7a'); }],
+      [40, (c, x, y, R, k) => { c.r(x - 20, y - 14, 7, 14, '#5f58a0'); c.r(x + 13, y - 12, 7, 12, '#5f58a0'); c.r(x - 20, y - 14, 7, 1, '#7ef0b8'); c.r(x + 13, y - 12, 7, 1, '#7ef0b8'); for (let xx = x - 13; xx <= x + 13; xx++) { const t = (xx - x + 13) / 26, yy = Math.round(y - 14 + t * 2 + Math.sin(t * Math.PI) * 4); c.r(xx, yy, 1, 1, '#8a6a4a'); if ((xx - x) % 3 === 0) c.r(xx, yy - 3, 1, 3, '#c8b088'); if ((xx - x) % 6 === 0) { c.r(xx, yy - 4, 1, 1, '#ffe08a', 'tw' + ((xx + 30) % 3)); } } c.add('<g class="sway" style="transform-origin:' + x + 'px ' + (y - 12) + 'px">'); for (let i = -2; i <= 2; i++) c.r(x + i * 5, y - 9, 1, 3, i % 2 ? '#7ef0ff' : '#ff9cc4'); c.add('</g>'); }],
+      [24, (c, x, y, R, k) => { for (let i = 0; i < 4; i++) c.r(x - 8 + i, y - 2 - i * 2, 16 - i * 2, 2, i % 2 ? '#8a84a8' : '#9a94b8'); c.r(x - 4, y - 16, 2, 8, '#a83a4a'); c.r(x + 3, y - 16, 2, 8, '#a83a4a'); c.r(x - 6, y - 17, 13, 2, '#5f58a0'); c.r(x - 7, y - 18, 15, 1, '#7a74b8'); c.add('<g class="sway" style="transform-origin:' + x + 'px ' + (y - 16) + 'px">'); c.r(x, y - 15, 1, 2, '#3a2e5a'); c.ell(x, y - 12, 2, 2, '#ffd23f'); [-3, 3].forEach((d) => { for (let j = 0; j < 6; j++) c.r(x + d + (j % 2), y - 15 + j, 1, 1, d < 0 ? '#ff6fae' : '#7ef0ff'); }); c.add('</g>'); c.glow(x, y - 12, 6, '#ffd23f', 0.5, 2); }],
+      [36, (c, x, y, R, k, side) => {
+        const fl = side < 0 ? ' transform="translate(' + (2 * x) + ' 0) scale(-1 1)"' : '';
+        c.add('<g' + fl + '>');
+        const px = x + 13, col = '#eafcff', dim = '#b8eef8';
+        c.ell(px, y, 10, 3, '#2e2a74'); c.ell(px, y - 1, 9, 2, '#5ac8e8'); c.ell(px - 1, y - 2, 6, 1, '#c8f6ff'); c.r(px + 6, y - 2, 2, 1, '#4fb89a'); c.r(px - 7, y - 1, 1, 1, '#ff9cc4');
+        c.add('<ellipse cx="' + (px - 4) + '" cy="' + (y - 2) + '" rx="0" ry=".8" fill="none" stroke="#ffffff" stroke-width=".4" shape-rendering="auto"><animate attributeName="rx" values="0;0;1;7;7" keyTimes="0;.42;.44;.78;1" dur="8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;1;0;0" keyTimes="0;.42;.44;.78;1" dur="8s" repeatCount="indefinite"/></ellipse>');
+        const bx = x - 12, by = y - 13;
+        c.glow(bx + 8, by + 3, 14, '#aefcf0', 0.45, 4);
+        c.add('<g class="breathe" style="transform-origin:' + (bx + 7) + 'px ' + (by + 6) + 'px">');
+        c.r(bx, by, 14, 6, col); c.r(bx + 1, by - 1, 11, 1, col); c.r(bx, by + 5, 14, 1, dim); c.r(bx + 2, by + 1, 4, 1, '#ffffff');
+        [[1, 0], [4, 1], [9, 0], [12, 1]].forEach(([lx, d]) => { c.r(bx + lx, by + 6, 1, 7, d ? dim : col); c.r(bx + lx, by + 12, 1, 1, '#8fd8e8'); });
+        for (let i = 0; i < 5; i++) c.r(bx + 3 + i * 2, by + 2 + (i % 2), 1, 1, '#c8fff4', 'tw' + (i % 3));
+        c.add('</g>');
+        c.add('<g><animateTransform attributeName="transform" type="rotate" values="0 ' + bx + ' ' + by + ';-25 ' + bx + ' ' + by + ';0 ' + bx + ' ' + by + ';0 ' + bx + ' ' + by + '" keyTimes="0;.05;.1;1" dur="5s" repeatCount="indefinite"/>'); c.r(bx - 2, by, 2, 2, col); c.r(bx - 3, by - 1, 1, 1, '#ffffff'); c.add('</g>');
+        const nx = bx + 12, ny = by + 3;
+        c.add('<g><animateTransform attributeName="transform" type="rotate" values="0 ' + nx + ' ' + ny + ';0 ' + nx + ' ' + ny + ';106 ' + nx + ' ' + ny + ';106 ' + nx + ' ' + ny + ';0 ' + nx + ' ' + ny + ';0 ' + nx + ' ' + ny + '" keyTimes="0;.3;.42;.76;.88;1" calcMode="spline" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1" dur="8s" repeatCount="indefinite"/>');
+        poly(c, [[nx - 1, ny + 1], [nx + 3, ny - 9], [nx + 6, ny - 8], [nx + 3, ny + 1]], col);
+        c.r(nx + 2, ny - 12, 6, 4, col); c.r(nx + 7, ny - 11, 3, 2, col); c.r(nx + 9, ny - 10, 1, 1, '#8fd8e8'); c.r(nx + 5, ny - 11, 1, 1, '#2a1f6a'); c.r(nx + 1, ny - 14, 2, 2, dim);
+        const ant = [[0, 0], [-1, -1], [-1, -2], [-2, -3], [-2, -4], [-3, -5], [-3, -6], [-4, -7], [0, -3], [1, -4], [2, -5], [-2, -6], [-1, -7], [-4, -4], [-5, -5], [-6, -5]];
+        [[nx + 3, ny - 13, '#d8fff8'], [nx + 5, ny - 13, '#c8fff4']].forEach(([ax, ay, ac], q) => ant.forEach(([dx, dy]) => c.r(ax + dx + q * 2, ay + dy, 1, 1, ac)));
+        [[nx - 1, ny - 20], [nx + 3, ny - 19], [nx - 3, ny - 17]].forEach(([tx, ty], q) => c.r(tx, ty, 1, 1, '#fff6c8', 'tw' + q));
+        c.add('<g shape-rendering="auto" filter="url(#gb2)"><circle cx="' + (nx + 2) + '" cy="' + (ny - 18) + '" r="4" fill="#aefcf0" opacity=".35"/></g>');
+        c.add('</g>');
+        for (let i = 0; i < 4; i++) c.add('<circle cx="' + (bx + 2 + i * 4) + '" cy="' + (by + 2) + '" r=".55" fill="#c8fff4" opacity="0" shape-rendering="auto"><animate attributeName="cy" from="' + (by + 2) + '" to="' + (by - 14) + '" dur="' + (3 + i * 0.7) + 's" begin="' + i * 0.8 + 's" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="' + (3 + i * 0.7) + 's" begin="' + i * 0.8 + 's" repeatCount="indefinite"/></circle>');
+        c.add('</g>');
+      }]
     ];
-    const fill = (c, x, y, R) => { const t = Math.floor(R() * 4); if (t === 0) { for (let i = 0; i < 5; i++) { const h = 3 + Math.floor(R() * 6); c.r(x - 3 + i * 2, y - h, 1, h, '#2f7a6a'); c.r(x - 3 + i * 2, y - h, 1, 1, '#7ef0d8'); } } else if (t === 1) { c.r(x, y - 5, 1, 5, '#2f7a6a'); c.blob(x, y - 6, 2, 1.5, x, R() < 0.5 ? '#ff9cc4' : '#c9a6ff', 0.3); c.glow(x, y - 6, 3, '#ff9cc4', 0.6, 2); } else if (t === 2) { c.blob(x, y - 2, 5, 3, x, '#1f5e5a', 0.3); c.blob(x - 1, y - 3, 3, 1.5, x + 1, '#33a092', 0.3); c.r(x + 1, y - 4, 1, 1, '#aefcf0', 'tw0'); } else { c.r(x, y - 3, 1, 3, '#e8e0f6'); c.ell(x, y - 3, 2, 1, '#4fd8b8'); c.glow(x, y - 3, 3, '#4fd8b8', 0.6, 2); } };
+    const fill = (c, x, y, R) => { const t = Math.floor(R() * 6); if (t === 0) { for (let i = 0; i < 5; i++) { const h = 3 + Math.floor(R() * 6); c.r(x - 3 + i * 2, y - h, 1, h, '#2f7a6a'); c.r(x - 3 + i * 2, y - h, 1, 1, '#7ef0d8'); } } else if (t === 1) { for (let i = 0; i < 3; i++) { const fx = x - 3 + i * 3, h = 4 + Math.floor(R() * 4), col = ['#ff9cc4', '#c9a6ff', '#ffe08a'][Math.floor(R() * 3)]; c.r(fx, y - h, 1, h, '#2f7a6a'); c.blob(fx, y - h - 1, 1.6, 1.2, fx, col, 0.3); c.glow(fx, y - h - 1, 3, col, 0.5, 2); } } else if (t === 2) { c.blob(x, y - 2, 5 + R() * 2, 3, x, '#1f5e5a', 0.3); c.blob(x - 1, y - 3, 3, 1.5, x + 1, '#33a092', 0.3); for (let i = 0; i < 3; i++) c.r(x - 3 + Math.floor(R() * 6), y - 4 + Math.floor(R() * 2), 1, 1, '#aefcf0', 'tw' + i); } else if (t === 3) { c.r(x, y - 3, 1, 3, '#e8e0f6'); c.ell(x, y - 3, 2, 1, '#4fd8b8'); c.r(x + 3, y - 2, 1, 2, '#e8e0f6'); c.ell(x + 3, y - 2, 1, 1, '#ff6fae'); c.glow(x + 1, y - 3, 4, '#4fd8b8', 0.6, 2); } else if (t === 4) { c.blob(x, y - 1, 4, 2, x, '#6a64a0', 0.3); c.r(x - 2, y - 3, 3, 1, '#8a84c0'); c.r(x - 1, y - 2, 1, 1, '#7ef0ff', 'tw1'); for (let i = 0; i < 4; i++) c.r(x - 3 + i * 2, y - 4 - (i % 2), 1, 2, '#3f9a7a'); } else { const h = 7 + Math.floor(R() * 6); for (let i = 0; i < h; i++) c.r(x + Math.round(Math.sin(i / 3) * 1.2), y - i, 1, 1, '#2f7a6a'); for (let i = 2; i < h; i += 2) { c.r(x - 2, y - i, 2, 1, '#3f9a7a'); c.r(x + 1, y - i - 1, 2, 1, '#3f9a7a'); } c.r(x, y - h - 1, 1, 1, '#ffe08a', 'tw2'); } };
     place(c, cx, LW + 22, items, fill, gy, { found: '#1f4a5a', foundTop: '#2f6a6a', gap: 6, gapR: 14 });
     // 가장자리 앞쪽 고사리 실루엣 (양끝에만)
     [[2, 1], [W - 3, -1]].forEach(([x0, d]) => { for (let k = 0; k < 3; k++) { const fx = x0 + d * k * 5, fh = 18 + k * 5; for (let i = 0; i < fh; i++) { const xx = fx + d * Math.round(Math.sin(i / 6) * 2); c.r(xx, H - i, 1, 1, '#0f2a36'); if (i % 3 === 0 && i > 3) { c.r(xx - 3, H - i, 3, 1, '#153a44'); c.r(xx + 1, H - i + 1, 3, 1, '#153a44'); } } c.r(fx, H - fh - 1, 1, 1, '#aefcf0', 'tw' + k); } });
@@ -209,8 +268,8 @@
     for (let i = 0; i < W / 8; i++) c.r(Math.floor(R() * W), Math.floor(R() * 26), 1, 1, '#ffffff', 'tw' + (i % 3));
     const mx = Math.round(W * 0.76); c.glow(mx, 18, 18, '#fff0d0', 0.6, 7); c.ell(mx, 18, 8, 8, '#fff4dc'); c.ell(mx + 2, 20, 2, 2, '#f2e2c0'); c.ell(mx - 3, 16, 1.5, 1.5, '#f2e2c0');
     for (let i = 0; i < 5; i++) { const bx = Math.floor(W * (0.1 + R() * 0.8)), by = 10 + Math.floor(R() * 14); c.r(bx, by, 1, 1, '#3a3050'); c.r(bx + 1, by + 1, 1, 1, '#3a3050'); c.r(bx + 2, by, 1, 1, '#3a3050'); }
-    land(c, (x) => 34 + n1(x) * 20, ['#9a90b8', '#8a82aa'], null, null, 'atmo'); haze(c, 42, 8, '#ffe0d0', 0.3);
-    land(c, (x) => 48 + n2(x) * 14, ['#7a7898', '#6a6888'], null, null, 'atmo'); haze(c, 56, 6, '#ffe0d0', 0.28);
+    land(c, (x) => 34 + n1(x) * 20, ['#9a90b8', '#8a82aa'], null, null, 'atmo far'); haze(c, 42, 8, '#ffe0d0', 0.3);
+    land(c, (x) => 48 + n2(x) * 14, ['#7a7898', '#6a6888'], null, null, 'atmo far'); haze(c, 56, 6, '#ffe0d0', 0.28);
     const mid = land(c, (x) => 60 + n3(x) * 8, ['#5a7062', '#46584e', '#506456']);
     for (let i = 0; i < W / 14; i++) { const x = Math.floor(R() * W); if (Math.abs(x - cx) < 40) continue; pine(c, x, mid(x) + 1, 4 + Math.floor(R() * 6), R, ['#33403a', '#3a5244', '#4a6650']); }
     haze(c, 66, 5, '#ffe6d6', 0.25);
@@ -295,7 +354,7 @@
     const H = 100, Hpx = 190, W = unitsFor(Wpx, H, Hpx), c = canvas(W, H, 71), R = c.R, cx = Math.floor(W / 2);
     const n1 = noise(41), n2 = noise(42);
     c.grad('spsky', [[0, '#05061a', 0], [0.6, '#141a4a', 0.4], [1, '#2a2a6a', 0.6]]);
-    [[0.3, 30, 40, '#6a3ad8'], [0.7, 20, 46, '#d83a8a'], [0.55, 50, 30, '#2a8ad8']].forEach(([fx, y, r, col]) => c.glow(Math.round(W * fx), y, r, col, 0.28, 7));
+    [[0.3, 30, 40, '#6a3ad8'], [0.7, 20, 46, '#d83a8a'], [0.55, 50, 30, '#2a8ad8']].forEach(([fx, y, r, col]) => c.glow(Math.round(W * fx), y, r, col, 0.16, 7));
     for (let i = 0; i < W / 1.8; i++) c.r(Math.floor(R() * W), Math.floor(R() * 70), 1, 1, ['#ffffff', '#c8d8ff', '#ffe0c0'][i % 3], i % 3 ? 'tw' + (i % 3) : '');
     // 고리 행성
     const px = Math.round(W * 0.16), py = 40;
@@ -306,7 +365,7 @@
     c.add('<g shape-rendering="auto"><path d="M' + (px - 37) + ' ' + (py + 9) + ' A38 7 0 0 0 ' + (px + 37) + ' ' + (py - 9) + '" fill="none" stroke="#fff0d0" stroke-width="3" opacity=".85" transform="rotate(-14 ' + px + ' ' + py + ') rotate(14 ' + px + ' ' + py + ')"/></g>');
     const ex = Math.round(W * 0.84); c.glow(ex, 16, 10, '#5ab0ff', 0.5, 4); c.ell(ex, 16, 6, 6, '#3a7ad8'); c.blob(ex - 1, 15, 3, 2, 3, '#5ac870', 0.3); c.blob(ex + 2, 18, 2, 1.5, 5, '#5ac870', 0.3); c.r(ex - 3, 13, 3, 1, '#ffffff');
     // 지형
-    land(c, (x) => 64 + n1(x) * 12, ['#6a6a8a', '#4a4a6a'], null, null, 'atmo');
+    land(c, (x) => 64 + n1(x) * 12, ['#6a6a8a', '#4a4a6a'], null, null, 'atmo far');
     const gy = land(c, (x) => H - 12 + n2(x) * 5, ['#c8c8d8', '#9a9ab0', '#8a8aa0']);
     for (let i = 0; i < W / 18; i++) { const x = Math.floor(R() * W), y = gy(x) + 3 + Math.floor(R() * 4), r = 2 + Math.floor(R() * 4); c.ell(x, y, r, 1, '#7a7a90'); c.r(x - r + 1, y - 1, r * 2 - 2, 1, '#b8b8c8'); }
     // 가운데 기지
@@ -347,7 +406,7 @@
     c.add('<g class="atmo" filter="url(#gb2)" shape-rendering="auto">'); for (let i = 0; i < 9; i++) { const x = Math.floor(W * (i / 9 + R() * 0.08)); c.add('<polygon class="ray" points="' + x + ',0 ' + (x + 6) + ',0 ' + (x + 26) + ',' + H + ' ' + (x + 14) + ',' + H + '" fill="#e0fcff" opacity=".14"/>'); } c.add('</g>');
     // 먼 고래
     c.add('<g class="atmo" opacity=".35"><animateTransform attributeName="transform" type="translate" from="' + (W + 40) + ' 0" to="-60 0" dur="120s" repeatCount="indefinite"/><path d="M0 26 Q10 20 26 22 Q34 24 36 26 Q26 30 10 30 Q4 29 0 26Z M36 26 L44 21 L42 26 L44 31Z" fill="#0e3a68"/></g>');
-    land(c, (x) => 66 + n1(x) * 12, ['#2a7a98', '#1e5f80'], null, null, 'atmo');
+    land(c, (x) => 66 + n1(x) * 12, ['#2a7a98', '#1e5f80'], null, null, 'atmo far');
     const gy = land(c, (x) => H - 10 + n2(x) * 4, ['#f0dca8', '#d8c08a', '#c8ac78']);
     // 가운데: 가라앉은 신전
     const by = H - 11, st = ['#b8d0d8', '#d8eef2', '#8aa8b8'];
@@ -385,7 +444,7 @@
     const n1 = noise(61), n2 = noise(62);
     c.grad('cdsky', [[0, '#a8c8ff', 0], [0.5, '#ffc8e8', 0.4], [1, '#fff0c8', 0.6]]);
     for (let i = 0; i < 6; i++) { const x = Math.floor(W * (0.05 + i * 0.17 + R() * 0.05)), y = 14 + Math.floor(R() * 18); if (Math.abs(x - cx) < 40) continue; cloudBank(c, y, ['#ffb8dc', '#ffd6ec', '#ffffff'], x, 4, 7, x - 14, x + 14, true); c.r(x, y + 2, 1, 6, '#ffffff'); }
-    land(c, (x) => 62 + n1(x) * 12, ['#c8f0d8', '#a8e0c0'], null, null, 'atmo');
+    land(c, (x) => 62 + n1(x) * 12, ['#c8f0d8', '#a8e0c0'], null, null, 'atmo far');
     for (let i = 0; i < W / 30; i++) { const x = Math.floor(R() * W), y = Math.round(62 + n1(x) * 12); c.ell(x, y + 2, 7, 6, ['#ffb8dc', '#c8b8ff', '#fff0a8'][i % 3], 'atmo'); }
     const gy = land(c, (x) => H - 10 + n2(x) * 4, ['#ffd6ec', '#8a5a3a', '#ff6fae']);
     for (let x = 0; x < W; x += 3) c.r(x, gy(x) + 1, 2, 1 + ((x * 7) % 3), '#ffd6ec');

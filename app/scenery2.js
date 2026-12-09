@@ -33,7 +33,7 @@
       ell: (cx, cy, rx, ry, col, cls) => c.shape(cx - rx, cx + rx, cy - ry, cy + ry, (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1, col, cls),
       // 위가 둥근 산 능선
       ridge: (base, amp, f1, f2, ph, col, cls) => { for (let x = 0; x < W; x++) { const t = Math.round(base - amp * (0.6 * Math.abs(Math.sin(x / f1 + ph)) + 0.4 * Math.sin(x / f2 + ph * 2))); c.r(x, t, 1, H - t, col, cls); } },
-      grad: (id, stops, cls) => { out += '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + stops.map(([o, col, op]) => '<stop offset="' + o + '" stop-color="' + col + '" stop-opacity="' + (op == null ? 1 : op) + '"/>').join('') + '</linearGradient></defs>'; c.r(0, 0, W, H, 'url(#' + id + ')', cls || 'atmo'); },
+      grad: (id, stops, cls) => { out += '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' + stops.map(([o, col, op]) => '<stop offset="' + o + '" stop-color="' + col + '" stop-opacity="' + (op == null ? 1 : op) + '"/>').join('') + '</linearGradient></defs>'; c.r(0, 0, W, H, 'url(#' + id + ')', cls || 'atmo sky'); },
       glow: (cx, cy, rr, col, op, blur) => { out += '<g class="atmo" filter="url(#gb' + (blur || 4) + ')" shape-rendering="auto"><circle cx="' + cx + '" cy="' + cy + '" r="' + rr + '" fill="' + col + '" opacity="' + op + '"/></g>'; },
       done: (Hpx, extraCls) => '<svg class="scene ' + (extraCls || '') + '" viewBox="0 0 ' + W + ' ' + H + '" width="' + Math.round(W * Hpx / H) + '" height="' + Hpx + '" shape-rendering="crispEdges" aria-hidden="true"><defs>' +
         [2, 4, 7].map((b) => '<filter id="gb' + b + '" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="' + b + '"/></filter>').join('') + '</defs>' + out + '</svg>'

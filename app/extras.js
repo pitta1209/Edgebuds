@@ -4,7 +4,7 @@
   const S = () => root.EB_SPRITES;
   const PRICES = Object.fromEntries(Object.entries(root.EB_SPRITES.ACC).filter(([, a]) => a.price).map(([k, a]) => [k, a.price]));
   const SLOT = Object.fromEntries(Object.entries(root.EB_SPRITES.ACC).filter(([, a]) => a.slot && a.slot !== 'weather').map(([k, a]) => [k, a.slot]));
-  const STUDY_OPTS = [15, 25, 50, 90];
+  const STUDY_OPTS = [15, 25, 50, 90, 120];
   const isDecember = () => new Date().getMonth() === 11;
 
   function init(api) {
@@ -13,7 +13,8 @@
     let owned = load('eb_owned', []); if (!Array.isArray(owned)) owned = [];
     let equipped = load('eb_acc', []); if (!Array.isArray(equipped)) equipped = [];
     let sign = String(load('eb_sign', '') || '').slice(0, 10);
-    let studyEnd = 0, studyMin = 25;
+    let studyEnd = 0, studyMin = 25, focusClean = true;
+    const CHALLENGE = 120, CH_REWARD = 500;
     let weather = 'clear';
     let weatherOn = !!load('eb_weather', false);
     let seasonOn = load('eb_season', true) !== false;
@@ -24,7 +25,7 @@
 
     // ---------- 내 정보 (접속 정보에 같이 실림) ----------
     function syncExtra() {
-      me.extra = Object.assign(me.extra || {}, { acc: equipped.join(','), sign, study: studyEnd > Date.now() ? studyEnd : 0 });
+      me.extra = Object.assign(me.extra || {}, { acc: equipped.join(','), sign, study: studyEnd > Date.now() ? studyEnd : 0, trip: studyEnd > Date.now() && studyMin >= 90 ? studyEnd : 0 });
       applyAcc(me);
       renderTag(me);
       api.announce();
@@ -45,7 +46,9 @@
       if (!el) { el = document.createElement('span'); el.className = 'sign'; rec.el.insertBefore(el, rec.el.querySelector('.nm')); }
       const ex = rec.me ? me.extra || {} : rec.extra || {};
       const left = ex.study ? Math.ceil((ex.study - Date.now()) / 60000) : 0;
-      const text = left > 0 ? '공부 중 ' + left + '분' : (ex.sign || '');
+      const trip = ex.trip && ex.trip > Date.now();
+      const text = left > 0 ? (trip ? '여행 중 · ' : '공부 중 ') + left + '분' : (ex.sign || '');
+      rec.el.classList.toggle('trip', !!trip);
       el.textContent = text;
       el.hidden = !text;
       el.classList.toggle('studying', left > 0);
@@ -214,14 +217,18 @@
     function startStudy(min) {
       studyMin = STUDY_OPTS.includes(+min) ? +min : 25;
       studyEnd = Date.now() + studyMin * 60000;
+      focusClean = true;
       syncExtra();
+      if (studyMin >= CHALLENGE) sysLog('완벽 집중 챌린지 시작! 2시간 동안 채팅·사진·그림 쪽지를 안 보내면 하트 ' + CH_REWARD + '개.', true);
       const st = streakInfo();
       sysLog(studyMin + '분 공부를 시작했어요.' + (st.combo ? ' 오늘 ' + (st.combo + 1) + '번째, 끝내면 연속 보너스!' : ' 친구들 화면에도 공부 중으로 보여요.'), true);
       renderStudyBtn();
+      if (api.trip) api.trip.start(studyMin);
     }
     function stopStudy(done) {
       if (!studyEnd) return;
-      const finished = done && Date.now() >= studyEnd - 1000;
+      const finished = done && Date.now() >= studyEnd - 1000, wasClean = focusClean, minDone = studyMin;
+      const tripMates = Array.from(peers.values()).filter((p) => p.extra && p.extra.study && p.extra.study > Date.now() - 60000);
       studyEnd = 0;
       syncExtra();
       if (finished) {
@@ -237,16 +244,20 @@
         if (window.EB_ACH) { EB_ACH.bump('study'); EB_ACH.bump('studyMin', studyMin); }
         heartsBurst(me, 6 + Math.min(combo, 5) * 2);
         if (me.walker) me.walker.start('cheer', 1.4);
+        if (studyMin >= CHALLENGE && focusClean) { addHearts(CH_REWARD, '2시간 완벽 집중 챌린지'); heartsBurst(me, 30); sysLog('완벽 집중 챌린지 성공! 2시간 동안 한 번도 딴짓 안 했어요. 하트 +' + CH_REWARD, true); if (api.sfx) api.sfx('win'); }
         sysLog('공부 ' + studyMin + '분 완료! 오늘 ' + combo + '번째' + (days > 1 ? ', ' + days + '일 연속' : '') + (together ? ', 친구 ' + together + '명이 같이 했어요' : '') + '.', true);
       } else {
         const st = streakInfo();
         if (st.combo) { store('eb_streak', { day: st.day, combo: 0, days: st.days }); sysLog('중간에 그만둬서 오늘 연속 기록이 초기화됐어요.', true); }
       }
+      if (api.trip) api.trip.end(finished, minDone, wasClean, tripMates);
       renderStudyBtn();
     }
     function renderStudyBtn() {
       const b = $('studyBtn'); if (!b) return;
       b.textContent = studyEnd ? '공부 그만하기' : '공부';
+      const ch = $('focusCh');
+      if (ch) { const on = studyEnd && studyMin >= CHALLENGE; ch.hidden = !studyEnd || studyMin < CHALLENGE; ch.className = 'focusch' + (on && !focusClean ? ' fail' : ''); ch.innerHTML = on ? (focusClean ? '<b>완벽 집중 챌린지 진행 중</b><span>채팅·사진·그림 쪽지를 안 보내고 끝내면 하트 ' + CH_REWARD + '</span>' : '<b>챌린지 실패</b><span>이번엔 메시지를 보냈어요. 공부 보상은 그대로 받아요.</span>') : ''; }
       b.setAttribute('aria-pressed', String(!!studyEnd));
     }
 
@@ -381,7 +392,7 @@
     }
 
     function onPresence(rec, p) {
-      const ex = { acc: String(p.acc || '').slice(0, 80), sign: String(p.sign || '').slice(0, 10), study: +p.study || 0 };
+      const ex = { acc: String(p.acc || '').slice(0, 80), sign: String(p.sign || '').slice(0, 10), study: +p.study || 0, trip: +p.trip || 0 };
       rec.extra = ex;
       applyAcc(rec);
       renderTag(rec);
@@ -405,6 +416,7 @@
       onEvent, onPresence, onMyDrop, friendClick, openEmoteMenu, bindSettings, saveSettings, addHearts, showIcon,
       toggleStudy: (min) => (studyEnd ? stopStudy(false) : startStudy(min)),
       get studying() { return !!studyEnd; }, streakInfo,
+      breakFocus: (why) => { if (!studyEnd || studyMin < CHALLENGE || !focusClean) return; focusClean = false; api.toast('완벽 집중 챌린지 실패 (' + why + ')', 2600); sysLog('공부 중에 ' + why + ' 집중 챌린지 500하트는 놓쳤어요.', true); renderStudyBtn(); },
       renderStudyBtn, applyAcc, renderTag, attachPet, heartsBurst, renderShop,
       spendHearts: (n) => { if (hearts < n) return false; hearts -= n; store('eb_hearts', hearts); renderShop(); return true; },
       grantAcc: (k) => { if (S().ACC[k] && !owned.includes(k)) { owned.push(k); store('eb_owned', owned); renderShop(); } },

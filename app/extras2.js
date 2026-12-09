@@ -297,6 +297,7 @@
         el.addEventListener('dblclick', () => { f.placed = false; store('eb_furni', furni); renderFloor(); renderFurniShop(); shareRoom(); api.toast(F.label + '을(를) 치웠어요. 방 탭에서 다시 놓을 수 있어요', 2000); });
       });
       renderTheme();
+      if (api.onFloor && !visiting) api.onFloor();
     }
     // 움직이는 가구 (모닥불, 트리 불빛, 분수)
     setInterval(() => {
@@ -361,6 +362,7 @@
         S().fishSprite(i, 3, !dex.includes(i)) + '<em>' + (dex.includes(i) ? n.replace(/ \(.*\)/, '') : '???') + '</em><i class="rar r' + S().FISH[i][3] + '"></i></span>').join('');
     }
     const thisMonth = () => new Date().getMonth() + 1;
+    const fprice = (k) => (S().FURNI[k].grow && root.EB_FARM ? root.EB_FARM.plotPrice(countOf(k)) : S().FURNI[k].price);
     function renderFurniShop() {
       const box = $('furniShop'); if (!box) return;
       const cats = $('furniCats');
@@ -375,7 +377,7 @@
       box.innerHTML = list.length ? list.map(([k, f]) => {
         const n = countOf(k), spare = Object.keys(furni).filter((id) => typeOf(id) === k && !furni[id].placed).length;
         const canBuy = f.cat !== 'season' || f.season === thisMonth();
-        const price = f.cat === 'season' ? f.sp + (sea ? sea.unit : '') : f.cat === 'custom' ? '놓기' : f.price + '하트';
+        const price = f.cat === 'season' ? f.sp + (sea ? sea.unit : '') : f.cat === 'custom' ? '놓기' : fprice(k) + '하트';
         return '<button type="button" data-k="' + k + '" class="' + (n ? 'on' : 'locked') + (f.legend ? ' legend' : '') + (f.myth ? ' myth' : '') + '"><span class="ic">' + S().sprite(f.rows, FP(), 2) + '</span><span class="nm3">' + f.label + '</span><span class="pr">' + (spare ? '놓기 (남은 ' + spare + '개)' : canBuy ? (n ? '하나 더 · ' : '') + price : '기간 끝') + '</span>' + (n ? '<i class="cnt">' + n + '</i>' : '') + '</button>';
       }).join('') : '<p class="sub">이번 달에는 한정 가구가 없어요.</p>';
       box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
@@ -387,7 +389,8 @@
         else {
           if (f.cat === 'season' && f.season !== thisMonth()) return;
           if (f.cat === 'season') { if (!sea || !sea.spend(f.sp)) { api.toast((sea ? sea.unit : '시즌 포인트') + '가 ' + f.sp + '개 필요해요. 오늘의 미션으로 모아요', 2400); return; } }
-          else if (!api.spendHearts(f.price)) { api.toast('하트가 ' + f.price + '개 필요해요', 1600); return; }
+          else if (f.grow && countOf(k) >= 8) { api.toast('텃밭은 8칸까지 늘릴 수 있어요', 1800); return; }
+          else if (!api.spendHearts(fprice(k))) { api.toast('하트가 ' + fprice(k) + '개 필요해요', 1600); return; }
           furni[newId(k)] = { x: 0.1 + Math.random() * 0.8, placed: true };
           api.toast(f.label + '을(를) 놓았어요. 끌어서 옮기고, 두 번 클릭하면 치워요', 2400);
           if (f.myth) { api.heartsBurst(me, 20); api.sfx && api.sfx('unlock'); sysLog('신화 가구 "' + f.label + '"이(가) 방에 피어났어요!', true); }
@@ -680,7 +683,7 @@
     setInterval(checkBirthdays, 10 * 60000);
 
     return {
-      visitRoom, grantFurni, refreshRoom: () => { renderFloor(); renderFurniShop(); shareRoom(); }, onEvent, onPresence, onItemLand, tryStack, friendPick, startFollowPick, stopFollow, selfSnack, sendGift,
+      visitRoom, grantFurni, furniIds: (k) => Object.keys(furni).filter((id) => typeOf(id) === k), placeFurni: (k) => { furni[newId(k)] = { x: 0.1 + Math.random() * 0.8, placed: true }; store('eb_furni', furni); renderFloor(); renderFurniShop(); shareRoom(); }, refreshRoom: () => { renderFloor(); renderFurniShop(); shareRoom(); }, onEvent, onPresence, onItemLand, tryStack, friendPick, startFollowPick, stopFollow, selfSnack, sendGift,
       bindSettings, saveSettings, onTab, doodleSvg, validDoodle, get following() { return !!(me.walker && me.walker.lead); }
     };
   }

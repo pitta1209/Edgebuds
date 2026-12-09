@@ -532,6 +532,7 @@
     fwell: FU('소원 우물', 450, 'fairy', 'look', ['.5555555.', '55p5p5p55', '.7.....7.', '.7.....7.', 'ddd999ddd', 'd8d8d8d8d', 'ddddddddd'], { legend: true }),
     fcarriage: FU('호박 마차', 1500, 'fairy', 'nap', ['....j.....', '..eeeee...', '.eeheheee.', 'eeeeeeeeej', 'eeeheeheee', '.eeeeeeee.', '.jj....jj.', 'j..j..j..j', '.jj....jj.'], { legend: true, glow: true }),
     fstreetlamp: FU('꽃 가로등', 160, 'fairy', 'look', ['.l.l.', 'lhhhl', '.jjj.', '..j..', '.4j4.', '..j..', '..j..', '.jjj.'], { glow: true }),
+    plot: FU('텃밭', 40, 'farm', 'look', ['b.b.b.b.b.b.', 'acacacacacac', 'cacacacacaca', 'cccccccccccc'], { grow: true }),
     unicorn: FU('유니콘 조각상 (상자)', 0, 'box', 'look', ['....n....', '...222.2.', '..22222..', '.2222l2..', '2222222..', '.2.2.2...', 'ddddddddd'], { box: true, tier: 4, legend: true }),
     gachapon: FU('뽑기 기계 (상자)', 0, 'box', 'look', ['.iiiii.', 'i1i6i0i', 'i5i9i1i', '.iiiii.', 'rrrrrrr', 'rr6rrrr', 'rrrrrrr'], { box: true, tier: 2 }),
     crystalball: FU('수정 구슬 (상자)', 0, 'box', 'look', ['..nnn..', '.nimnn.', '.nnnmn.', '..nnn..', '.aaaaa.'], { box: true, tier: 3, glow: true }),
@@ -555,7 +556,7 @@
   // 땅과 배경 테마
   const GROUNDS = { none: ['없음', 0], grass: ['잔디', 10], snow: ['눈밭', 10], sand: ['모래사장', 10], wood: ['나무 마루', 15], flower: ['꽃길', 20], brick: ['벽돌 길', 15], gold: ['황금 길 (전설)', 150], moss: ['빛나는 이끼 (신화)', 400], stones: ['징검돌 잔디', 30], neon: ['네온 거리', 120], yard: ['한옥 마당', 120], moon: ['달 표면', 120], seabed: ['바다 모래', 120], candy: ['초코 시럽 길', 120], starlit: ['별빛 길', 200], fairy: ['동화 돌길', 250] };
   const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], cyber: ['네온 도시', 400], hanok: ['한옥 마을', 400], space: ['우주 정거장', 450], ocean: ['바닷속 산호초', 450], candy: ['캔디랜드', 400], kingdom: ['황금 왕국 (전설)', 1500], fairy: ['동화 왕국 (전설)', 2000], worldtree: ['세계수의 숲 (신화)', 3000] };
-  const FURNI_CATS = { nature: '자연', home: '집과 생활', play: '놀이', season: '이번 달 한정', legend: '전설 · 황금 왕국', myth: '신화 · 세계수의 숲', box: '상자에서 나온 것', cyber: '사이버펑크', hanok: '한옥 마을', space: '우주', ocean: '바닷속', candy: '캔디랜드', fairy: '동화 왕국', wall: '벽 장식', sky: '하늘 장식', custom: '내가 만든 것' };
+  const FURNI_CATS = { farm: '텃밭', nature: '자연', home: '집과 생활', play: '놀이', season: '이번 달 한정', legend: '전설 · 황금 왕국', myth: '신화 · 세계수의 숲', box: '상자에서 나온 것', cyber: '사이버펑크', hanok: '한옥 마을', space: '우주', ocean: '바닷속', candy: '캔디랜드', fairy: '동화 왕국', wall: '벽 장식', sky: '하늘 장식', custom: '내가 만든 것' };
   const CAKE = norm(['...1....', '...2....', '55555555', '88888888', '55555555', '88888888']);
   const GIFT = norm(['..6..6..', '...66...', '11166111', '11166111', '66666666', '11166111', '11166111']);
   const BUSH = norm(['....444..44...', '..444444444...', '.44444444444..', '4444444444444.', '44444444444444', '44444444444444', '.444444444444.', '..4444444444..']);
