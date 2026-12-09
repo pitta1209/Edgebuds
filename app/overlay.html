@@ -18,6 +18,7 @@
     <div class="ttl"><b id="pTitle">Edgebuds</b><span class="gl"><span id="conn" class="conn" role="status"></span><span id="gline" class="sub"></span></span></div>
     <span class="hpill" title="내 하트"><svg viewBox="0 0 10 9" width="12" height="11" aria-hidden="true"><path d="M1 1h3v1h2V1h3v4H8v1H7v1H6v1H4V7H3V6H2V5H1z" fill="#e5484d"/></svg><b id="hdrHearts">0</b></span>
     <label class="icon-btn qt" title="조용 모드: 친구 말풍선과 소리를 줄여요"><input type="checkbox" id="quiet" role="switch" aria-label="조용 모드"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6h2l3-3v10L5 10H3z" fill="currentColor"/><path class="on" d="M10.5 5.5l4 4M14.5 5.5l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="off" d="M10.5 5.5c1 .8 1 4.2 0 5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></label>
+    <button type="button" class="icon-btn" id="dndBtn" aria-pressed="false" title="방해금지: 친구 캐릭터를 숨기고, 나를 @부른 메시지만 받아요"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10.5 2.5a5.5 5.5 0 1 0 3 9.5 6 6 0 0 1-3-9.5z" fill="currentColor"/></svg><span class="sr-only">방해금지</span></button>
     <button type="button" class="icon-btn" id="toSettings" aria-label="설정" title="설정"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M7 1h2v2l1.4.6 1.4-1.4 1.4 1.4-1.4 1.4L13 7h2v2h-2l-.6 1.4 1.4 1.4-1.4 1.4-1.4-1.4L9 13v2H7v-2l-1.4-.6-1.4 1.4-1.4-1.4 1.4-1.4L3 9H1V7h2l.6-1.4-1.4-1.4 1.4-1.4 1.4 1.4L7 3z" fill="currentColor"/><circle cx="8" cy="8" r="2.2" fill="var(--paper)"/></svg></button>
     <button type="button" class="icon-btn" id="pclose" aria-label="패널 닫기">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -107,7 +108,7 @@
           <button class="btn primary" type="submit">추가</button>
         </form>
         <ul class="todo" id="todoList"></ul>
-        <p class="hint">끝낼 때마다 친구들한테 알려줘요 · 하루 10개까지 하트 +1</p>
+        <p class="hint">적은 지 10분 넘은 할 일을 끝내면 하트 +1 (하루 5개까지, 할 일마다 한 번만)</p>
       </section>
       <section class="card">
         <header class="ch"><b>오늘의 미션</b><span class="sub">매일 새로 나와요</span></header>
@@ -121,7 +122,7 @@
 
     <!-- 놀이 -->
     <div class="tabp" data-tab="play" role="tabpanel" hidden>
-      <p class="hint top">게임을 고르면 접속한 친구 모두에게 초대가 가요. 공부 중인 친구는 빠져요.</p>
+      <p class="hint top">게임을 고르면 10초 동안 참가자를 모아요. "참여"를 누른 친구만 같이 하고, 인원이 모자라면 시작하지 않아요. 공부 중인 친구에게는 초대가 안 가요.</p>
       <div id="gameMenu" class="games" role="group" aria-label="게임 고르기">
         <span class="glab">몸으로 놀기</span>
         <button type="button" class="gcard" data-g="star"><b>별 잡기</b><span>떨어지는 별 먼저 잡기</span></button>
@@ -309,6 +310,7 @@
 <script src="market.js"></script>
 <script src="travel.js"></script>
 <script src="farm.js"></script>
+<script src="lobby.js"></script>
 <script src="games2.js"></script>
 <script src="overlay.js"></script>
 </body>

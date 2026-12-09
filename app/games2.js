@@ -85,9 +85,9 @@
     }
 
     // ---------- 시작 (호스트) ----------
-    function start(kind) {
+    function start(kind, only) {
       if (g || api.busy()) { api.toast('이미 게임이 진행 중이에요'); return; }
-      const ids = everyone();
+      const ids = Array.isArray(only) && only.length ? only.slice() : everyone();
       if (kind === 'liar' && ids.length < 3) { api.toast('라이어 게임은 3명 이상이 필요해요', 2200); return; }
       if (['snow', 'rps', 'hide', 'word', 'kung', 'rev'].includes(kind) && ids.length < 2) { api.toast('친구가 1명 이상 접속해 있어야 해요', 2200); return; }
       const names = {}; ids.forEach((id) => { names[id] = id === me.id ? me.name : nameOf(id); });

@@ -4,6 +4,7 @@
   const S = () => root.EB_SPRITES;
   const PRICES = Object.fromEntries(Object.entries(root.EB_SPRITES.ACC).filter(([, a]) => a.price).map(([k, a]) => [k, a.price]));
   const SLOT = Object.fromEntries(Object.entries(root.EB_SPRITES.ACC).filter(([, a]) => a.slot && a.slot !== 'weather').map(([k, a]) => [k, a.slot]));
+  const fmtMin = (m) => (m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분');
   const STUDY_OPTS = [15, 25, 50, 90, 120];
   const isDecember = () => new Date().getMonth() === 11;
 
@@ -35,9 +36,37 @@
       const list = base.split(',').filter(Boolean);
       if (weatherOn && weather === 'rain') list.push('umbrella');
       if (weatherOn && weather === 'snow' && !list.includes('scarf')) list.push('scarf');
+      if (document.body.classList.contains('night') && !list.some((k) => S().ACC[k] && S().ACC[k].slot === 'head')) list.push('nightcap');
       return list.join(',');
     }
     function applyAcc(rec) { if (rec.walker) rec.walker.setAcc(accFor(rec)); }
+
+    // 여행: 배낭 메고 가까운 화면 끝으로 걸어 나갔다가, 반대쪽에서 걸어 들어와요
+    function tripOut(rec) {
+      rec.tripping = true;
+      const w = rec.walker, body = rec.el.querySelector('.body'); if (!w || !body) { rec.el.classList.add('trip'); return; }
+      if (w.studying) w.study(false);
+      const r = rec.el.getBoundingClientRect(), cx = r.left + r.width / 2, dir = cx > window.innerWidth / 2 ? 1 : -1;
+      const dist = (dir > 0 ? window.innerWidth - cx : cx) + 90;
+      rec.tripDir = dir; w.dir = dir; w.still = true; w.start('run', 3.2);
+      rec.el.classList.add('tripping');
+      if (rec.tripAnim) rec.tripAnim.cancel();
+      rec.tripAnim = body.animate([{ translate: '0 0' }, { translate: dir * dist + 'px 0' }], { duration: 3000, easing: 'linear', fill: 'forwards' });
+      rec.tripAnim.onfinish = () => { if (rec.tripping) { rec.el.classList.add('trip'); rec.el.classList.remove('tripping'); } };
+    }
+    function tripIn(rec) {
+      rec.tripping = false;
+      const w = rec.walker, body = rec.el.querySelector('.body');
+      rec.el.classList.remove('trip');
+      if (!w || !body) return;
+      const r = rec.el.getBoundingClientRect(), cx = r.left + r.width / 2, from = -(rec.tripDir || 1);
+      const dist = (from > 0 ? window.innerWidth - cx : cx) + 90;
+      if (rec.tripAnim) rec.tripAnim.cancel();
+      w.dir = -from; w.still = true; w.start('run', 3.2);
+      rec.el.classList.add('tripping');
+      rec.tripAnim = body.animate([{ translate: from * dist + 'px 0' }, { translate: '0 0' }], { duration: 3000, easing: 'linear' });
+      rec.tripAnim.onfinish = () => { rec.tripAnim = null; rec.el.classList.remove('tripping'); if (rec.me) api.setStill(false); else w.still = false; w.start('cheer', 1.4); };
+    }
 
     // 이름표 위 팻말 (공부 중이면 남은 시간)
     function renderTag(rec) {
@@ -46,13 +75,15 @@
       if (!el) { el = document.createElement('span'); el.className = 'sign'; rec.el.insertBefore(el, rec.el.querySelector('.nm')); }
       const ex = rec.me ? me.extra || {} : rec.extra || {};
       const left = ex.study ? Math.ceil((ex.study - Date.now()) / 60000) : 0;
-      const trip = ex.trip && ex.trip > Date.now();
-      const text = left > 0 ? (trip ? '여행 중 · ' : '공부 중 ') + left + '분' : (ex.sign || '');
-      rec.el.classList.toggle('trip', !!trip);
+      const trip = !!(ex.trip && ex.trip > Date.now());
+      const text = left > 0 ? (trip ? '여행 중 · ' : '공부 중 ') + fmtMin(left) : ex.dnd ? '방해금지' : (ex.sign || '');
+      el.classList.toggle('dndsign', !!ex.dnd && left <= 0);
+      if (trip && !rec.tripping) tripOut(rec);
+      if (!trip && rec.tripping) tripIn(rec);
       el.textContent = text;
       el.hidden = !text;
       el.classList.toggle('studying', left > 0);
-      if (rec.walker) {
+      if (rec.walker && !rec.tripping) {
         if (left > 0 && !rec.walker.studying) rec.walker.study(true);
         if (left <= 0 && rec.walker.studying) rec.walker.study(false);
       }
@@ -121,13 +152,15 @@
       rec.el.addEventListener('pointerleave', () => { rec._pet.meter = Math.max(0, rec._pet.meter - 0.3); });
     }
 
+    // 여행 중(떠나는 중 포함)인 캐릭터는 안거나 쓰다듬을 수 없어요
+    const away = (r) => !!(r && (r.tripping || (r.el && r.el.classList.contains('trip'))));
     // ---------- 포옹: 내 캐릭터를 친구 위에 놓으면 ----------
     function onMyDrop() {
-      if (!me.el) return false;
+      if (!me.el || away(me)) return false;
       const a = me.el.querySelector('.body').getBoundingClientRect();
       let best = null, bestD = 1e9;
       peers.forEach((p) => {
-        if (!p.el || !p.walker || p.walker.mode !== 'ground') return;
+        if (!p.el || !p.walker || p.walker.mode !== 'ground' || away(p)) return;
         const b = p.el.querySelector('.body').getBoundingClientRect();
         const overlap = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top - 30;
         const d = Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2);
@@ -159,6 +192,7 @@
       clickT = setTimeout(() => { clickT = null; clickRec = null; single(); }, 260);
     }
     function pokeTo(rec) {
+      if (window.EB_AWAY && window.EB_AWAY(rec.id)) return;
       api.emit({ t: 'poke', to: rec.id });
       if (window.EB_ACH) EB_ACH.bump('poke');
       playPoke(me, rec);
@@ -221,7 +255,7 @@
       syncExtra();
       if (studyMin >= CHALLENGE) sysLog('완벽 집중 챌린지 시작! 2시간 동안 채팅·사진·그림 쪽지를 안 보내면 하트 ' + CH_REWARD + '개.', true);
       const st = streakInfo();
-      sysLog(studyMin + '분 공부를 시작했어요.' + (st.combo ? ' 오늘 ' + (st.combo + 1) + '번째, 끝내면 연속 보너스!' : ' 친구들 화면에도 공부 중으로 보여요.'), true);
+      sysLog(fmtMin(studyMin) + ' 공부를 시작했어요.' + (st.combo ? ' 오늘 ' + (st.combo + 1) + '번째, 끝내면 연속 보너스!' : ' 친구들 화면에도 공부 중으로 보여요.'), true);
       renderStudyBtn();
       if (api.trip) api.trip.start(studyMin);
     }
@@ -245,7 +279,7 @@
         heartsBurst(me, 6 + Math.min(combo, 5) * 2);
         if (me.walker) me.walker.start('cheer', 1.4);
         if (studyMin >= CHALLENGE && focusClean) { addHearts(CH_REWARD, '2시간 완벽 집중 챌린지'); heartsBurst(me, 30); sysLog('완벽 집중 챌린지 성공! 2시간 동안 한 번도 딴짓 안 했어요. 하트 +' + CH_REWARD, true); if (api.sfx) api.sfx('win'); }
-        sysLog('공부 ' + studyMin + '분 완료! 오늘 ' + combo + '번째' + (days > 1 ? ', ' + days + '일 연속' : '') + (together ? ', 친구 ' + together + '명이 같이 했어요' : '') + '.', true);
+        sysLog('공부 ' + fmtMin(studyMin) + ' 완료! 오늘 ' + combo + '번째' + (days > 1 ? ', ' + days + '일 연속' : '') + (together ? ', 친구 ' + together + '명이 같이 했어요' : '') + '.', true);
       } else {
         const st = streakInfo();
         if (st.combo) { store('eb_streak', { day: st.day, combo: 0, days: st.days }); sysLog('중간에 그만둬서 오늘 연속 기록이 초기화됐어요.', true); }
@@ -367,13 +401,13 @@
       const target = (id) => (id === me.id ? me : peers.get(id));
       switch (ev.t) {
         case 'pet': {
-          const to = target(ev.to); if (!to) return true;
+          const to = target(ev.to); if (!to || away(to)) return true;
           heartsBurst(to, 4); if (to.walker) to.walker.melt();
           if (to === me && from) sysLog(from.name + '님이 쓰다듬어 줬어요');
           return true;
         }
         case 'hug': {
-          const to = target(ev.to); if (!from || !to) return true;
+          const to = target(ev.to); if (!from || !to || away(from) || away(to)) return true;
           playHug(from, to);
           if (to === me) { addHearts(3, from.name + '랑 포옹'); sysLog(from.name + '님이 안아줬어요'); }
           return true;
@@ -392,7 +426,7 @@
     }
 
     function onPresence(rec, p) {
-      const ex = { acc: String(p.acc || '').slice(0, 80), sign: String(p.sign || '').slice(0, 10), study: +p.study || 0, trip: +p.trip || 0 };
+      const ex = { acc: String(p.acc || '').slice(0, 80), sign: String(p.sign || '').slice(0, 10), study: +p.study || 0, trip: +p.trip || 0, dnd: p.dnd ? 1 : 0 };
       rec.extra = ex;
       applyAcc(rec);
       renderTag(rec);

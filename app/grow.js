@@ -108,10 +108,11 @@
         setTimeout(() => { api.heartsBurst(a, 4); api.heartsBurst(b, 4); bubble(a, '짝!', 1200); api.sfx('pop'); }, 260);
       });
     }
-    function doHiFive(id) { const r = peers.get(id); if (!r) return; api.emit({ t: 'hifive', to: id }); hiFive(me, r); }
+    function doHiFive(id) { const r = peers.get(id); if (!r) return; if (window.EB_AWAY && window.EB_AWAY(id)) return; api.emit({ t: 'hifive', to: id }); hiFive(me, r); }
     let holding = null;
     function toggleHold(id) {
       const r = peers.get(id); if (!r || !me.walker) return;
+      if (holding !== id && window.EB_AWAY && window.EB_AWAY(id)) return;
       if (holding === id) { holding = null; me.walker.followLead(null); me.el.classList.remove('holding'); api.emit({ t: 'hold', to: id, on: 0 }); api.toast('손을 놓았어요', 1400); return; }
       holding = id; me.walker.followLead(r.walker); me.el.classList.add('holding');
       api.emit({ t: 'hold', to: id, on: 1 });

@@ -14,7 +14,7 @@
   let moveMode = load('eb_move', 'walk') === 'still' ? 'still' : 'walk';
   let draggingAny = false;
   let gameStill = false;
-  let market = null, extras = null, games2 = null, extras2 = null, extras3 = null, grow = null, daily = null, deco = null;
+  let lobby = null, market = null, extras = null, games2 = null, extras2 = null, extras3 = null, grow = null, daily = null, deco = null;
   let unlocked = load('eb_unlocked', []);
   if (!Array.isArray(unlocked)) unlocked = [];
   const ACH = window.EB_ACH;
@@ -36,6 +36,27 @@
   let autoAway = false;
   let curItem = 'heart';
   let unread = 0;
+  // ---------- 방해금지 ----------
+  let dnd = !!load('eb_dnd', false), dndMissed = 0;
+  const mentioned = (text) => { const t = String(text).toLowerCase(); return t.includes('@' + String(me.name).toLowerCase()) || t.includes('@모두') || t.includes('@all'); };
+  function dndCard(rec, name, animal, text) {
+    const box = document.querySelector('.dndstack') || (() => { const d = document.createElement('div'); d.className = 'dndstack'; document.body.appendChild(d); return d; })();
+    const el = document.createElement('div'); el.className = 'dndcard';
+    el.innerHTML = '<span class="av">' + avatar(animal) + '</span><div class="dtx"><b>' + esc(name) + '</b><span>' + esc(text) + '</span></div><div class="dbt"><button type="button" class="icon-btn" data-r="👍" aria-label="좋아요">👍</button><button type="button" class="icon-btn" data-r="👎" aria-label="별로예요">👎</button></div><i class="dbar"></i>';
+    box.appendChild(el);
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
+    el.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => { sendChat(b.dataset.r + ' @' + name); close(); }));
+    setTimeout(close, 10000);
+  }
+  function setDnd(v) {
+    dnd = !!v; store('eb_dnd', dnd);
+    document.body.classList.toggle('dnd', dnd);
+    const b = $('dndBtn'); if (b) b.setAttribute('aria-pressed', String(dnd));
+    if (api && api.setExtra) api.setExtra({ dnd: dnd ? 1 : 0 });
+    if (dnd) { peers.forEach(hideBubble); game.toast('방해금지 켜짐 · 나를 @부른 메시지만 오른쪽 아래에 떠요', 2600); }
+    else { game.toast(dndMissed ? '방해금지 동안 메시지 ' + dndMissed + '개가 왔어요' : '방해금지를 껐어요', 2200); if (dndMissed && !panelOpen) { unread += dndMissed; setBadge(); } dndMissed = 0; }
+    if (extras) extras.renderTag(me);
+  }
   let panelOpen = false;
   let hist = [];
   let joinedAt = 0;
@@ -64,7 +85,7 @@
       if (extras2 && extras2.friendPick(rec)) return;
       if (extras) extras.friendClick(rec, () => throwTo(rec.id)); else throwTo(rec.id);
     });
-    if (isMe) b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (extras) extras.openEmoteMenu(); });
+    if (isMe) b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (b.classList.contains('trip') || b.classList.contains('tripping')) { game.toast('여행 중엔 캐릭터랑 놀 수 없어요', 1600); return; } if (extras) extras.openEmoteMenu(); });
     if (!isMe) {
       // 돌을 든 채로 꾹 누르면 메테오
       let lp = null;
@@ -377,8 +398,13 @@
     sysLog(rec.name + '님이 나갔어요.');
   }
 
+  const TOUCH = ['pet', 'hug', 'poke', 'throw', 'emote', 'follow', 'stack', 'hifive', 'hold', 'nag', 'meteor'];
+  const isAway = (r) => !!(r && r.el && (r.el.classList.contains('trip') || r.el.classList.contains('tripping')));
+  // 내가 여행 중이거나 상대가 여행 중이면 true (그리고 안내)
+  window.EB_AWAY = (id, quiet) => { const r = id === me.id ? me : peers.get(id); const a = isAway(me) ? '여행 중엔 캐릭터랑 놀 수 없어요' : isAway(r) ? (r.name + '님은 여행 중이에요') : ''; if (a && !quiet) game.toast(a, 1600); return !!a; };
   function onEvent(ev) {
     const from = peers.get(ev.from);
+    if (TOUCH.includes(ev.t) && (isAway(from) || (ev.to && isAway(ev.to === me.id ? me : peers.get(ev.to))))) return;
     if (grow) grow.onReceive(ev);
     switch (ev.t) {
       case 'photo': {
@@ -386,6 +412,7 @@
         const name = from ? from.name : String(ev.name || '친구').slice(0, 12);
         const animal = from ? from.animal : (ANIMALS[ev.animal] ? ev.animal : 'deer');
         if (pushHist({ mid: String(ev.mid || N.newId()), from: ev.from, name, animal, text: '(사진)', img: ev.img, ts: ev.ts || Date.now() })) {
+          if (dnd) { dndMissed++; break; }
           if (from) bubble(from, '사진을 보냈어요', 2200);
           if (!panelOpen) { unread++; setBadge(); }
           if (extras3) extras3.sfx('msg');
@@ -398,7 +425,9 @@
         const name = from ? from.name : String(ev.name || '친구').slice(0, 12);
         const animal = from ? from.animal : (ANIMALS[ev.animal] ? ev.animal : 'deer');
         if (pushHist({ mid: ev.mid, from: ev.from, name, animal, text, ts: ev.ts })) {
-          if (from) { from.el.classList.remove('typing'); bubble(from, esc(text), msgMs(text)); }
+          if (from) from.el.classList.remove('typing');
+          if (dnd) { if (mentioned(text)) dndCard(from, name, animal, text); else dndMissed++; break; }
+          if (from) bubble(from, esc(text), msgMs(text));
           if (!panelOpen) { unread++; setBadge(); }
           if (extras3) extras3.sfx('msg');
         }
@@ -433,6 +462,9 @@
         break;
       case 'buy': case 'sold': case 'fishbrag': case 'fishwow':
         if (market) market.onEvent(ev);
+        break;
+      case 'lobby':
+        if (lobby) lobby.onEvent(ev);
         break;
       case 'water': case 'goldcrop':
         if (api.farm) api.farm.onEvent(ev);
@@ -644,17 +676,20 @@
   $('send').addEventListener('submit', (e) => {
     e.preventDefault();
     const inp = $('msg');
-    const text = inp.value.trim().slice(0, 80);
-    if (!text) return;
-    if (!connected || !room) { sysLog('연결이 안 돼서 보내지 못했어요. 잠시 후 다시 해보세요.'); return; }
+    if (sendChat(inp.value)) inp.value = '';
+  });
+  function sendChat(raw) {
+    const text = String(raw || '').trim().slice(0, 80);
+    if (!text) return false;
+    if (!connected || !room) { sysLog('연결이 안 돼서 보내지 못했어요. 잠시 후 다시 해보세요.'); return false; }
     const mid = N.newId();
     pushHist({ mid, from: me.id, name: me.name, animal: me.animal, text, ts: Date.now() });
-    bubble(me, esc(text), msgMs(text));
+    if (!dnd) bubble(me, esc(text), msgMs(text));
     room.emit({ t: 'msg', mid, text, name: me.name, animal: me.animal });
     if (extras) extras.breakFocus('채팅을 보내서');
     ACH.bump('msg');
-    inp.value = '';
-  });
+    return true;
+  }
   $('msg').addEventListener('input', () => {
     if (!connected || !room) return;
     const now = Date.now();
@@ -678,6 +713,7 @@
     document.body.classList.toggle('quiet', quiet);
     if (quiet) peers.forEach(hideBubble);
   }
+  if ($('dndBtn')) $('dndBtn').addEventListener('click', () => setDnd(!dnd));
   $('quiet').addEventListener('change', (e) => { setQuiet(e.target.checked); eb.setQuiet(quiet); });
 
   // 설정
@@ -716,7 +752,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard'));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard'));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
@@ -763,7 +799,7 @@
     if (game.active || (games2 && games2.active)) { game.toast('이미 게임이 진행 중이에요'); return; }
     if (me.extra && +me.extra.study > Date.now()) { game.toast('공부 중엔 게임을 열 수 없어요. 공부를 마치고 놀아요!', 2400); return; }
     togglePanel(false);
-    if (b.dataset.g === 'star') game.start(); else games2.start(b.dataset.g);
+    lobby.open(b.dataset.g);
   });
   const studyMenu = $('studyMenu');
   function renderFocus() {
@@ -854,6 +890,7 @@
     furniIds: (k) => (extras2 ? extras2.furniIds(k) : []),
     placeFurni: (k) => extras2 && extras2.placeFurni(k),
     studying: () => !!(extras && extras.studying),
+    refreshAcc: () => { if (!extras) return; extras.applyAcc(me); peers.forEach((r) => extras.applyAcc(r)); },
     onFloor: () => api.farm && api.farm.overlay(),
     setExtra: (o) => {
       const ex = me.extra || (me.extra = {});
@@ -863,7 +900,8 @@
     },
     sendMail: (to, obj) => (room && connected ? room.sendMail(to, obj) : Promise.resolve(false)),
     pushNote: (q, n) => { pushHist({ mid: 'n' + q.from + n.ts, from: q.from, name: q.name, animal: q.animal, text: '[쪽지] ' + String(n.text).slice(0, 80), ts: +n.ts || Date.now() }); if (panelOpen) renderLog(); },
-    sfx: (k) => extras3 && extras3.sfx(k),
+    sfx: (k) => !dnd && extras3 && extras3.sfx(k),
+    get dnd() { return dnd; },
     pushDoodle: (rec, d) => pushHist({ mid: N.newId(), from: rec.id, name: rec.name, animal: rec.animal, text: '(그림 쪽지)', doodle: d, ts: Date.now() }),
     dragging: (v) => { draggingAny = !!v; if (v) eb.setIgnore(false); },
     menuAction: (a) => {
@@ -884,6 +922,8 @@
   market = window.EB_MARKET.init(api);
   const travel = window.EB_TRAVEL.init(api); api.trip = travel;
   const farm = window.EB_FARM.init(api); api.farm = farm; farm.overlay();
+  setTimeout(() => setDnd(dnd), 300);
+  lobby = window.EB_LOBBY.init(api, (g, ids) => { if (g === 'star') game.start(ids); else games2.start(g, ids); });
   $('doodToggle').addEventListener('click', () => { const w = $('doodWrap'); w.hidden = !w.hidden; $('doodToggle').setAttribute('aria-expanded', String(!w.hidden)); $('doodToggle').setAttribute('aria-pressed', String(!w.hidden)); if (!w.hidden) extras2.onTab('doodle'); });
   games2 = window.EB_GAMES2.init(api);
   // 패널 탭

@@ -36,6 +36,7 @@
       const night = h < 6;
       root.EB_NIGHT = night;
       document.body.classList.toggle('night', night);
+      if (api.refreshAcc) api.refreshAcc();
       if (h >= 6 && h < 11 && load('eb_morning', '') !== todayKey()) {
         store('eb_morning', todayKey());
         setTimeout(() => all().forEach((r, i) => setTimeout(() => {

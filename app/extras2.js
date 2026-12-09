@@ -25,6 +25,7 @@
     function friendPick(rec) {
       if (pickMode !== 'follow') return false;
       pickMode = null;
+      if (window.EB_AWAY && window.EB_AWAY(rec.id)) return true;
       if (me.walker && rec.walker) me.walker.followLead(rec.walker);
       api.emit({ t: 'follow', to: rec.id });
       if (window.EB_ACH) EB_ACH.bump('follow');
@@ -43,7 +44,7 @@
         const t = top.el.querySelector('.body').getBoundingClientRect();
         const overX = a.left < t.right - 6 && a.right > t.left + 6;
         const above = a.bottom < t.top + t.height * 0.55 && a.bottom > t.top - 120;
-        if (overX && above) {
+        if (overX && above && !(window.EB_AWAY && window.EB_AWAY(p.id, true))) {
           me.walker.rideOn(p.walker);
           api.emit({ t: 'stack', on: p.id });
           if (window.EB_ACH) EB_ACH.bump('stack');
@@ -473,6 +474,8 @@
 
     // =============== 할 일 ===============
     let todos = load('eb_todos', []); if (!Array.isArray(todos)) todos = [];
+    const TODO_MIN_AGE = 10 * 60000, TODO_DAILY = 5; let lastTodoPing = 0;
+    todos.forEach((t) => { if (!t.at) t.at = 0; if (t.done && !t.paid) t.paid = t.done; });
     function doneToday() { const k = todayKey(); return todos.filter((t) => t.done === k).length; }
     function renderTodos() {
       const ul = $('todoList'); if (!ul) return;
@@ -485,11 +488,19 @@
         store('eb_todos', todos);
         if (c.checked) {
           if (me.walker) me.walker.start('cheer', 1.4);
-          api.heartsBurst(me, 4);
-          const n = doneToday();
-          if (n <= 10) api.addHearts(1, '할 일 끝');
-          api.emit({ t: 'todo', n });
-          if (window.EB_ACH) EB_ACH.bump('todo');
+          // 보상은 할 일마다 딱 한 번, 적은 지 10분이 지난 것만, 하루 5개까지
+          const age = Date.now() - (+t.at || 0), paid = todos.filter((x) => x.paid === todayKey()).length;
+          if (t.paid) { /* 이미 보상 받은 할 일 */ }
+          else if (age < TODO_MIN_AGE) api.toast('적은 지 10분이 안 된 할 일은 보상이 없어요 (악용 방지)', 2400);
+          else if (paid >= TODO_DAILY) { t.paid = todayKey(); api.toast('오늘 할 일 보상은 다 받았어요 (하루 ' + TODO_DAILY + '개)', 2000); }
+          else {
+            t.paid = todayKey();
+            api.heartsBurst(me, 4);
+            api.addHearts(1, '할 일 끝');
+            if (window.EB_ACH) EB_ACH.bump('todo');
+            if (Date.now() - lastTodoPing > 3 * 60000) { lastTodoPing = Date.now(); api.emit({ t: 'todo', n: paid + 1 }); }
+          }
+          store('eb_todos', todos);
         }
         renderTodos();
       }));
@@ -501,7 +512,10 @@
       f.addEventListener('submit', (e) => {
         e.preventDefault();
         const v = $('todoInput').value.trim().slice(0, 40); if (!v) return;
-        todos.push({ text: v, done: '' }); store('eb_todos', todos);
+        if (v.replace(/\s/g, '').length < 2) { api.toast('할 일을 조금 더 구체적으로 적어주세요', 1800); return; }
+        if (todos.some((t) => !t.done && t.text === v)) { api.toast('같은 할 일이 이미 있어요', 1600); return; }
+        if (todos.filter((t) => !t.done).length >= 20) { api.toast('남은 할 일은 20개까지 적을 수 있어요', 1800); return; }
+        todos.push({ text: v, done: '', at: Date.now() }); store('eb_todos', todos);
         $('todoInput').value = '';
         renderTodos();
       });
@@ -563,6 +577,7 @@
     function bumpNag() { if (window.EB_ACH) EB_ACH.bump('nag'); }
     function sendNag(id) {
       const rec = peers.get(id); if (!rec) return;
+      if (window.EB_AWAY && window.EB_AWAY(id)) return;
       if (Date.now() - nagCool < 8000) { api.toast('조금 있다가 다시 독촉할 수 있어요', 1500); return; }
       nagCool = Date.now();
       const m = nagText();

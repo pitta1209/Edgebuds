@@ -29,10 +29,10 @@
     isHost() { return this.g && this.g.host === this.o.me().id; }
 
     // ---------- 호스트 ----------
-    start() {
+    start(ids) {
       if (this.g) return;
       const me = this.o.me();
-      const ev = { t: 'game', a: 'start', gid: rid(), host: me.id, hostName: me.name, rounds: ROUNDS };
+      const ev = { t: 'game', a: 'start', gid: rid(), host: me.id, hostName: me.name, rounds: ROUNDS, ids: Array.isArray(ids) ? ids : undefined };
       this.o.send(ev);
       this.onEvent(Object.assign({ from: me.id }, ev));
       setTimeout(() => this.hostRound(1), 1600);
@@ -87,6 +87,7 @@
       switch (ev.a) {
         case 'start':
           if (g && g.gid !== ev.gid) return;   // 이미 다른 판 진행 중
+          if (Array.isArray(ev.ids) && !ev.ids.includes(this.o.me().id)) return;   // 참여 안 한 사람
           this.g = { gid: ev.gid, host: ev.host, rounds: ev.rounds || ROUNDS, scores: {}, names: {}, cur: 0, open: 0 };
           this.toast(ev.from === this.o.me().id ? '별 잡기 시작! 별이 뜨면 먼저 누르세요' : (ev.hostName || '친구') + '님이 별 잡기를 열었어요');
           this.renderBoard();

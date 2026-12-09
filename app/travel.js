@@ -7,6 +7,7 @@
     ['kingdom', '구름 위 황금 왕국', 2], ['fairy', '동화 왕국', 2],
     ['worldtree', '세계수의 숲', 3]
   ];
+  const fmtMin = (m) => (m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분');
   const RNAME = ['보통', '드묾', '전설', '신화'];
   const ODDS = { normal: [62, 30, 7, 1], best: [25, 45, 22, 8] };
   const cache = {};
@@ -55,7 +56,7 @@
       sysLog('여행에서 돌아왔어요! "' + p[1] + '" 엽서를 받았어요' + (mates && mates.length ? ' (친구 ' + mates.length + '명이랑 같이 찍었어요)' : ''), true);
       if (p[2] >= 2) api.emit({ t: 'postcard', k: p[0] });
       const ov = document.createElement('div'); ov.className = 'reveal open postrev t' + (p[2] + 2);
-      ov.innerHTML = '<div class="rcard"><span class="sub">' + min + '분 공부 여행에서 돌아왔어요</span>' + card(p, who, true) + '<button type="button" class="btn primary">엽서첩에 넣기</button></div>';
+      ov.innerHTML = '<div class="rcard"><span class="sub">' + fmtMin(min) + ' 공부 여행에서 돌아왔어요</span>' + card(p, who, true) + '<button type="button" class="btn primary">엽서첩에 넣기</button></div>';
       document.body.appendChild(ov); api.dragging(true);
       api.sfx(p[2] >= 2 ? 'win' : 'unlock'); if (p[2] >= 2) api.heartsBurst(me, 12);
       ov.querySelector('button').addEventListener('click', () => { ov.remove(); api.dragging(false); renderAlbum(); });
@@ -70,7 +71,7 @@
       box.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
         const a = album[+b.dataset.a], p = PLACES.find((x) => x[0] === a.k);
         const ov = document.createElement('div'); ov.className = 'reveal open postrev t' + (p[2] + 2);
-        ov.innerHTML = '<div class="rcard"><span class="sub">' + new Date(a.ts).toLocaleDateString() + ' · ' + a.min + '분 공부</span>' + card(p, a.who, true) + '<div class="row"><button type="button" class="btn" data-brag>친구들한테 보여주기</button><button type="button" class="btn primary" data-x>닫기</button></div></div>';
+        ov.innerHTML = '<div class="rcard"><span class="sub">' + new Date(a.ts).toLocaleDateString() + ' · ' + fmtMin(a.min) + ' 공부</span>' + card(p, a.who, true) + '<div class="row"><button type="button" class="btn" data-brag>친구들한테 보여주기</button><button type="button" class="btn primary" data-x>닫기</button></div></div>';
         document.body.appendChild(ov); api.dragging(true);
         const close = () => { ov.remove(); api.dragging(false); };
         ov.querySelector('[data-x]').addEventListener('click', close);

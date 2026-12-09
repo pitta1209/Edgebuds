@@ -244,6 +244,7 @@
   const ACC = {
     santa: { label: '산타 모자', slot: 'head', at: 'top', rows: ['......22.', '....11122', '..111111.', '.1111111.', '222222222'] },
     crown: { label: '왕관', slot: 'head', at: 'top', rows: ['6.66.6', '666666', '616616'] },
+    nightcap: { label: '잠옷 모자', slot: 'head', at: 'top', hidden: true, rows: ['....2.', '...0..', '..000.', '.0000.', '999999'] },
     ribbon: { label: '리본', slot: 'head', at: 'side', rows: ['55.55', '55355', '55.55'] },
     glasses: { label: '선글라스', slot: 'face', at: 'eye', rows: ['3333333333', '3933..3933'] },
     scarf: { label: '목도리', slot: 'neck', at: 'neck', rows: ['114411441144', '114411441144', '........11..'] },
@@ -563,6 +564,14 @@
   const FISH_ROWS = norm(['..fff..f', '.fffffff', 'fff3fff.', '.fffffff', '..fff..f']);
   // 물고기: [이름, 몸 색, 모양, 희귀도 1~5, 무늬 색]. 앞 8마리는 예전 도감 순서 그대로
   const FISH_SHAPES = {
+    K: norm(['......f......f', '.....ff.....ff', '..fffffffffff.', '.f3ffffffffff.', 'fggggggggggff.', '.ggggg..g...ff']),
+    W: norm(['........f......', '..fffffffffff.f', '.fgffgffgffgfff', 'f3ffgffgffgff.f', 'fffffffffffff..', '.gggggggggg....']),
+    H: norm(['f......f....f', 'f.....ff...ff', 'f3fffffffffff', 'f3ffffffffff.', 'f.ggggggggff.', '..........f..']),
+    Q: norm(['.ff.', 'f3ff', '.fff', '..ff', '.ff.', 'fff.', '.ff.', '..ff', '.ff.']),
+    A: norm(['gg.....', '..f....', '...f...', '.fffff.', 'f3ffffff', 'ffffffff', 'f.f.f..f']),
+    M: norm(['f.........f', 'ff.......ff', '.fffffffff.', '..f3fff3f..', '...fffff...', '....fff....', '.....f.....', '.....f.....']),
+    L: norm(['g.g.g.g..', 'fgfgfgf.f', 'f3fffffff', 'fgfgfgf.f', 'g.g.g.g..']),
+    F: norm(['..gg.....', '.fffffff.f', 'f3ffffffff', '.fffffff.f', '..gg.....']),
     n: norm(['..fff..f', '.fffffff', 'fff3fff.', '.fffffff', '..fff..f']),
     s: norm(['..fgf..f', '.fgffgff', 'fg3fgff.', '.fgffgff', '..fgf..f']),
     l: norm(['.ffffffff..', 'f3fffffffff', '.fffffffff.', '.........f.']),
@@ -577,7 +586,12 @@
     ['고등어', '#3a6a8a', 's', 1, '#1f3f5a'], ['꽁치', '#7a9ab8', 'l', 1], ['전갱이', '#a8b8c0', 'n', 1], ['우럭', '#5a4a40', 'n', 2], ['참돔', '#e8707a', 'n', 3], ['광어', '#8a7a60', 'p', 2, '#5a4a3a'], ['가자미', '#a08a6a', 'p', 2, '#6a5a40'],
     ['복어', '#e8d090', 'r', 2, '#5a4a30'], ['구피', '#ff8ab0', 't', 1, '#5ad1ff'], ['엔젤피시', '#e8e0c0', 's', 2, '#3a3a3a'], ['흰동가리', '#ff8a30', 's', 2, '#ffffff'], ['블루탱', '#3a6ad8', 's', 3, '#ffd23f'], ['피라냐', '#8a8a9a', 'n', 3, '#e5484d'],
     ['아로와나', '#c0c8a0', 'l', 4], ['참치', '#2a4a7a', 'b', 4, '#c8d0d8'], ['개복치', '#a8b0b8', 'r', 4, '#7a8088'], ['가오리', '#7a8a9a', 'p', 3, '#5a6a7a'], ['청새치', '#2a5aa8', 'b', 4, '#8ac0ff'], ['상어', '#7a8a98', 'b', 5, '#ffffff'], ['철갑상어', '#6a6a5a', 'l', 5, '#4a4a3a'],
-    ['무지개 잉어 (신화)', '#ff8ab0', 's', 5, '#8fd3ff'], ['요정 물고기 (신화)', '#c8fff4', 't', 5, '#ffd6f0']];
+    ['무지개 잉어 (신화)', '#ff8ab0', 's', 5, '#8fd3ff'], ['요정 물고기 (신화)', '#c8fff4', 't', 5, '#ffd6f0'],
+    ['청어', '#8aa8c8', 'n', 1, '#dfe8f2'], ['나비고기', '#ffd23f', 's', 2, '#2b2622'], ['갈치', '#d8e0ea', 'l', 2], ['날치', '#4a8ad8', 'F', 2, '#c8e4ff'],
+    ['해마', '#f6a04a', 'Q', 3], ['쏠배감펭', '#e5484d', 'L', 3, '#fff0e0'], ['곰치', '#6a7a3a', 'l', 3, '#c8c070'],
+    ['아귀', '#5a4a3a', 'A', 4, '#fff6a0'], ['귀상어', '#7a8a9a', 'H', 4, '#e8eef4'], ['만타가오리', '#2a3a5a', 'M', 4, '#e8eef4'],
+    ['백상아리', '#8a9aaa', 'K', 5, '#f4f6f8'], ['고래상어', '#3a5a7a', 'W', 5, '#e8f4ff'], ['실러캔스', '#3a4a8a', 'b', 5, '#c8d8ff'], ['메갈로돈 (전설)', '#4a5260', 'K', 5, '#d8dde2']
+  ];
   const fishSprite = (i, px, hidden) => { const f = FISH[i]; return sprite(FISH_SHAPES[f[2]] || FISH_SHAPES.n, { f: hidden ? '#cfc6ba' : f[1], g: hidden ? '#bdb3a6' : (f[4] || f[1]), '3': '#2b2622' }, px); };
   const RPS = {
     rock: { label: '바위', rows: ['..ooo..', '.oggggo', 'oggkggo', 'ogggkgo', '.oggggo', '..oooo.'] },

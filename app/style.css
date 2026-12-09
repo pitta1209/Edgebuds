@@ -379,8 +379,6 @@ select{font:inherit;min-height:38px;border:1px solid var(--line2);border-radius:
 /* ---------- 1.1 ---------- */
 /* 밤 모드: 잠옷 모자 */
 .night .pal .body{position:relative}
-.night .pal .body::before{content:"";position:absolute;left:50%;top:-4px;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:16px solid #5b6fd6;translate:-30% 0;rotate:-14deg;z-index:2;pointer-events:none}
-.night .pal .body::after{content:"";position:absolute;left:50%;top:-10px;width:7px;height:7px;border-radius:50%;background:#fff;translate:-10% 0;z-index:3;pointer-events:none}
 /* 꽃삔: 꽁꽁 */
 .pal.frozen .fl{filter:saturate(.35) brightness(1.18) hue-rotate(160deg);animation:shiver .12s steps(2) infinite}
 .pal.frozen .body{outline:2px dashed #9ad0ff;outline-offset:2px;border-radius:8px}
@@ -986,10 +984,43 @@ details.fold[open]>summary{margin-bottom:10px}
 .farmfoot{display:flex;gap:6px;flex-wrap:wrap}.farmfoot .btn{flex:1}
 .ic.gold svg,.cropo.gold svg{filter:sepia(1) saturate(5) hue-rotate(5deg) brightness(1.15)}
 .goldrow{background:#fff8dc!important;border-color:#f0c94a!important}
-.rank{font-style:normal;display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:#e8a317;color:#fff;font-size:10px;margin-right:4px}
+.crank{font-style:normal;display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:#e8a317;color:#fff;font-size:10px;margin-right:4px}
 .sub.gold{color:#b8860b}
 .furni .cropo{position:absolute;left:0;right:0;bottom:62%;display:flex;justify-content:space-around;pointer-events:none}
 .furni .cropo svg{display:block}
 .furni .cropo.ready{animation:bob 1.6s ease-in-out infinite}
 .furni .cropo.ready::after{content:"";position:absolute;right:2px;top:-6px;width:6px;height:6px;border-radius:50%;background:#ffd23f;box-shadow:0 0 6px #ffd23f}
 .furni.dry{filter:saturate(.6) brightness(.95)}
+/* 게임 대기실 */
+.lobby{position:fixed;left:50%;top:18px;translate:-50% 0;z-index:58;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:16px;background:#fff;border:2px solid var(--ink);box-shadow:var(--shadow);min-width:320px;animation:rpop .4s cubic-bezier(.2,1.6,.4,1)}
+.lring{--p:1;width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--acc) calc(var(--p)*360deg),var(--paper2) 0)}
+.lring b{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:16px}
+.linfo{flex:1;display:flex;flex-direction:column;gap:2px}
+.linfo>b{font-size:15px}.linfo .sub{font-size:11.5px}
+.lwho{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.lwho .av{display:flex;padding:2px;border-radius:6px;background:var(--paper2)}
+.lwho .av svg{width:18px;height:18px}
+.lobby .btn{flex:none}
+/* 여행 배낭 */
+.pal.tripping .body::before{content:"";position:absolute;left:18%;top:40%;width:28%;height:30%;background:#e5484d;border:2px solid #8a2a2a;border-radius:4px 4px 2px 2px;z-index:-1}
+/* 방해금지 */
+#dndBtn[aria-pressed="true"]{background:#3a2f6a;color:#ffe08a}
+.dnd .pal:not(.me){display:none}
+.dnd .bragcard,.dnd .lobby{display:none}
+.sign.dndsign{background:#3a2f6a;color:#ffe08a;border-color:#2a1f52}
+.dndstack{position:fixed;right:16px;bottom:110px;z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.dndcard{pointer-events:auto;position:relative;display:flex;align-items:center;gap:10px;width:300px;padding:10px 10px 12px;border-radius:14px;background:#fff;border:1px solid var(--line2);box-shadow:var(--shadow);overflow:hidden;animation:dndin .3s ease-out}
+.dndcard.out{opacity:0;transform:translateX(20px);transition:.25s}
+.dndcard .av{flex:none;display:flex;padding:3px;border-radius:8px;background:var(--paper2)}
+.dndcard .av svg{width:24px;height:24px}
+.dndcard .dtx{flex:1;display:flex;flex-direction:column;min-width:0}
+.dndcard .dtx b{font-size:12.5px}
+.dndcard .dtx span{font-size:13px;word-break:break-word}
+.dndcard .dbt{display:flex;gap:2px}
+.dndcard .dbt .icon-btn{width:34px;height:34px;font-size:17px}
+.dndcard .dbar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--acc);transform-origin:left;animation:dndbar 10s linear forwards}
+@keyframes dndin{from{opacity:0;transform:translateX(30px)}}
+@keyframes dndbar{to{transform:scaleX(0)}}
+/* 여행 중엔 캐릭터 상호작용 없음: 친구는 아예 못 누르고, 내 캐릭터는 이름표만 눌러 패널을 열 수 있어요 */
+.pal.trip:not(.me),.pal.tripping:not(.me){pointer-events:none}
+.pal.me.trip .body,.pal.me.tripping .body{pointer-events:none}

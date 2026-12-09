@@ -502,6 +502,7 @@
     };
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
+      if (el.classList.contains('trip') || el.classList.contains('tripping')) return;   // 여행 중엔 잡을 수 없어요
       e.preventDefault();
       start = { x: e.clientX, y: e.clientY };
       const r = el.querySelector('.body').getBoundingClientRect();
