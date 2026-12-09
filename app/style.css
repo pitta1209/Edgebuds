@@ -1112,3 +1112,17 @@ details.fold[open]>summary{margin-bottom:10px}
 /* 여행 중엔 머리 위 표시(말풍선 · zzz · 간식 아이콘 · 왕관 · 오라)까지 전부 숨겨요 */
 .pal.trip,.pal.trip *{visibility:hidden!important}
 .pal.tripping .zz,.pal.tripping .emo,.pal.tripping .bub,.pal.tripping .aura{visibility:hidden}
+/* 노말 순무(아기 사슴) 계열: 숨쉬기 + 마법사 반짝이 */
+.pal.skfawn .fl svg{animation:fawnbreathe 2.6s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes fawnbreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.975)}}
+.pal.sksparkle .body::after{content:"✦";position:absolute;right:-2px;top:40%;font-size:10px;color:#ffd23f;text-shadow:0 0 6px #ffd23f;animation:tw 1.3s ease-in-out infinite;pointer-events:none}
+/* 잠자리채 · 잠자리 (세계수의 숲 특별 동작) */
+.bugnet{position:absolute;bottom:32%;width:24px;height:30px;transform-origin:100% 100%;pointer-events:none;z-index:3}
+.bugnet svg{display:block}
+.dfly{position:fixed;z-index:8;width:24px;height:9px;pointer-events:none;transition:opacity .3s}
+.dfly .dw,.dfly .db{position:absolute;left:0;top:0}
+.dfly .dw{animation:dflap .09s steps(2) infinite;transform-origin:50% 100%}
+@keyframes dflap{50%{transform:scaleY(-.6)}}
+.dfly.away{transition:transform 1.2s ease-in,opacity 1.2s;transform:translate(80px,-260px)!important;opacity:0}
+.dfly.got .dw{animation-duration:.05s}
+.calm .dfly .dw{animation:none}

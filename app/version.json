@@ -1,7 +1,7 @@
 {
-  "version": "1.10.2",
+  "version": "1.12.0",
   "shell": 1,
-  "date": "2026-12-09T07:58:10.424Z",
+  "date": "2026-12-09T08:32:50.178Z",
   "files": {
     "achieve.js": "242604bab33dee38aa4855c75cd33adf1725c1bbe833fc7648cf4859be05e5c3",
     "daily.js": "effea285a5485582584cdcd85b1ba311dde7a5ae5dc5a4baf51d66bd74ed3323",
@@ -15,18 +15,18 @@
     "games2.js": "8b32e5ff4bd4c93590859cc365f69e1ebc42e4184a8ea6cfd272ac807e265182",
     "grow.js": "cb23fb3a893b0727361403e8c5c3cfc7273cad1bf91efcc709581ffd40b754ab",
     "lobby.js": "f5a3fb45feb8b5f1c97ccd56d6360ca5aaaa55df52ff8e9f7072f18b789c1cc9",
-    "market.js": "7c70d28de40d36e50871d3d03dbc078a91c2d6d096b3ec088969e5fa48c74804",
+    "market.js": "937e9525e4e3e9919fc72d7773be3d3ee701f3e0276ce57e6cd4ce53092d24f1",
     "net.js": "7bbff16de6f1e6b3be491dfe6e6007709599253ea677557fae5da503c2649107",
     "overlay.html": "23f225a0b8ca8eaf7588cae9250685d45b45ec644c34645ad7b291d3853162d8",
     "overlay.js": "819c4c65408b47b43b7ed92e3771fed709d6cbd62d37f8b85fd78a6fb5886e66",
     "scenery.js": "350837418717fe21554290b4e99f66d92e4281271123c1b70b3de3fa5d9a779a",
     "scenery2.js": "bbcbd1214bcb9b52adc854b695964a55c209aebda20cd58b144aa95731d6a3e6",
     "scenery3.js": "6dcf7c0eba0c87caf631881e2183499eb62d6a9021049f2279d0bafba2cda81b",
-    "sprites.js": "6e1e8d4590ff866c6d63575b18ad863bc89d84ac318ed66737afe2d8ebed4540",
-    "style.css": "23ea32364cc579b11efc0b5743b9f7119fcd5220f78762ecac56d2b35da1be54",
+    "sprites.js": "68769fdbfbfbffeb429f4380847bcdffbd5045d887c46541b854424b960fcf83",
+    "style.css": "847cc55d486eb235e09d6a46c5433e4c6cad17a9750391cd101ef3630c27ff97",
     "travel.js": "93120f18e3c6680e7318852903073a740091e7a98c794c60acf4666ba66abb4e",
     "vendor/mqtt.min.js": "75edc7f9be6a86d5ed6e6dcb76037df682b289fa5db2cd2d927a61608f95b546",
-    "walker.js": "1f834f077154d83fe419964493bad06106f130cd02341628224e69201447c961",
+    "walker.js": "990e7a69300cb5167616a92849df2391c6ab2669f2eb94915c6003b0393facbf",
     "words.js": "fdefae20c4dd109f2a3aa01446057d4535fb6ceb987681cc8cb9aa92678e307a"
   }
 }

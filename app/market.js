@@ -130,7 +130,7 @@
       Object.entries(S().ACC).forEach(([k, a]) => { if (a.tier === tier) for (let n = a.box ? 3 : 1; n--;) out.push(['acc', k, a.label.replace(/ \(.*\)/, '')]); });
       Object.entries(S().AURAS).forEach(([k, a]) => { if (a.tier === tier) for (let n = a.box ? 3 : 1; n--;) out.push(['aura', k, a.label + ' 오라']); });
       Object.entries(S().FURNI).forEach(([k, f]) => { if (f.box && f.tier === tier) for (let n = 3; n--;) out.push(['furni', k, f.label.replace(/ \(.*\)/, '')]); });
-      if (tier >= 3) Object.entries(S().SKINS).forEach(([k, s]) => { if (s.box) for (let n = 1; n--;) out.push(['skin', k, s.label + ' 스킨']); });
+      if (tier >= 3) Object.entries(S().SKINS).forEach(([k, s]) => { if (s.box && (!s.mythOnly || tier === 5)) for (let n = 1; n--;) out.push(['skin', k, s.label + ' 스킨']); });
       return out;
     }
     const owns = ([kind, k]) => kind === 'acc' ? (load('eb_owned', []) || []).includes(k) : kind === 'aura' ? (load('eb_auras', []) || []).includes(k) : kind === 'skin' ? api.hasSkin(k) : false;

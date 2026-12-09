@@ -131,6 +131,64 @@
     return [BL].concat(r);
   }
 
+
+  // ---------- 노말 순무: 카피바라 잠옷을 벗은 아기 사슴 인형 (스킨용 몸) ----------
+  // 동글동글한 얼굴, 눈가 크림색 무늬, 갈색 코, 작은 뿔, 통통한 몸과 크림색 배
+  const FAWN_PAL = { b: '#7ac8ff', r: '#ff5d8f', o: '#6a4a32', h: '#caa27a', H: '#ad855c', l: '#f4e4c6', e: '#2b1a10', w: '#ffffff', n: '#6a3a22', m: '#b98a5e', a: '#a87a4e', A: '#c99c6a', i: '#f4e4c6', c: '#f2b0a0', y: '#fff3c4', t: '#f4e4c6' };
+  const MIR = (h) => h + h.split('').reverse().join('');
+  const FAWN = ['....a.a..', '....aaa..', '.oo..a...', 'oiio.aooo', 'oiiiohhhh', '.oiihhhhh', '..ohhhhhh', '..ohhhhhh', '.ohlllhhh', '.ohlwelhh', '.ohleelhh', '.ohllllnn', '..ohlllnn', '..ohlllll', '...ohllll', '....oohhh', '...ohhhhl', '..ohhhhll', '.oHhhhlll', 'oHHhhhlll', 'oHHhhllll', '.oohhhlll', '..ohhhlll', '..ohhhhll', '...ohhhhh', '...oHHooo'].map(MIR);
+  function fawnFrame(mode, phase, closed, v) {
+    let r = FAWN.slice();
+    const vs = String(v || '').split('+');
+    const has = (k) => vs.includes(k);
+    const put = (y, x, c) => { r[y] = r[y].slice(0, x) + c + r[y].slice(x + 1); };
+    const both = (y, x, c) => { put(y, x, c); put(y, 17 - x, c); };
+    // 순무는 실눈을 뜨지 않아요: 눈은 늘 동그랗게 두고, 감정은 몸으로 표현해요
+    // 귀 쫑긋 / 귀 처짐
+    if (has('earL')) { r[2] = '.....a' + r[2].slice(6); r[3] = '.oo..a' + r[3].slice(6); r[4] = 'oiioo' + r[4].slice(5); r[5] = '.oohh' + r[5].slice(5); }
+    if (has('earR')) { r[2] = r[2].slice(0, 12) + 'a.....'; r[3] = r[3].slice(0, 12) + 'a..oo.'; r[4] = r[4].slice(0, 13) + 'ooiio'; r[5] = r[5].slice(0, 13) + 'hhoo.'; }
+    if (has('droop')) { [2, 3, 4].forEach((y) => [0, 1, 2, 3].forEach((x) => both(y, x, '.'))); both(4, 4, 'o'); [[5, 0, 'o'], [5, 1, 'i'], [5, 2, 'i'], [5, 3, 'o'], [6, 0, 'o'], [6, 1, 'i'], [6, 2, 'o'], [7, 1, 'o']].forEach(([y, x, c]) => both(y, x, c)); }
+    // 팔: 한쪽 흔들기 / 양팔 번쩍
+    if (has('wave1')) { r[16] = r[16].slice(0, 15) + 'oo.'; r[17] = r[17].slice(0, 15) + 'oHo'; r[18] = r[18].slice(0, 15) + 'Ho.'; r[19] = r[19].slice(0, 16) + 'o.'; r[20] = r[20].slice(0, 16) + 'o.'; }
+    if (has('wave2')) { r[15] = r[15].slice(0, 15) + '.oo'; r[16] = r[16].slice(0, 15) + 'oHo'; r[17] = r[17].slice(0, 15) + 'Ho.'; r[18] = r[18].slice(0, 15) + 'o..'; r[19] = r[19].slice(0, 16) + 'o.'; r[20] = r[20].slice(0, 16) + 'o.'; }
+    if (has('up')) {   // 양팔을 위로
+      [[18, 1, '.'], [18, 2, 'o'], [19, 0, '.'], [19, 1, '.'], [19, 2, 'o'], [20, 0, '.'], [20, 1, '.'], [20, 2, 'o'], [14, 1, 'o'], [14, 2, 'o'], [15, 0, 'o'], [15, 1, 'H'], [15, 2, 'H'], [15, 3, 'o'], [16, 0, 'o'], [16, 1, 'H'], [16, 2, 'H'], [17, 1, 'o'], [17, 2, 'H']].forEach(([y, x, c]) => both(y, x, c));
+    }
+    if (has('out')) {   // 양팔을 옆으로 살짝 들기 (동그란 손)
+      [[19, 0, '.'], [19, 1, '.'], [19, 2, 'o'], [20, 0, '.'], [20, 1, '.'], [20, 2, 'o'], [16, 1, 'o'], [16, 2, 'o'], [17, 0, 'o'], [17, 1, 'H'], [17, 2, 'H'], [18, 0, 'o'], [18, 1, 'o'], [18, 2, 'H']].forEach(([y, x, c]) => both(y, x, c));
+    }
+    const noArms = () => [[18, 1, '.'], [18, 2, 'o'], [19, 0, '.'], [19, 1, '.'], [19, 2, 'o'], [20, 0, '.'], [20, 1, '.'], [20, 2, 'o']].forEach(([y, x, c]) => both(y, x, c));
+    if (has('cover')) {   // 슬플 때: 동그란 손으로 두 눈을 가려요
+      noArms();
+      [[8, 4, 'o'], [8, 5, 'o'], [9, 3, 'o'], [9, 4, 'H'], [9, 5, 'H'], [9, 6, 'o'], [10, 3, 'o'], [10, 4, 'H'], [10, 5, 'H'], [10, 6, 'o'], [11, 4, 'o'], [11, 5, 'o'], [12, 3, 'o'], [13, 3, 'o']].forEach(([y, x, c]) => both(y, x, c));
+    }
+    if (has('heart')) {   // 사랑: 가슴 앞에서 두 손으로 하트
+      noArms();
+      [[14, 7, 'r'], [15, 6, 'r'], [15, 7, 'r'], [15, 8, 'r'], [16, 7, 'r'], [16, 8, 'r'], [17, 8, 'r']].forEach(([y, x, c]) => both(y, x, c));
+      both(14, 8, 'l'); both(16, 6, 'l'); both(17, 7, 'l');
+      [[15, 4, 'o'], [15, 5, 'o'], [16, 3, 'o'], [16, 4, 'H'], [16, 5, 'H'], [16, 6, 'o'], [17, 3, 'o'], [17, 4, 'H'], [17, 5, 'H'], [17, 6, 'o'], [18, 4, 'o'], [18, 5, 'o']].forEach(([y, x, c]) => both(y, x, c));
+    }
+    if (has('hug')) {   // 두 팔을 모아 가슴 앞에서 꼭 (몸을 웅크리며)
+      [[18, 1, '.'], [18, 2, 'o'], [19, 0, '.'], [19, 1, '.'], [19, 2, 'o'], [20, 0, '.'], [20, 1, '.'], [20, 2, 'o']].forEach(([y, x, c]) => both(y, x, c));
+      [[16, 3, 'o'], [17, 3, 'H'], [17, 4, 'o'], [18, 3, 'o'], [18, 4, 'H'], [18, 5, 'H'], [18, 6, 'o'], [19, 5, 'o'], [19, 6, 'H'], [19, 7, 'H'], [19, 8, 'o'], [20, 7, 'o'], [20, 8, 'H']].forEach(([y, x, c]) => both(y, x, c));
+    }
+    if (has('footL')) { const y = r.length - 1; put(y, 4, 'o'); put(y, 5, 'o'); put(y - 1, 4, 'H'); }
+    if (has('footR')) { const y = r.length - 1; put(y, 12, 'o'); put(y, 13, 'o'); put(y - 1, 13, 'H'); }
+    if (has('tilt')) r = r.map((row, y) => (y < 15 ? '.' + row.slice(0, 17) : row));
+    if (has('tiltR')) r = r.map((row, y) => (y < 15 ? row.slice(1) + '.' : row));
+    if (has('slump')) r = [BL].concat(r.slice(0, 15), r.slice(16));   // 고개를 푹 숙이기
+    if (mode === 'walk') {
+      const body = r.slice(0, r.length - 2);
+      const B2 = '...ohhhhhhhhhho...', feet = [[B2, '...oooooooooHHo...'], [B2, '...oHHooooooHHo...'], [B2, '...oHHooooooooo...'], [B2, '...oHHooooooHHo...']][phase % 4];
+      if (phase % 2 === 0) return body.concat([feet[0], feet[1], BL]);   // 깡총 위로
+      return [BL].concat(body, feet);
+    }
+    if (mode === 'sit') return [BL, BL, BL].concat(r.slice(0, 21), ['..oHHhhhhhhhhHHo..', '..oooooooooooooo..']);
+    if (mode === 'held') return [BL].concat(r);
+    if (has('hop')) return r.concat([BL]);   // 콩 뛰기
+    return [BL].concat(r);
+  }
+
   // ---------- 아기 순무: 작고 하찮은 버전 (점 눈, 콩알 귀, 뭉툭한 발) ----------
   const BABY = ['.n.n....n.n.', '.nnn....nnn.', '..n......n..', '..oooooooo..', '.ohhhhhhhho.', 'ohhhhhhhhhho', 'ohhoooooohho', 'ohoffffffoho', 'ohofeffefoho', 'ohocffffcoho', 'ohhoffnfohho', 'ohhhoooohhho', 'ohhhhhhhhhho', '.ohhhhhhhho.', '..oHo..oHo..', '..ooo..ooo..'];
   const BB = '............';
@@ -312,7 +370,7 @@
   const SKINS = {
     elf: { label: '엘프 순무', price: 600, pal: { h: '#8fd18f', H: '#5aa860', s: '#b6e6a8', p: '#e8c96a', z: '#d9b04a', r: '#c9a24a', m: '#e3c08e' },
       hat: { at: 'top', rows: ['..L.....L..', '.LGL...LGL.', 'LGYGLLLGYGL', '.LLGGYGGLL.'] } },
-    wizard: { label: '마법사 순무', price: 800, pal: { h: '#8a6ad8', H: '#6a4ab8', s: '#a98ae8', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f', m: '#d9c0a0' },
+    wizard: { label: '마법사 잠옷 순무', price: 800, pal: { h: '#8a6ad8', H: '#6a4ab8', s: '#a98ae8', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f', m: '#d9c0a0' },
       hat: { at: 'top', rows: ['.....Y.....', '....WWW....', '....WYW....', '...WWWWW...', '...WWWWWQ..', '..WWYWWWW..', '.WWWWWWWWW.', 'QQQQQQQQQQQ'] } }
   };
   const SK = (label, price, pal, at, rows, box) => ({ label, price, pal, hat: { at, rows }, box: !!box });
@@ -327,9 +385,16 @@
     angel: SK('천사 순무', 0, { h: '#ffffff', H: '#e6e0f0', s: '#fffaf0', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f' }, 'top', ['..YYYYY..', '.Y.....Y.', '..YYYYY..'], true),
     cyber: SK('사이버 순무', 0, { h: '#1b1438', H: '#0e0a24', s: '#2a2050', p: '#3ff0ff', z: '#ff3fa4', r: '#3ff0ff' }, 'eye', ['CCCCCCCCC', '.MMMMMMM.'], true),
     dino: SK('공룡 잠옷 순무', 0, { h: '#6cc45a', H: '#4f9a45', s: '#8fd18f', p: '#f6a04a', z: '#f6a04a', r: '#f6a04a' }, 'top', ['...O.O...', '..OOOOO..'], true),
+    postman: { label: '우체부 순무', price: 900, body: 'fawn', pal: {}, anch: { top: 4, eye: 9, neck: 15 },
+      hat: { at: 'top', rows: ['...BBBB...', '..BBBBBB..', '.BBBYBBBB.', '.NNNNNNNNN', 'NNN.......'] },
+      extra: [{ at: 'neck', dx: -1, rows: ['D.........', '.D........', '..D.......', '...D......', '....D.DDDDD', '.....DDDDDDD', '......DTTTDD', '......DDTDDD', '......DDDDDD'] }] },
+    fawnwizard: { label: '마법사 순무', price: 1200, body: 'fawn', pal: {}, anch: { top: 4, eye: 9, neck: 15 }, sparkle: true,
+      hat: { at: 'top', rows: ['......Y....', '.....WW....', '....WWWY...', '....WYWW...', '...WWWWWW..', '...WWWWWWQ.', '..WWWYWWWW.', 'QQQQQQQQQQQ'] },
+      extra: [{ at: 'neck', dx: -1, rows: ['.QQ........QQ.', 'WWW........WWW', 'WWW........WWW', 'WWWW......WWWW', 'WWYW......WYWW', '.WWW......WWW.'] }, { at: 'hand', dx: 2, rows: ['.Y.Y', '..Y.', '.Y.Y', 'K...', 'K...', 'K...'] }] },
+    fawn: { label: '노말 순무', price: 0, body: 'fawn', pal: {}, anch: { top: 4, eye: 9, neck: 15 }, box: true, mythOnly: true, hat: { at: 'top', rows: ['.'] } },
     prince: SK('동화 왕자 순무', 0, { h: '#7ab0ff', H: '#5a8ae0', s: '#a8ccff', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f' }, 'top', ['.Y.Y.Y.', 'YYYYYYY', 'YEYBYEY'], true)
   });
-  const SKIN_PAL = { L: '#4f9a55', G: '#8fd18f', Y: '#ffd23f', W: '#5a3fa0', Q: '#3a2a80', T: '#ffffff', E: '#e5484d', K: '#2b2622', S: '#c9d2dc', C: '#3ff0ff', M: '#ff3fa4', O: '#f6a04a', B: '#3b82f6' };
+  const SKIN_PAL = { D: '#8b5a2b', N: '#22346a', L: '#4f9a55', G: '#8fd18f', Y: '#ffd23f', W: '#5a3fa0', Q: '#3a2a80', T: '#ffffff', E: '#e5484d', K: '#2b2622', S: '#c9d2dc', C: '#3ff0ff', M: '#ff3fa4', O: '#f6a04a', B: '#3b82f6' };
   function frames(k, px, acc, skin) {
     if (!(k === 'sunmu' || k === 'sunmu_baby') || !SKINS[skin]) skin = '';
     if (!A[k] && k !== 'sunmu' && k !== 'sunmu_baby') k = 'deer';
@@ -337,12 +402,21 @@
     const key = k + '@' + px + '@' + list.join(',') + '@' + skin;
     if (cache[key]) return cache[key];
     const isS = k === 'sunmu', isB = k === 'sunmu_baby';
-    const spx = isS ? Math.max(2, Math.round(px) - 1) * (px < 2 ? px / 2 : 1) : px;
-    const an = Object.assign({ top: 4, eye: 9, neck: 12 }, ANCH[k] || {});
+    const fawnB = (isS || isB) && skin && SKINS[skin].body === 'fawn';
+    const spx = isS || fawnB ? Math.max(2, Math.round(px) - 1) * (px < 2 ? px / 2 : 1) : px;
+    const an = Object.assign({ top: 4, eye: 9, neck: 12 }, ANCH[k] || {}, (isS || isB) && skin && SKINS[skin].anch ? SKINS[skin].anch : {});
     const base = (mode, p, closed, angry) => {
+      if (fawnB) {
+        const m = mode === 'study' ? 'sit' : mode;
+        return { rows: fawnFrame(m, p, false, angry ? 'droop+out' : ''), pal: FAWN_PAL, off: m === 'idle' ? 1 : m === 'sit' ? 3 : 0 };
+      }
       if (isB) {
         const m = mode === 'study' ? 'sit' : mode;
         return { rows: babyFrame(m, p, closed), pal: SUNMU.pal, off: m === 'sit' ? 2 : 0 };
+      }
+      if (isS && skin && SKINS[skin].body === 'fawn') {
+        const m = mode === 'study' ? 'sit' : mode;
+        return { rows: fawnFrame(m, p, closed, angry ? 'tilt' : ''), pal: FAWN_PAL, off: m === 'idle' ? 1 : m === 'sit' ? 3 : 0 };
       }
       if (isS) {
         const m = mode === 'study' ? 'sit' : mode;
@@ -366,7 +440,7 @@
       let rows = b.rows.slice();
       const W = rows[0].length, cx = W / 2;
       if (mode === 'study') stamp(rows, DESK.map((l) => l.slice(0, W)), Math.floor((W - 16) / 2), rows.length - DESK.length);
-      const arts = list.map((a) => ACC[a]).concat(skin ? [SKINS[skin].hat] : []);
+      const arts = list.map((a) => ACC[a]).concat(skin ? [SKINS[skin].hat].concat(SKINS[skin].extra || []) : []);
       if (!arts.length) return rows;
       const blank = '.'.repeat(W);
       rows = Array(PAD).fill(blank).concat(rows);
@@ -382,7 +456,7 @@
           case 'over': y0 = an.top - h - 1; break;
           case 'hand': x0 = Math.round(cx + 4); y0 = an.neck - h + 3; break;
         }
-        stamp(rows, art, x0, y0 + o);
+        stamp(rows, art, x0 + (A0.dx || 0), y0 + o);
       });
       return rows;
     };
@@ -400,7 +474,29 @@
       shadow: sprite(plain.rows, ink, spx),
       whale: isS || isB ? false : !!A[k].float
     };
-    if (isS || isB) {
+    if (fawnB) {
+      // 빵빵한 기본 동작: 숨쉬기 사이사이 귀 쫑긋, 꼬리 살랑, 고개 갸웃, 웃기
+      const mv = (v, closed) => { const b = { rows: fawnFrame('idle', 1, closed, v), pal: FAWN_PAL, off: 1 }; return sprite(decorate(b, 'idle'), Object.assign({}, FAWN_PAL, SKINS[skin].pal, ACC_PAL, SKIN_PAL), spx); };
+      const I = f.idle, eL = mv('earL'), eR = mv('earR'), t1 = mv('wave1'), t2 = mv('wave2'), tl = mv('tilt'), hp = mv('hop+wave1'), bl = f.idle;
+      f.idleSeq = [I, I, I, I, I, I, eL, eL, I, I, t1, t2, t1, t2, t1, I, I, I, I, bl, I, I, eR, I, eR, I, I, I, tl, tl, tl, tl, I, I, I, hp, hp, hp, I, I, t2, t1, t2, I, I, I];
+      // 들어 올리면 동그란 눈으로 팔을 위아래로 파닥파닥
+      const hm = (v) => { const b = { rows: fawnFrame('held', 0, false, v), pal: FAWN_PAL, off: 0 }; return sprite(decorate(b, 'held'), Object.assign({}, FAWN_PAL, SKINS[skin].pal, ACC_PAL, SKIN_PAL), spx); };
+      f.held = [hm('up'), hm('out')];
+      f.angryHeld = [hm('up+droop'), hm('out+droop')];
+      f.angry = mv('droop+out');
+      // 감정 표현은 몸으로: 콩콩 뛰기, 몸 흔들기, 끌어안기, 고개 숙이기, 발 구르기
+      f.emo = {
+        cheer: [mv('hop+up'), mv('out'), mv('hop+up'), mv('wave2')],
+        dance: [mv('hop+up+tilt'), mv('out+tiltR'), mv('hop+wave1+tilt'), mv('up+tiltR')],
+        moon: [mv('tilt+footL+out'), mv('tilt+footR+out'), mv('tiltR+footL+out'), mv('tiltR+footR+out')],
+        sad: [mv('cover+droop'), mv('cover+droop'), mv('cover+droop+tilt'), mv('cover+droop'), mv('cover+droop+tiltR')],
+        angry: [mv('hop+droop+out'), mv('droop+up'), mv('hop+droop+out'), mv('droop+up')],
+        eat: [mv('wave1'), mv('hop+wave2'), mv('wave1'), mv('wave2')],
+        hug: [mv('heart'), mv('heart+hop'), mv('heart+tilt'), mv('heart+hop'), mv('heart+tiltR')],
+        melt: [mv('heart+tilt'), mv('heart+hop'), mv('heart+tiltR'), mv('heart+hop')]
+      };
+    }
+    if ((isS || isB) && !fawnB) {
       f.angry = mk('idle', 1, false, true);
       f.angryHeld = [0, 2].map((p) => mk('walk', p, false, true));
     }
@@ -620,5 +716,8 @@
 
   ITEMS.gift = { label: '선물', rows: GIFT.map((r) => r.replace(/1/g, 'R').replace(/6/g, 'Y')) };
   ITEM_PAL.R = '#e5484d'; ITEM_PAL.Y = '#ffd23f';
-  root.EB_SPRITES = { TIERS, AURAS, SETS, SKINS, FISH_SHAPES, fishSprite, FURNI_PAL, GROUNDS, BACKDROPS, FURNI_CATS, ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
+  // 잠자리채와 잠자리 (세계수의 숲 특별 동작)
+  const NET = sprite(['...ooo..', '..owwwo.', '.owwwwwo', '.owwwwwo', '..owwwo.', '...ooo..', '....d...', '.....d..', '......d.', '.......d'], { o: '#5a3a24', w: 'rgba(255,255,255,.55)', d: '#8b5a2b' }, 3);
+  const DFLY = '<div class="dw">' + sprite(['.bb.bb..', 'bbbbbb..', '........'], { b: 'rgba(200,245,255,.9)' }, 3) + '</div><div class="db">' + sprite(['........', '........', 'kggggggy'], { g: '#3fb8a0', y: '#2a7a6a', k: '#1a3a3a' }, 3) + '</div>';
+  root.EB_SPRITES = { NET, DFLY, TIERS, AURAS, SETS, SKINS, FISH_SHAPES, fishSprite, FURNI_PAL, GROUNDS, BACKDROPS, FURNI_CATS, ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
 })(typeof window !== 'undefined' ? window : globalThis);

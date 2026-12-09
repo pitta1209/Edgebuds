@@ -45,7 +45,7 @@
       this.shown = null;
       this.draw();
     }
-    setSkin(s) { s = s || ''; if (s !== (this.skin || '')) { this.skin = s; this.setAnimal(this.animal); } }
+    setSkin(s) { s = s || ''; const SK = root.EB_SPRITES && root.EB_SPRITES.SKINS[s]; if (this.el) { this.el.classList.toggle('skfawn', !!(SK && SK.body === 'fawn')); this.el.classList.toggle('sksparkle', !!(SK && SK.sparkle)); } if (s !== (this.skin || '')) { this.skin = s; this.setAnimal(this.animal); } }
     setBaby(b) { b = !!b; if (b !== !!this.baby) { this.baby = b; this.setAnimal(this.animal); } }
     setPx(px) { if (px !== this.px) { this.px = px; this.setAnimal(this.animal); } }
     setAcc(acc) { const a = String(acc || ''); if (a !== (this.accName || '')) { this.accName = a; this.setAnimal(this.animal); } }
@@ -89,13 +89,28 @@
     eat() { if (this.mode === 'ground' || this.mode === 'ride') this.start('eat', 1.4); }
     emote(kind) {
       const map = { angry: ['angry', 1.6], sleepy: ['nap', 4], happy: ['dance', 2.4], sad: ['sad', 3], love: ['cheer', 1.4], water: ['eat', 1.6], stretch: ['cheer', 2.2], hungry: ['sad', 2] };
+      if (this.f && this.f.emo) { map.love = ['hug', 2.4]; map.happy = ['dance', 3.2]; map.sad = ['sad', 3.2]; }
       const m = map[kind]; if (!m || this.mode !== 'ground') return;
       if (m[0] === 'angry') { this.charge(true); setTimeout(() => { this.charge(false); }, 1500); return; }
       this.start(m[0], m[1]);
     }
     setAway(v) { if (this.away !== v) { this.away = v; if (v && this.mode === 'ground') this.start('nap', 1e9); else if (!v && this.act === 'nap') this.start('idle', rnd(0.5, 2)); } }
     // 다른 행동이 끼어들면 가구 예약(after)과 끝 콜백(actEnd)은 버려요
-    start(act, t) { this.act = act; this.actT = t; this.ft = 0; this.phase = 0; this.after = null; this.actEnd = null; }
+    start(act, t) { if (act !== 'bug' && this.bug) this.bugEnd(); this.act = act; this.actT = t; this.ft = 0; this.phase = 0; this.after = null; this.actEnd = null; }
+    bugStart() {
+      const S = root.EB_SPRITES; if (!S || !S.NET) return;
+      const net = document.createElement('div'); net.className = 'bugnet'; net.innerHTML = S.NET;
+      const fly = document.createElement('div'); fly.className = 'dfly'; fly.innerHTML = S.DFLY;
+      this.el.appendChild(net); document.body.appendChild(fly);
+      const b = this.bounds;
+      this.bug = { net, fly, x: Math.max(b.minX, Math.min(b.maxX, this.x + (Math.random() < 0.5 ? -1 : 1) * 120)), v: (Math.random() < 0.5 ? -1 : 1) * 90, t: 0, swing: 0, caught: false };
+    }
+    bugEnd() {
+      const B = this.bug; this.bug = null; if (!B) return;
+      B.net.remove();
+      if (B.caught) { B.fly.remove(); this.start('cheer', 1.4); }
+      else { B.fly.classList.add('away'); setTimeout(() => B.fly.remove(), 1200); }
+    }
     poke(amount) { this.sqv += amount; }   // 찌그러짐 자극
 
     // 공격 모션 (순무 메테오): 꾹 누르는 동안 화나서 부들부들, 놓으면 펄쩍 뛰었다 쿵
@@ -166,8 +181,8 @@
     frame() {
       const f = this.f;
       const mad = this.angryT > 0 && f.angry;
-      if (this.mode === 'held') return f.held[Math.floor(this.ft * 8) % 2];
-      if (this.mode === 'air') return (mad ? f.angryHeld : f.held)[Math.floor(this.ft * 10) % 2];
+      if (this.mode === 'held') return f.held[Math.floor(this.ft * (f.emo ? 12 : 8)) % 2];
+      if (this.mode === 'air') return (mad ? f.angryHeld : f.held)[Math.floor(this.ft * (f.emo ? 14 : 10)) % 2];
       if (mad && this.mode === 'ground') return f.angry;
       if (this.mode === 'ride') return this.act === 'eat' ? (Math.floor(this.ft * 7) % 2 ? f.held[0] : f.idle) : (this.blinkT > 0 ? f.blink : f.idle);
       if (this.mode === 'wall') {
@@ -175,9 +190,10 @@
         return this.blinkT > 0 ? f.blink : f.idle;
       }
       if (this.landT > 0) return f.sit;
+      if (f.emo && f.emo[this.act]) { const L = f.emo[this.act]; return L[Math.floor(performance.now() / (this.act === 'sad' ? 600 : 220)) % L.length]; }
       switch (this.act) {
-        case 'walk': return Math.abs(this.walkV) > 4 ? f.walk[this.phase] : f.idle;
-        case 'dance': return f.walk[this.phase];
+        case 'walk': return Math.abs(this.walkV) > 4 ? f.walk[this.phase] : (f.idleSeq ? f.idleSeq[Math.floor(performance.now() / 170) % f.idleSeq.length] : f.idle);
+        case 'dance': return f.emo && f.emo.moon ? f.emo.moon[this.phase % f.emo.moon.length] : f.walk[this.phase];
         case 'cheer': return f.held[this.phase % 2];
         case 'nap': return f.sit;
         case 'sad': return f.sit;
@@ -187,11 +203,19 @@
         case 'perch': case 'fish': return f.perch || f.sit;
         case 'eat': return Math.floor(this.ft * 7) % 2 ? f.held[0] : f.idle;
         case 'run': return f.walk[this.phase];
-        default: return this.blinkT > 0 ? f.blink : f.idle;
+        case 'bug': return f.walk[this.phase];
+        default: return this.blinkT > 0 ? f.blink : (f.idleSeq ? f.idleSeq[Math.floor(performance.now() / 170) % f.idleSeq.length] : f.idle);
       }
     }
 
     draw() {
+      if (this.bug) {
+        const B = this.bug, w = this.width();
+        B.net.style.left = this.dir > 0 ? 'calc(50% - 10px)' : 'calc(50% - 38px)'; B.net.style.transform = 'scaleX(' + (-this.dir) + ') rotate(' + (B.swing > 0 ? -70 + (0.45 - B.swing) * 260 : -20 + Math.sin(B.t * 9) * 8) + 'deg)';
+        const fy = 60 + Math.sin(B.t * 5) * 14 + Math.sin(B.t * 13) * 4;
+        if (B.caught) { B.fly.style.left = (this.x + this.dir * w * 0.45 - 8) + 'px'; B.fly.style.bottom = (40 + this.y) + 'px'; B.fly.classList.add('got'); }
+        else { B.fly.style.left = (B.x - 8) + 'px'; B.fly.style.bottom = fy + 'px'; B.fly.style.transform = 'scaleX(' + (B.v > 0 ? -1 : 1) + ')'; }
+      }
       const svg = this.frame();
       if (svg !== this.shown) {
         this.el.querySelector('.body').innerHTML = '<div class="fl">' + svg + '</div>';
@@ -250,9 +274,12 @@
         return this.start('walk', 30);
       }
       const acts = this.floats ? ['idle', 'look', 'spin', 'idle'] : ['idle', 'idle', 'hop', 'look', 'dance', 'spin', 'nap', 'cheer'];
+      // 세계수의 숲에서만: 노말 순무가 잠자리채를 들고 잠자리를 쫓아다녀요
+      if (this.f && this.f.emo && typeof document !== 'undefined' && document.querySelector('.backdrop.b-worldtree')) acts.push('bug', 'bug');
       const a = pick(acts);
-      const dur = { idle: rnd(2, 6), hop: 0.1, look: 1.6, dance: 2.4, spin: 0.9, nap: rnd(4, 8), cheer: 1.2 }[a];
+      const dur = { idle: rnd(2, 6), hop: 0.1, look: 1.6, dance: 2.4, spin: 0.9, nap: rnd(4, 8), cheer: 1.2, bug: rnd(7, 11) }[a];
       this.start(a, dur);
+      if (a === 'bug') this.bugStart();
       if (a === 'hop') this.hop();
     }
 
@@ -304,7 +331,9 @@
       }
 
       if (this.mode === 'air') {
-        this.vy -= G * dt;
+        // 노말 순무 계열은 던지면 팔을 파닥이며 날아요: 내려올 때 천천히, 몸은 똑바로
+        if (this.f && this.f.emo) { this.vy -= G * (this.vy < 0 ? 0.22 : 0.8) * dt; if (this.vy < -140) this.vy = -140; this.spin *= Math.pow(0.05, dt); this.rot *= Math.pow(0.02, dt); }
+        else this.vy -= G * dt;
         const k = Math.pow(AIR, dt);
         this.vx *= k; this.vy *= k;
         this.x += this.vx * dt;
@@ -412,7 +441,25 @@
           if (this.ft > 0.16) { this.ft = 0; this.phase = (this.phase + 1) % 4; }
           break;
         }
+        case 'bug': {
+          const B = this.bug; if (!B) { this.start('idle', 1); break; }
+          const b = this.bounds;
+          B.t += dt; B.swing = Math.max(0, B.swing - dt);
+          // 잠자리는 지그재그로 날아다니고, 가끔 방향을 휙 바꿔요
+          if (Math.random() < dt * 0.8) B.v = -B.v * (0.8 + Math.random() * 0.6);
+          B.x += B.v * dt; if (B.x < b.minX + 20 || B.x > b.maxX - 20) { B.v = -B.v; B.x = Math.max(b.minX + 20, Math.min(b.maxX - 20, B.x)); }
+          const d = B.x - this.x; this.dir = d > 0 ? 1 : -1;
+          if (Math.abs(d) > 26) { this.x += this.dir * 120 * dt; if (this.ft > 0.1) { this.ft = 0; this.phase = (this.phase + 1) % 4; } }
+          else if (!B.swing) { B.swing = 0.45; this.poke(2); if (Math.random() < 0.28) { B.caught = true; this.actT = 0.5; } else { B.v = (Math.random() < 0.5 ? -1 : 1) * 160; } }
+          this.x = Math.max(b.minX, Math.min(b.maxX, this.x));
+          break;
+        }
         case 'dance':
+          if (this.f && this.f.emo && this.f.emo.moon) {   // 문워크: 앞을 보면서 뒤로 미끄러지기
+            if (this.ft > 0.22) { this.ft = 0; this.phase = (this.phase + 1) % 4; }
+            this.x = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, this.x - this.dir * 26 * dt));
+            break;
+          }
           if (this.ft > 0.15) { this.ft = 0; this.phase = (this.phase + 1) % 4; if (this.phase % 2 === 0) { this.dir *= -1; this.poke(1.5); } }
           break;
         case 'cheer':
