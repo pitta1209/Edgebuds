@@ -39,12 +39,13 @@
 
     setAnimal(animal) {
       this.animal = animal;
-      this.f = root.EB_SPRITES.frames(this.baby && animal === 'sunmu' ? 'sunmu_baby' : animal, this.px, this.accName);
+      this.f = root.EB_SPRITES.frames(this.baby && animal === 'sunmu' ? 'sunmu_baby' : animal, this.px, this.accName, this.skin);
       this.floats = this.f.whale;
       this.el.classList.toggle('whale', this.floats);
       this.shown = null;
       this.draw();
     }
+    setSkin(s) { s = s || ''; if (s !== (this.skin || '')) { this.skin = s; this.setAnimal(this.animal); } }
     setBaby(b) { b = !!b; if (b !== !!this.baby) { this.baby = b; this.setAnimal(this.animal); } }
     setPx(px) { if (px !== this.px) { this.px = px; this.setAnimal(this.animal); } }
     setAcc(acc) { const a = String(acc || ''); if (a !== (this.accName || '')) { this.accName = a; this.setAnimal(this.animal); } }

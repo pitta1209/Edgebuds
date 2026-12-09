@@ -49,6 +49,7 @@
       <button type="button" role="tab" data-tab="play" aria-selected="false">놀이</button>
       <button type="button" role="tab" data-tab="deco" aria-selected="false">나</button>
       <button type="button" role="tab" data-tab="room" aria-selected="false">방</button>
+      <button type="button" role="tab" data-tab="market" aria-selected="false">시장</button>
       <button type="button" role="tab" data-tab="friends" aria-selected="false">친구</button>
     </div>
     <div class="tabp" data-tab="chat" role="tabpanel">
@@ -147,15 +148,26 @@
       <p class="sub">화면 아래쪽이 내 방이에요. 가구는 끌어서 옮기고, 캐릭터들이 알아서 가구를 써요. 친구 탭에서 친구 방에 놀러 갈 수 있어요.</p>
       <div class="field"><span class="lab">땅</span><div class="chips2" id="groundShop"></div></div>
       <div class="field"><span class="lab">배경</span><div class="chips2" id="backdropShop"></div></div>
+      <div class="field"><span class="lab">가구 세트 <em>다 놓으면 특수 효과와 칭호</em></span><div id="setList" class="sets"></div></div>
       <div class="field"><span class="lab">놓인 가구 <em>누르면 회수 · 바닥의 가구를 우클릭하거나 두 번 클릭해도 돼요</em></span><div class="placed" id="placedList"></div></div>
       <div class="field"><span class="lab">가구 사기 · 놓기</span><div class="chips2 cats" id="furniCats"></div><div class="shop" id="furniShop"></div></div>
+      <div class="field"><span class="lab">가구 공방 <em>16×16 그림이 내 가구가 돼요 · 하나에 30하트</em></span>
+        <div class="wspad" id="wsPad"></div>
+        <div class="pens wspens" id="wsPens"></div>
+        <div class="row"><input id="wsName" maxlength="12" placeholder="가구 이름" autocomplete="off" aria-label="가구 이름"><button type="button" class="btn ghost sm" id="wsClear">지우기</button><button type="button" class="btn primary" id="wsSave">만들기</button></div></div>
       <div class="field"><span class="lab">물고기 도감 <em id="dexCount"></em></span><div class="dex" id="dex"></div>
         <p class="sub">연못을 놓으면 캐릭터가 가끔 낚시를 해요.</p></div>
     </div>
+    <div class="tabp" data-tab="market" role="tabpanel" hidden><div id="marketBox"></div></div>
     <div class="tabp" data-tab="deco" role="tabpanel" hidden>
       <div id="growCard" class="growc"></div>
+      <div class="tabhead"><b>칭호</b><span class="sub">이름표 옆에 보여요</span></div>
+      <div class="chips2" id="titleList"></div>
       <div class="tabhead"><b>옷과 소품</b><span class="sub">하트 <b id="heartCount">0</b>개</span></div>
+      <p class="sub">일반 · 고급 · 희귀 · 영웅 · 전설 · 신화. 등급이 높을수록 이름표 테두리가 빛나고, 신화는 무지개로 빛나요.</p>
       <div class="shop" id="shop"></div>
+      <div class="tabhead"><b>발밑 오라</b><span class="sub">전설·신화는 걸을 때 빛이 남아요</span></div>
+      <div class="shop" id="auraShop"></div>
       <div class="field"><span class="lab">염색 <em>한 번 사면 계속 바꿀 수 있어요</em></span><div class="shop" id="dyeShop"></div></div>
       <div class="field"><span class="lab">다음에 열릴 캐릭터 <em id="achCount"></em></span><ul class="ach" id="achList"></ul></div>
       <p class="sub">쓰다듬기, 포옹, 게임, 같이 공부, 할 일로 하트를 모아요.</p>
@@ -217,10 +229,14 @@
 <script src="achieve.js"></script>
 <script src="extras.js"></script>
 <script src="scenery.js"></script>
+<script src="scenery2.js"></script>
+<script src="scenery3.js"></script>
 <script src="extras2.js"></script>
 <script src="extras3.js"></script>
 <script src="grow.js"></script>
 <script src="daily.js"></script>
+<script src="deco.js"></script>
+<script src="market.js"></script>
 <script src="games2.js"></script>
 <script src="overlay.js"></script>
 </body>

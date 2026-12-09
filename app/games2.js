@@ -62,7 +62,9 @@
     const nameOf = (id) => (id === me.id ? '나' : (peers.get(id) && peers.get(id).name) || (g && g.names && g.names[id]) || '친구');
     const animalOf = (id) => { const r = recOf(id); return r ? r.animal : 'tofu'; };
     const isHost = () => g && g.host === me.id;
-    const everyone = () => [me.id].concat(Array.from(peers.keys()));
+    // 공부 중인 친구는 게임에 끼지 않아요
+    const studying = (r) => !!(r && r.extra && +r.extra.study > Date.now());
+    const everyone = () => [me.id].concat(Array.from(peers.values()).filter((p) => !studying(p)).map((p) => p.id));
     const send = (ev) => { const e = Object.assign({ t: 'game', g: g ? g.g : ev.g, gid: g ? g.gid : ev.gid }, ev); api.emit(e); onEvent(Object.assign({ from: me.id }, e)); };
 
     function open(title) { $t.textContent = title; board.hidden = false; }
@@ -117,6 +119,7 @@
       if (ev.t !== 'game' || !NAMES[ev.g]) return false;
       if (ev.a === 'start') {
         if (g || api.busy()) return true;
+        if (Array.isArray(ev.ids) && !ev.ids.includes(me.id)) return true;
         g = { g: ev.g, gid: ev.gid, host: ev.host, ids: ev.ids || [], names: ev.names || {}, t0: Date.now(), dur: ev.dur || 0 };
         if (ev.g === 'snow') startSnow(ev);
         if (ev.g === 'dodge') startDodge(ev);

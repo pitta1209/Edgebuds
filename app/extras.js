@@ -2,8 +2,8 @@
 // 하트와 꾸미기 상점, 같이 공부(뽀모도로), 날씨 연동, 계절 장식
 (function (root) {
   const S = () => root.EB_SPRITES;
-  const PRICES = { ribbon: 10, scarf: 15, santa: 20, glasses: 25, crown: 40, flowerpin: 30, halo: 300, aurora: 400, goldcrown: 500, flowercrown: 600, leafcape: 800 };
-  const SLOT = { flowercrown: 'head', leafcape: 'neck', halo: 'head', goldcrown: 'head', aurora: 'neck', earmuff: 'head', hanbok: 'neck', choco: 'head', santa: 'head', crown: 'head', ribbon: 'head', glasses: 'face', scarf: 'neck', medal: 'badge', flowerpin: 'head', sprout: 'head', starband: 'head', rainbow: 'badge' };
+  const PRICES = Object.fromEntries(Object.entries(root.EB_SPRITES.ACC).filter(([, a]) => a.price).map(([k, a]) => [k, a.price]));
+  const SLOT = Object.fromEntries(Object.entries(root.EB_SPRITES.ACC).filter(([, a]) => a.slot && a.slot !== 'weather').map(([k, a]) => [k, a.slot]));
   const STUDY_OPTS = [15, 25, 50, 90];
   const isDecember = () => new Date().getMonth() === 11;
 
@@ -255,13 +255,20 @@
       const box = $('shop'); if (!box) return;
       $('heartCount').textContent = String(hearts);
       if ($('hdrHearts')) $('hdrHearts').textContent = String(hearts);
-      box.innerHTML = Object.keys(PRICES).filter((k) => k !== 'flowerpin' || me.animal === 'sunmu').concat(owned.filter((k) => !PRICES[k] && S().ACC[k] && SLOT[k])).map((k) => {
-        const a = S().ACC[k], has = owned.includes(k), on = equipped.includes(k);
+      const keys = Object.keys(PRICES).filter((k) => k !== 'flowerpin' || me.animal === 'sunmu').concat(owned.filter((k) => !PRICES[k] && S().ACC[k] && SLOT[k] && !S().ACC[k].box)).concat(owned.filter((k) => S().ACC[k] && S().ACC[k].box));
+      const T = S().TIERS;
+      const item = (k) => {
+        const a = S().ACC[k], has = owned.includes(k), on = equipped.includes(k), t = a.tier == null ? -1 : a.tier;
         const label = has ? (on ? '착용 중' : '착용') : PRICES[k] + '하트';
-        return '<button type="button" data-k="' + k + '" class="' + (on ? 'on' : '') + (has ? '' : ' locked') + '" aria-pressed="' + on + '">' +
-          '<span class="ic">' + S().sprite(a.rows, S().ACC_PAL, 3) + '</span><span class="nm3">' + a.label + '</span><span class="pr">' + label + '</span></button>';
-      }).join('');
-      box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+        return '<button type="button" data-k="' + k + '" class="' + (on ? 'on' : '') + (has ? '' : ' locked') + (t >= 0 ? ' t' + t : '') + '" aria-pressed="' + on + '">' +
+          '<span class="ic">' + S().sprite(a.rows, S().ACC_PAL, 3) + '</span><span class="nm3">' + a.label.replace(/ \((신화|전설)\)/, '') + '</span><span class="pr">' + label + '</span></button>';
+      };
+      let html = '';
+      for (let t = T.length - 1; t >= 0; t--) { const ks = keys.filter((k) => S().ACC[k].tier === t); if (ks.length) html += '<div class="tierh t' + t + '"><b>' + T[t][0] + '</b></div>' + ks.map(item).join(''); }
+      const etc = keys.filter((k) => S().ACC[k].tier == null);
+      if (etc.length) html += '<div class="tierh"><b>한정 · 보상</b></div>' + etc.map(item).join('');
+      box.innerHTML = html;
+      box.querySelectorAll('button[data-k]').forEach((b) => b.addEventListener('click', () => {
         const k = b.dataset.k;
         if (!owned.includes(k)) {
           if (hearts < PRICES[k]) { api.toast('하트가 ' + (PRICES[k] - hearts) + '개 더 필요해요', 1800); return; }

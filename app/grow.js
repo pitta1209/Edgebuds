@@ -23,6 +23,7 @@
     let showStg = load('eb_showstg', null);
     const shown = () => (showStg == null || showStg > myStage ? myStage : showStg);
     const SPECIAL = ['sunmu', 'snowman', 'dragon'];
+    let mySkin = String(load('eb_skin', '') || ''), skinsOwned = load('eb_skins', []) || [];
     function applyStages() {
       all().forEach((r) => {
         if (!r.el) return;
@@ -31,6 +32,7 @@
         r.el.classList.toggle('special', SPECIAL.includes(an));
         r.el.classList.toggle('babysunmu', st === 0 && an === 'sunmu');
         if (r.walker && r.walker.setBaby) r.walker.setBaby(st === 0 && an === 'sunmu');
+        if (r.walker && r.walker.setSkin) r.walker.setSkin(an === 'sunmu' ? (r.me ? mySkin : String((r.grow || {}).skin || '')) : '');
         for (let i = 0; i < 4; i++) r.el.classList.toggle('stg' + i, i === st);
         let b = r.el.querySelector('.nm .stgb');
         if (!b) { const nm = r.el.querySelector('.nm'); if (!nm) return; b = document.createElement('span'); b.className = 'stgb'; nm.insertBefore(b, nm.firstChild); }
@@ -153,8 +155,19 @@
         '<span class="bar"><i style="width:' + pct + '%"></i></span>' +
         '<div class="gc-moves">' + STAGE_MOVES.slice(1).map((m, i) => '<button type="button" class="btn sm" data-mv="' + (i + 1) + '"' + (i + 1 > s ? ' disabled title="' + STAGES[i + 1][1] + ' 단계에서 열려요"' : '') + '>' + m + '</button>').join('') + '</div>' +
         (myStage > 0 ? '<div class="gc-pick"><span class="sub">보이는 모습</span>' + STAGES.slice(0, myStage + 1).map(([, l], i) => '<button type="button" class="chip' + (shown() === i ? ' on' : '') + '" data-show="' + i + '">' + l + '</button>').join('') + '</div>' : '') +
+        (me.animal === 'sunmu' ? '<div class="skins"><span class="sub">순무 특별 스킨</span><div class="skinrow">' + [['', '기본 순무', 0]].concat(Object.entries(S().SKINS).map(([k, v]) => [k, v.label, v.price])).map(([k, l, pr]) => {
+          const has = !k || skinsOwned.includes(k), on = mySkin === k;
+          const bx = k && S().SKINS[k].box;
+          return '<button type="button" class="skinb' + (on ? ' on' : '') + (bx ? ' boxonly' : '') + '" data-skin="' + k + '"><span class="ic">' + S().frames('sunmu', 2, '', k).idle + '</span><b>' + l + '</b><em>' + (on ? '입는 중' : has ? '입기' : bx ? '상자 전용' : pr + '하트') + '</em></button>';
+        }).join('') + '</div></div>' : '') +
         '<div class="stamp"><b>출석 연속 ' + att.streak + '일</b><span class="sub">보호권 ' + att.shield + '장 · 총 ' + att.total + '일' + (nextReward ? ' · ' + nextReward[0] + '일째 "' + S().ACC[nextReward[1]].label.replace(/ \(.*\)/, '') + '"' : '') + '</span>' +
         '<div class="dots">' + Array.from({ length: 7 }, (_, i) => '<i class="' + (i < (att.streak % 7 || (att.streak ? 7 : 0)) ? 'on' : '') + '"></i>').join('') + '</div></div>';
+      box.querySelectorAll('[data-skin]').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.skin;
+        if (k && !skinsOwned.includes(k) && S().SKINS[k].box) { api.toast('랜덤 상자에서만 나오는 스킨이에요 (시장 탭)', 2200); return; }
+        if (k && !skinsOwned.includes(k)) { const pr = S().SKINS[k].price; if (!api.spendHearts(pr)) { api.toast('하트가 ' + pr + '개 필요해요', 1600); return; } skinsOwned.push(k); store('eb_skins', skinsOwned); sysLog('"' + S().SKINS[k].label + '" 스킨을 얻었어요!', true); api.sfx('unlock'); api.heartsBurst(me, 14); }
+        mySkin = k; store('eb_skin', mySkin); api.setExtra({ skin: mySkin }); applyStages(); renderGrow();
+      }));
       box.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.show; showStg = i === myStage ? null : i; store('eb_showstg', showStg); api.setExtra({ stg: shown() }); applyStages(); renderGrow(); }));
       box.querySelectorAll('[data-mv]').forEach((b) => b.addEventListener('click', () => stageMove(+b.dataset.mv)));
     }
@@ -180,14 +193,15 @@
       if (name === 'deco') renderGrow();
       if (name === 'friends') setTimeout(decorateFriends, 0);
     }
-    function onPresence(rec, p) { rec.grow = { stg: Math.max(0, Math.min(3, +p.stg || 0)) }; applyStages(); }
+    function onPresence(rec, p) { rec.grow = { stg: Math.max(0, Math.min(3, +p.stg || 0)), skin: S().SKINS[p.skin] ? p.skin : '' }; applyStages(); }
 
     stamp();
-    api.setExtra({ stg: shown() });
+    api.setExtra({ stg: shown(), skin: mySkin });
     setTimeout(applyStages, 500);
     setInterval(() => { stamp(); applyStages(); }, 60000);
 
-    return { bond, onEmit, onReceive, onPresence, onTab, applyStages, stageMove, get stage() { return myStage; } };
+    function grantSkin(k) { if (!skinsOwned.includes(k)) { skinsOwned.push(k); store('eb_skins', skinsOwned); } }
+    return { bond, onEmit, onReceive, onPresence, onTab, applyStages, stageMove, grantSkin, hasSkin: (k) => skinsOwned.includes(k), bondLv: (id) => bondLv(bonds[id] || 0), get stage() { return myStage; }, get stageName() { return STAGES[myStage][1]; }, att: () => att };
   }
 
   root.EB_GROW = { init };

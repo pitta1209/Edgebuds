@@ -256,11 +256,50 @@
     goldcrown: { label: '황금 왕관 (전설)', slot: 'head', at: 'top', rows: ['6.6.6.6', '6666666', '6166606', '6666666'] },
     aurora: { label: '오로라 망토 깃 (전설)', slot: 'neck', at: 'neck', rows: ['50945094509', '09450945094', '...4509....'] },
     earmuff: { label: '귀마개 (12월 한정)', slot: 'head', at: 'top', rows: ['.111111.', '1......1', '1......1', '55....55', '55....55'] },
-    hanbok: { label: '색동 고름 (1월 한정)', slot: 'neck', at: 'neck', rows: ['1650946', '...1....', '...11...'] },
+    hanbok: { label: '색동 고름 (1월 한정)', slot: 'neck', at: 'neck', rows: ['16509461', '...1....', '...11...'] },
     choco: { label: '하트 머리핀 (2월 한정)', slot: 'head', at: 'side', rows: ['11.11', '11111', '.111.', '..1..'] },
     flowercrown: { label: '꽃 화관 (신화)', slot: 'head', at: 'top', rows: ['.5.6.5.6.', '545464545', '.4.4.4.4.'] },
     leafcape: { label: '세계수 잎 망토 (신화)', slot: 'neck', at: 'neck', rows: ['4b44b44b44b', 'b44b44b44b4', '.4b4...4b4.'] },
     umbrella: { label: '우산', slot: 'weather', at: 'over', rows: ['....000000....', '..0000000000..', '.000000000000.', '00000000000000', '......3.......', '......3.......'] }
+  };
+  // 손에 드는 소품
+  Object.assign(ACC, {
+    bouquet: { label: '꽃다발', slot: 'hand', at: 'hand', rows: ['515', '656', '.4.', '.4.'] },
+    candy: { label: '막대 사탕', slot: 'hand', at: 'hand', rows: ['.55.', '5225', '.55.', '..7.', '..7.'] },
+    flag: { label: '응원 깃발', slot: 'hand', at: 'hand', rows: ['7111', '7111', '7...', '7...', '7...'] },
+    wand: { label: '별 지팡이', slot: 'hand', at: 'hand', rows: ['.6.', '666', '.6.', '.7.', '.7.', '.7.'] },
+    sword: { label: '용사의 검', slot: 'hand', at: 'hand', rows: ['..9', '.9.', '9..', '66.', '7..'] },
+    starscepter: { label: '별의 홀', slot: 'hand', at: 'hand', rows: ['6.6.6', '.666.', '66966', '.666.', '..6..', '..6..', '..6..'] },
+    worldbranch: { label: '세계수 가지', slot: 'hand', at: 'hand', rows: ['5b.5', 'b4b4', '.b4.', '..7.', '..7.', '..7.'] },
+    starcrown: { label: '별의 왕관', slot: 'head', at: 'top', rows: ['6.9.6.9.6', '696969696', '666666666'] }
+  });
+  // 등급: 0 일반, 1 고급, 2 희귀, 3 영웅, 4 전설, 5 신화
+  const TIERS = [['일반', '#8a8a8a'], ['고급', '#3f9a56'], ['희귀', '#3b82f6'], ['영웅', '#a855f7'], ['전설', '#e8a317'], ['신화', '#ff4fa3']];
+  const ACC_SHOP = { ribbon: [0, 10], scarf: [0, 15], santa: [0, 20], glasses: [0, 25], candy: [0, 20], flag: [0, 30],
+    crown: [1, 80], bouquet: [1, 90], flowerpin: [1, 120],
+    wand: [2, 220], sword: [2, 260], halo: [2, 300],
+    aurora: [3, 550], goldcrown: [3, 700],
+    flowercrown: [4, 1200], leafcape: [4, 1500], starscepter: [4, 1800],
+    starcrown: [5, 3500], worldbranch: [5, 4000] };
+  // 랜덤 상자에서만 나오는 소품
+  Object.assign(ACC, {
+    catears: { label: '고양이 귀', slot: 'head', at: 'top', rows: ['3.....3', '33...33', '353.353'], tier: 1, box: true },
+    bunnyears: { label: '토끼 귀', slot: 'head', at: 'top', rows: ['.2...2.', '.25.25.', '.25.25.', '.22.22.'], tier: 2, box: true },
+    devilhorns: { label: '꼬마 악마 뿔', slot: 'head', at: 'top', rows: ['1.....1', '11...11', '.1...1.'], tier: 2, box: true },
+    piratehat: { label: '해적 모자', slot: 'head', at: 'top', rows: ['..33333..', '.3323233.', '333333333'], tier: 3, box: true },
+    starwings: { label: '별빛 망토', slot: 'neck', at: 'neck', rows: ['6969696969', '9696969696', '.69.....96'], tier: 4, box: true },
+    rainbowhalo: { label: '무지개 고리', slot: 'head', at: 'top', rows: ['.1e6409f.', 'f.......1', '.1e6409f.'], tier: 5, box: true }
+  });
+  Object.entries(ACC_SHOP).forEach(([k, [t, pr]]) => { if (ACC[k]) { ACC[k].tier = t; ACC[k].price = pr; } });
+  // 발밑 오라 (CSS 로 그려요)
+  const AURAS = {
+    dust: { label: '뽀얀 먼지', tier: 0, price: 20 }, hearts: { label: '하트 방울', tier: 0, price: 40 },
+    ring: { label: '무지개 고리', tier: 1, price: 120 }, leaves: { label: '살랑 풀잎', tier: 1, price: 150 },
+    flame: { label: '불꽃', tier: 2, price: 300 }, ripple: { label: '물결', tier: 2, price: 300 }, frost: { label: '눈꽃', tier: 2, price: 320 },
+    thunder: { label: '번개', tier: 3, price: 650 }, sakura: { label: '벚꽃 회오리', tier: 3, price: 700 },
+    golden: { label: '황금 오라', tier: 4, price: 1600 }, shadow: { label: '그림자 불꽃', tier: 4, price: 1800 },
+    galaxy: { label: '은하수', tier: 5, price: 5000 },
+    bubbles: { label: '비눗방울', tier: 2, box: true }, heartstorm: { label: '하트 폭풍', tier: 3, box: true }, prism: { label: '프리즘', tier: 4, box: true }, starfall: { label: '별똥별 비', tier: 5, box: true }, worldtree: { label: '세계수의 축복', tier: 5, price: 6000 }
   };
   const DESK = ['......8888......', '..777777777777..', '..7..........7..', '..7..........7..'];
   const ANCH = { chick: { top: 6, eye: 10, neck: 13 }, frog: { top: 3, eye: 4, neck: 12 }, whale: { top: 5, eye: 5, neck: 10 }, mushroom: { top: 2, eye: 10, neck: 13 },
@@ -268,10 +307,33 @@
   const PAD = 6;
 
   const cache = {};
-  function frames(k, px, acc) {
+  // 순무 특별 스킨: 잠옷 색을 바꾸고 모자를 씌워요
+  const SKINS = {
+    elf: { label: '엘프 순무', price: 600, pal: { h: '#8fd18f', H: '#5aa860', s: '#b6e6a8', p: '#e8c96a', z: '#d9b04a', r: '#c9a24a', m: '#e3c08e' },
+      hat: { at: 'top', rows: ['..L.....L..', '.LGL...LGL.', 'LGYGLLLGYGL', '.LLGGYGGLL.'] } },
+    wizard: { label: '마법사 순무', price: 800, pal: { h: '#8a6ad8', H: '#6a4ab8', s: '#a98ae8', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f', m: '#d9c0a0' },
+      hat: { at: 'top', rows: ['.....Y.....', '....WWW....', '....WYW....', '...WWWWW...', '...WWWWWQ..', '..WWYWWWW..', '.WWWWWWWWW.', 'QQQQQQQQQQQ'] } }
+  };
+  const SK = (label, price, pal, at, rows, box) => ({ label, price, pal, hat: { at, rows }, box: !!box });
+  Object.assign(SKINS, {
+    santa: SK('산타 순무', 500, { h: '#e5484d', H: '#b83a3e', s: '#ff7a7a', p: '#ffffff', z: '#ffffff', r: '#ffffff' }, 'top', ['......TT.', '....EEE..', '..EEEEE..', 'TTTTTTTTT']),
+    bee: SK('꿀벌 순무', 600, { h: '#ffd23f', H: '#e8b923', s: '#ffe680', p: '#2b2622', z: '#2b2622', r: '#2b2622' }, 'top', ['.K.....K.', '..K...K..', '...KYK...']),
+    pirate: SK('해적 순무', 700, { h: '#3a3a50', H: '#26263a', s: '#5a5a74', p: '#ffd23f', z: '#e5484d', r: '#ffd23f' }, 'top', ['..KKKKK..', '.KKTKTKK.', 'KKKKKKKKK']),
+    hanbok: SK('한복 순무', 800, { h: '#ff8ab0', H: '#e56a92', s: '#ffc0d4', p: '#3b82f6', z: '#ffd23f', r: '#3b82f6' }, 'top', ['...KKK...', '..KKKKK..', '.KKKKKKK.']),
+    knight: SK('기사 순무', 900, { h: '#c9d2dc', H: '#9aa4b0', s: '#eef2f6', p: '#3b82f6', z: '#ffd23f', r: '#3b82f6' }, 'top', ['....E....', '..SSSSS..', '.SSSSSSS.', '.SKKKKKS.']),
+    ninja: SK('닌자 순무', 900, { h: '#2b2b3a', H: '#1a1a26', s: '#44445a', p: '#e5484d', z: '#e5484d', r: '#e5484d' }, 'top', ['K.......K', 'KKKKKKKKK', '.K..E..K.']),
+    astro: SK('우주비행사 순무', 1000, { h: '#f2f4f8', H: '#c9d2dc', s: '#ffffff', p: '#3b82f6', z: '#e5484d', r: '#3b82f6' }, 'top', ['..SSSSS..', '.SCCCCCS.', 'SCCTCCCCS', 'SCCCCCCCS']),
+    angel: SK('천사 순무', 0, { h: '#ffffff', H: '#e6e0f0', s: '#fffaf0', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f' }, 'top', ['..YYYYY..', '.Y.....Y.', '..YYYYY..'], true),
+    cyber: SK('사이버 순무', 0, { h: '#1b1438', H: '#0e0a24', s: '#2a2050', p: '#3ff0ff', z: '#ff3fa4', r: '#3ff0ff' }, 'eye', ['CCCCCCCCC', '.MMMMMMM.'], true),
+    dino: SK('공룡 잠옷 순무', 0, { h: '#6cc45a', H: '#4f9a45', s: '#8fd18f', p: '#f6a04a', z: '#f6a04a', r: '#f6a04a' }, 'top', ['...O.O...', '..OOOOO..'], true),
+    prince: SK('동화 왕자 순무', 0, { h: '#7ab0ff', H: '#5a8ae0', s: '#a8ccff', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f' }, 'top', ['.Y.Y.Y.', 'YYYYYYY', 'YEYBYEY'], true)
+  });
+  const SKIN_PAL = { L: '#4f9a55', G: '#8fd18f', Y: '#ffd23f', W: '#5a3fa0', Q: '#3a2a80', T: '#ffffff', E: '#e5484d', K: '#2b2622', S: '#c9d2dc', C: '#3ff0ff', M: '#ff3fa4', O: '#f6a04a', B: '#3b82f6' };
+  function frames(k, px, acc, skin) {
+    if (!(k === 'sunmu' || k === 'sunmu_baby') || !SKINS[skin]) skin = '';
     if (!A[k] && k !== 'sunmu' && k !== 'sunmu_baby') k = 'deer';
     const list = String(acc || '').split(',').filter((a) => ACC[a]);
-    const key = k + '@' + px + '@' + list.join(',');
+    const key = k + '@' + px + '@' + list.join(',') + '@' + skin;
     if (cache[key]) return cache[key];
     const isS = k === 'sunmu', isB = k === 'sunmu_baby';
     const spx = isS ? Math.max(2, Math.round(px) - 1) * (px < 2 ? px / 2 : 1) : px;
@@ -303,25 +365,27 @@
       let rows = b.rows.slice();
       const W = rows[0].length, cx = W / 2;
       if (mode === 'study') stamp(rows, DESK.map((l) => l.slice(0, W)), Math.floor((W - 16) / 2), rows.length - DESK.length);
-      if (!list.length) return rows;
+      const arts = list.map((a) => ACC[a]).concat(skin ? [SKINS[skin].hat] : []);
+      if (!arts.length) return rows;
       const blank = '.'.repeat(W);
       rows = Array(PAD).fill(blank).concat(rows);
       const o = PAD + b.off;
-      list.forEach((a) => {
-        const art = ACC[a].rows, w = art[0].length, h = art.length;
+      arts.forEach((A0) => {
+        const art = A0.rows, w = art[0].length, h = art.length;
         let x0 = Math.round(cx - w / 2), y0;
-        switch (ACC[a].at) {
+        switch (A0.at) {
           case 'top': y0 = an.top - h + 2; break;
           case 'side': x0 = Math.round(cx + 1); y0 = an.top - 2; break;
           case 'eye': y0 = an.eye - 1; break;
           case 'neck': x0 = Math.round(cx - 6); y0 = an.neck; break;
           case 'over': y0 = an.top - h - 1; break;
+          case 'hand': x0 = Math.round(cx + 4); y0 = an.neck - h + 3; break;
         }
         stamp(rows, art, x0, y0 + o);
       });
       return rows;
     };
-    const mk = (mode, p, closed, angry) => { const b = base(mode, p, closed, angry); return sprite(decorate(b, mode), Object.assign({}, b.pal, ACC_PAL), spx); };
+    const mk = (mode, p, closed, angry) => { const b = base(mode, p, closed, angry); return sprite(decorate(b, mode), Object.assign({}, b.pal, skin ? SKINS[skin].pal : {}, ACC_PAL, SKIN_PAL), spx); };
     const plain = base('idle', 1);
     const ink = {}; plain.rows.join('').split('').forEach((ch) => { ink[ch] = '#2b2622'; });
     const f = {
@@ -368,7 +432,7 @@
   };
 
   // 가구 팔레트: 소품 색 + 나무, 돌, 유리 같은 색
-  const FURNI_PAL = Object.assign({}, ACC_PAL, { m: '#7ef0d8', n: '#c9a6ff', o: '#3a2a5c', p: '#ffd6f0', q: '#5ad1ff', a: '#a8693f', b: '#8fd16f', c: '#5c3d2e', d: '#c9c2b8', e: '#ff9f43', f: '#7e57c2', g: '#2e7d4f', h: '#fff2a8', i: '#d6efff', j: '#e8b923', k: '#b8860b', l: '#ff6fae' });
+  const FURNI_PAL = Object.assign({}, ACC_PAL, { r: '#ff3fa4', s: '#3ff0ff', t: '#1b1438', u: '#8a3a2a', v: '#3f4a5a', w: '#efe6d2', x: '#c96ad8', y: '#f6a04a', z: '#7a4a2a', m: '#7ef0d8', n: '#c9a6ff', o: '#3a2a5c', p: '#ffd6f0', q: '#5ad1ff', a: '#a8693f', b: '#8fd16f', c: '#5c3d2e', d: '#c9c2b8', e: '#ff9f43', f: '#7e57c2', g: '#2e7d4f', h: '#fff2a8', i: '#d6efff', j: '#e8b923', k: '#b8860b', l: '#ff6fae' });
   const FU = (label, price, cat, act, rows, more) => Object.assign({ label, price, cat, act, rows: norm(rows) }, more || {});
   Object.assign(FURNI.plant, { cat: 'nature', act: 'look' });
   Object.assign(FURNI.chair, { cat: 'home', act: 'perch' });
@@ -422,12 +486,76 @@
     glowshroom: FU('빛나는 버섯', 500, 'myth', 'look', ['.mm.....', 'mmmm..n.', 'mqmm.nnn', '.cc.nnnn', '.cc..cc.', 'bbbbbbbb'], { myth: true, glow: true }),
     crystal: FU('수정 군락', 700, 'myth', 'look', ['...q....', '..qq..n.', '..qiq.nn', '.qqiq.nn', '.qiqqnnn', 'qqqiqnnn', 'dddddddd'], { myth: true }),
     spring: FU('요정의 샘', 800, 'myth', 'fish', ['..m...m..', '...m.m...', '.ddqqqdd.', 'dqqiqqiqd', 'dqqqqqqqd', '.ddddddd.'], { myth: true, alt: norm(['...m.m...', '..m...m..', '.ddqqqdd.', 'dqiqqiqqd', 'dqqqqqqqd', '.ddddddd.']) }),
+    frame: FU('그림 액자', 20, 'wall', 'look', ['aaaaaaaa', 'a9999b9a', 'a99bbbba', 'abbbb44a', 'aaaaaaaa']),
+    shelf2: FU('벽 선반', 18, 'wall', 'look', ['.4.15...', '44.15.6.', 'aaaaaaaa', '.c....c.']),
+    clock: FU('벽시계', 25, 'wall', 'look', ['.3333.', '322223', '322323', '323223', '322223', '.3333.']),
+    vine: FU('덩굴', 15, 'wall', 'look', ['.4..', '44b.', '.4..', '.b4.', '..4.', '.44.', '.4b.', '..4.']),
+    fairylights: FU('꼬마 전구 줄', 30, 'wall', 'look', ['3...3...3...3', '.1.6.0.5.1.6.', '..3...3...3..'], { glow: true }),
+    poster: FU('별 포스터', 20, 'wall', 'look', ['0000000', '0060900', '0666000', '0060060', '0000000']),
+    balloons: FU('풍선 다발', 25, 'sky', 'look', ['.11.66.', '1111666', '.11.66.', '.00.55.', '0000555', '.00.55.', '..3.3..', '...3...']),
+    cloudd: FU('뭉게구름', 15, 'sky', 'look', ['...2222...', '.22222222.', '2222222222', '.dddddddd.']),
+    balloonhot: FU('열기구', 60, 'sky', 'look', ['..1111..', '.161161.', '11611611', '11611611', '.111111.', '..3..3..', '..aaaa..', '..aaaa..']),
+    constel: FU('별자리', 40, 'sky', 'look', ['6.......', '.3......', '..6...6.', '...3.3..', '....6...']),
+    moonlamp: FU('달 조명', 50, 'sky', 'look', ['.hhh.', 'hh6..', 'h6...', 'hh6..', '.hhh.'], { glow: true }),
+    // 사이버펑크
+    neonsign: FU('네온 간판', 120, 'cyber', 'look', ['tttttttt', 'trrtsstt', 'trttstst', 'trrtsstt', 'tttttttt', '...3....', '...3....'], { glow: true, alt: norm(['tttttttt', 'tsstrrtt', 'tsttrtrt', 'tsstrrtt', 'tttttttt', '...3....', '...3....']) }),
+    vending: FU('자판기', 150, 'cyber', 'look', ['ttttttt', 'tsssst.', 'ts1s6st', 'ts0s5st', 'tsssstt', 'ttrrrtt', 'ttttttt'], { glow: true }),
+    arcade: FU('오락기', 180, 'cyber', 'dance', ['.ttttt.', 'trrrrrt', 'tsisist', 'tisiist', 'ttttttt', 't1t6t0t', 'ttttttt', 'tt...tt'], { alt: norm(['.ttttt.', 'tsssssst'.slice(0, 7), 'tiisist', 'tsisiit', 'ttttttt', 't1t6t0t', 'ttttttt', 'tt...tt']) }),
+    holo: FU('홀로그램 기둥', 260, 'cyber', 'look', ['..s..', '.sis.', 'sisis', '.sis.', '..s..', '.ttt.', 'ttttt'], { glow: true, alt: norm(['..r..', '.rir.', 'ririr', '.rir.', '..r..', '.ttt.', 'ttttt']) }),
+    neonbike: FU('호버 바이크', 300, 'cyber', 'perch', ['....ss..', 'tttttttr', 'ttsttttt', '.rr..rr.']),
+    // 한옥
+    hanokhouse: FU('한옥', 400, 'hanok', 'house', ['....vvvvvvv....', '..vvvvvvvvvvv..', 'vvvvvvvvvvvvvvv', '.u.wwwuwwwu.u..', '.u.wwwuwwwu.u..', '.u.wwwuwwwu.u..', 'ddddddddddddddd']),
+    jangdok: FU('장독대', 80, 'hanok', 'look', ['..cc....cc.', '.cccc..cccc', '.cccc..cccc', '..cc....cc.', 'ddddddddddd']),
+    jeongja: FU('정자', 350, 'hanok', 'perch', ['...vvvvvv...', '.vvvvvvvvvv.', 'vvvvvvvvvvvv', '.u..u..u..u.', '.u..u..u..u.', 'aaaaaaaaaaaa', '.u........u.']),
+    chorong: FU('청사초롱', 90, 'hanok', 'look', ['..3..', '.000.', '01110', '01110', '.111.', '..3..'], { glow: true }),
+    bonsai: FU('소나무 분재', 120, 'hanok', 'look', ['.gg.gg.', 'ggggggg', '..cg...', '...c...', '..ccc..', '.uuuuu.', '..uuu..']),
+    // 우주
+    rocket: FU('로켓', 300, 'space', 'look', ['...2...', '..222..', '..202..', '..222..', '.12221.', '1122211', '..eee..'], { alt: norm(['...2...', '..222..', '..202..', '..222..', '.12221.', '1122211', '..6e6..']) }),
+    telescope: FU('망원경', 160, 'space', 'look', ['.......00', '.....000.', '...000...', '..3......', '.3.3.....', '3...3....']),
+    alienplant: FU('외계 식물', 140, 'space', 'look', ['.m...m.', '.mm.mm.', '..mfm..', '...f...', '..fff..', '.ddddd.'], { glow: true }),
+    satdish: FU('위성 안테나', 180, 'space', 'look', ['dd.....', '.dd....', '..ddd..', '.dd3d..', 'dd..3..', '....3..', '...333.']),
+    // 바닷속
+    chest: FU('보물 상자', 200, 'ocean', 'look', ['.aaaaaa.', 'a666666a', 'aaaaaaaa', 'a6a33a6a', 'aaaaaaaa'], { alt: norm(['.6.6.6..', 'a666666a', 'aaaaaaaa', 'a6a33a6a', 'aaaaaaaa']) }),
+    coralpot: FU('산호 화분', 100, 'ocean', 'look', ['l.x.l', 'lxlxl', '.lxl.', '..l..', '.ddd.', '.ddd.']),
+    aquarium: FU('어항', 180, 'ocean', 'watch', ['iiiiiiiii', 'i99999i9i', 'i9y99999i', 'i99996y9i', 'i4b999b4i', 'ddddddddd']),
+    shellchair: FU('조개 의자', 150, 'ocean', 'perch', ['..ppppp..', '.ppl5lpp.', 'pp5p5p5pp', '.ppppppp.']),
+    anchor: FU('닻', 80, 'ocean', 'look', ['..ddd..', '...d...', '.ddddd.', '...d...', 'd..d..d', '.d.d.d.', '..ddd..']),
+    // 캔디랜드
+    candyhouse: FU('과자집', 380, 'candy', 'house', ['.....2.2.....', '...2222222...', '.22l2222l22..', '2222222222222', '.zzzzzzzzzzz.', '.zz66zzz66zz.', '.zzzzz8zzzzz.', '.zzzzz8zzzzz.']),
+    lollytree: FU('막대사탕 나무', 90, 'candy', 'look', ['.lll.', 'l2l2l', 'll2ll', '.lll.', '..2..', '..2..', '..2..']),
+    cupcake: FU('컵케이크 쿠션', 120, 'candy', 'perch', ['...1...', '.22222.', '2l2l2l2', 'zzzzzzz', '.zazaz.']),
+    donut: FU('도넛 의자', 110, 'candy', 'perch', ['.lllll.', 'l6l1l0l', 'll...ll', '.lllll.']),
+    icecart: FU('아이스크림 가판', 200, 'candy', 'look', ['.1l1l1l.', '11111111', '.2....2.', '.2pmyl2.', '.222222.', '.3....3.']),
+    fcarousel: FU('작은 회전목마', 900, 'fairy', 'perch', ['....j....', '...5p5...', '..5p5p5..', '.5p5p5p5.', '.jjjjjjj.', '.6.2j9.6.', '.j22jj9j.', '.j.2j.9j.', '.j..j..j.', 'ddddddddd'], { legend: true, glow: true }),
+    fcastle: FU('동화 성 모형', 1200, 'fairy', 'look', ['..n.......5..', '.nnn..j..555.', '.222.nnn.222.', '.262.222.262.', '.2222262222..', '.22222222222.', '.2222c8c2222.', '.2222c8c2222.'], { legend: true }),
+    fmusicbox: FU('오르골', 300, 'fairy', 'look', ['...5...', '..p2p..', '...j...', 'jjjjjjj', 'p5p5p5p', 'ppppppp'], { glow: true }),
+    fwell: FU('소원 우물', 450, 'fairy', 'look', ['.5555555.', '55p5p5p55', '.7.....7.', '.7.....7.', 'ddd999ddd', 'd8d8d8d8d', 'ddddddddd'], { legend: true }),
+    fcarriage: FU('호박 마차', 1500, 'fairy', 'nap', ['....j.....', '..eeeee...', '.eeheheee.', 'eeeeeeeeej', 'eeeheeheee', '.eeeeeeee.', '.jj....jj.', 'j..j..j..j', '.jj....jj.'], { legend: true, glow: true }),
+    fstreetlamp: FU('꽃 가로등', 160, 'fairy', 'look', ['.l.l.', 'lhhhl', '.jjj.', '..j..', '.4j4.', '..j..', '..j..', '.jjj.'], { glow: true }),
+    unicorn: FU('유니콘 조각상 (상자)', 0, 'box', 'look', ['....n....', '...222.2.', '..22222..', '.2222l2..', '2222222..', '.2.2.2...', 'ddddddddd'], { box: true, tier: 4, legend: true }),
+    gachapon: FU('뽑기 기계 (상자)', 0, 'box', 'look', ['.iiiii.', 'i1i6i0i', 'i5i9i1i', '.iiiii.', 'rrrrrrr', 'rr6rrrr', 'rrrrrrr'], { box: true, tier: 2 }),
+    crystalball: FU('수정 구슬 (상자)', 0, 'box', 'look', ['..nnn..', '.nimnn.', '.nnnmn.', '..nnn..', '.aaaaa.'], { box: true, tier: 3, glow: true }),
     dragonst: FU('용 석상', 350, 'legend', 'look', ['.......dd.', '......dddd', '..d..dd3d.', '.dddddddd.', 'dddddddd..', 'd.dddddd..', '..d....d..', 'kkkkkkkkkk'], { legend: true })
   });
+  // 세트: 다 놓으면 특수 효과와 칭호
+  const SETS = {
+    legend: { name: '황금 왕국', items: ['castle', 'fountain', 'throne', 'starlamp', 'dragonst'], fx: 'gold', title: '황금 왕국의 주인' },
+    myth: { name: '세계수의 숲', items: ['sapling', 'spring', 'crystal', 'fairylamp', 'glowshroom'], fx: 'petal', title: '세계수의 수호자' },
+    nature: { name: '자연', items: ['tree', 'pine', 'flower', 'sunflower', 'pond'], fx: 'butterfly', title: '숲의 친구' },
+    play: { name: '놀이터', items: ['swing', 'slide', 'tramp', 'ball', 'sandbox'], fx: 'confetti', title: '놀이터 대장' },
+    home: { name: '아늑한 집', items: ['house', 'bed', 'lamp', 'mailbox', 'bench'], fx: 'firefly', title: '집순이 집돌이' },
+    cyber: { name: '네온 시티', items: ['neonsign', 'vending', 'arcade', 'holo', 'neonbike'], fx: 'neon', title: '네온 해커' },
+    hanok: { name: '한옥 마을', items: ['hanokhouse', 'jangdok', 'jeongja', 'chorong', 'bonsai'], fx: 'petal', title: '마을 어르신' },
+    space: { name: '우주 기지', items: ['rocket', 'telescope', 'alienplant', 'satdish'], fx: 'star', title: '우주 탐험가' },
+    ocean: { name: '바닷속', items: ['chest', 'coralpot', 'aquarium', 'shellchair', 'anchor'], fx: 'bubble', title: '바다의 친구' },
+    candy: { name: '캔디랜드', items: ['candyhouse', 'lollytree', 'cupcake', 'donut', 'icecart'], fx: 'confetti', title: '달콤한 손님' },
+    fairy: { name: '동화 왕국', items: ['fcastle', 'fcarousel', 'fmusicbox', 'fwell', 'fcarriage'], fx: 'star', title: '동화 속 주인공' },
+    winter: { name: '겨울 왕국', items: ['xtree', 'snowdeco'], fx: 'snow', title: '겨울 요정' }
+  };
   // 땅과 배경 테마
-  const GROUNDS = { none: ['없음', 0], grass: ['잔디', 10], snow: ['눈밭', 10], sand: ['모래사장', 10], wood: ['나무 마루', 15], flower: ['꽃길', 20], brick: ['벽돌 길', 15], gold: ['황금 길 (전설)', 150], moss: ['빛나는 이끼 (신화)', 400] };
-  const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], kingdom: ['황금 왕국 (전설)', 200], worldtree: ['세계수의 숲 (신화)', 1000] };
-  const FURNI_CATS = { nature: '자연', home: '집과 생활', play: '놀이', season: '이번 달 한정', legend: '전설 · 황금 왕국', myth: '신화 · 세계수의 숲' };
+  const GROUNDS = { none: ['없음', 0], grass: ['잔디', 10], snow: ['눈밭', 10], sand: ['모래사장', 10], wood: ['나무 마루', 15], flower: ['꽃길', 20], brick: ['벽돌 길', 15], gold: ['황금 길 (전설)', 150], moss: ['빛나는 이끼 (신화)', 400], stones: ['징검돌 잔디', 30], neon: ['네온 거리', 120], yard: ['한옥 마당', 120], moon: ['달 표면', 120], seabed: ['바다 모래', 120], candy: ['초코 시럽 길', 120], starlit: ['별빛 길', 200], fairy: ['동화 돌길', 250] };
+  const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], cyber: ['네온 도시', 400], hanok: ['한옥 마을', 400], space: ['우주 정거장', 450], ocean: ['바닷속 산호초', 450], candy: ['캔디랜드', 400], kingdom: ['황금 왕국 (전설)', 1500], fairy: ['동화 왕국 (전설)', 2000], worldtree: ['세계수의 숲 (신화)', 3000] };
+  const FURNI_CATS = { nature: '자연', home: '집과 생활', play: '놀이', season: '이번 달 한정', legend: '전설 · 황금 왕국', myth: '신화 · 세계수의 숲', box: '상자에서 나온 것', cyber: '사이버펑크', hanok: '한옥 마을', space: '우주', ocean: '바닷속', candy: '캔디랜드', fairy: '동화 왕국', wall: '벽 장식', sky: '하늘 장식', custom: '내가 만든 것' };
   const CAKE = norm(['...1....', '...2....', '55555555', '88888888', '55555555', '88888888']);
   const GIFT = norm(['..6..6..', '...66...', '11166111', '11166111', '66666666', '11166111', '11166111']);
   const BUSH = norm(['....444..44...', '..444444444...', '.44444444444..', '4444444444444.', '44444444444444', '44444444444444', '.444444444444.', '..4444444444..']);
@@ -477,5 +605,5 @@
 
   ITEMS.gift = { label: '선물', rows: GIFT.map((r) => r.replace(/1/g, 'R').replace(/6/g, 'Y')) };
   ITEM_PAL.R = '#e5484d'; ITEM_PAL.Y = '#ffd23f';
-  root.EB_SPRITES = { FISH_SHAPES, fishSprite, FURNI_PAL, GROUNDS, BACKDROPS, FURNI_CATS, ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
+  root.EB_SPRITES = { TIERS, AURAS, SETS, SKINS, FISH_SHAPES, fishSprite, FURNI_PAL, GROUNDS, BACKDROPS, FURNI_CATS, ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -14,7 +14,7 @@
   let moveMode = load('eb_move', 'walk') === 'still' ? 'still' : 'walk';
   let draggingAny = false;
   let gameStill = false;
-  let extras = null, games2 = null, extras2 = null, extras3 = null, grow = null, daily = null;
+  let market = null, extras = null, games2 = null, extras2 = null, extras3 = null, grow = null, daily = null, deco = null;
   let unlocked = load('eb_unlocked', []);
   if (!Array.isArray(unlocked)) unlocked = [];
   const ACH = window.EB_ACH;
@@ -129,6 +129,7 @@
     renderPal(me); if (!me.el.isConnected) dock.appendChild(me.el);
     if (extras3) extras3.applyDyes();
     if (grow) grow.applyStages();
+    if (deco) deco.applyLooks();
     updateGroupLine();
   }
 
@@ -357,9 +358,11 @@
     peers.set(p.id, rec);
     renderDock();
     if (extras) extras.onPresence(rec, p);
+    if (market) market.onPresence(rec, p);
     if (extras2) extras2.onPresence(rec, p, isNew && joinedAt && Date.now() - joinedAt > 4000);
     if (extras3) extras3.onPresence(rec, p);
     if (grow) grow.onPresence(rec, p);
+    if (deco) deco.onPresence(rec, p);
     if (isNew && Date.now() - joinedAt > 4000) sysLog(rec.name + '님이 들어왔어요.');
   }
 
@@ -422,11 +425,24 @@
       }
       case 'game':
         if (ev.g) { if (games2) games2.onEvent(ev); }
-        else game.onEvent(ev);
+        else if (!(ev.a === 'start' && me.extra && +me.extra.study > Date.now())) game.onEvent(ev);
         break;
       case 'pet': case 'hug': case 'poke': case 'emote':
         if (extras) extras.onEvent(ev);
         break;
+      case 'buy': case 'sold':
+        if (market) market.onEvent(ev);
+        break;
+      case 'boxwin': {
+        const r = peers.get(ev.from);
+        if (r && +ev.tier >= 4) sysLog(r.name + '님이 상자에서 ' + ((window.EB_SPRITES.TIERS[+ev.tier] || [''])[0]) + ' "' + String(ev.name || '').slice(0, 30) + '"을(를) 뽑았어요!', true);
+        break;
+      }
+      case 'brag': {
+        const r = peers.get(ev.from);
+        if (r) { sysLog(r.name + '님이 프로필을 자랑했어요 · 하트 ' + (+(ev.pf && ev.pf.hrt) || 0) + ' · 도감 ' + (+(ev.pf && ev.pf.dex) || 0), true); if (market) market.showProfile(r); }
+        break;
+      }
       case 'follow': case 'stack': case 'gift': case 'doodle': case 'todo': case 'nag':
         if (extras2) extras2.onEvent(ev);
         break;
@@ -692,7 +708,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar'));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile'));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
@@ -715,7 +731,7 @@
   const game = new window.EB_GAME.StarGame({
     host: $('game'),
     me: () => ({ id: me.id, name: me.name, animal: me.animal }),
-    players: () => Array.from(peers.values()).map((p) => ({ id: p.id, name: p.name, animal: p.animal })),
+    players: () => Array.from(peers.values()).filter((p) => !(p.extra && +p.extra.study > Date.now())).map((p) => ({ id: p.id, name: p.name, animal: p.animal })),
     send: (ev) => { if (room) room.emit(ev); },
     avatar,
     onPoint: (id) => cheer(id, 'cheer', 1.2),
@@ -737,6 +753,7 @@
     const b = e.target.closest('button[data-g]'); if (!b) return;
     if (!connected || !room) { game.toast('연결된 뒤에 게임을 열 수 있어요'); return; }
     if (game.active || (games2 && games2.active)) { game.toast('이미 게임이 진행 중이에요'); return; }
+    if (me.extra && +me.extra.study > Date.now()) { game.toast('공부 중엔 게임을 열 수 없어요. 공부를 마치고 놀아요!', 2400); return; }
     togglePanel(false);
     if (b.dataset.g === 'star') game.start(); else games2.start(b.dataset.g);
   });
@@ -804,6 +821,7 @@
     bond: (id, n) => grow && grow.bond(id, n),
     season: () => (daily ? daily.season() : null),
     grantFurni: (k) => extras2 && extras2.grantFurni(k),
+    refreshRoom: () => extras2 && extras2.refreshRoom(),
     announce: () => announceMe(),
     toast: (t, ms) => game.toast(t, ms),
     focus: () => eb.focus(),
@@ -817,6 +835,14 @@
     heartsBurst: (r, n) => extras && extras.heartsBurst(r, n),
     spendHearts: (n) => !!(extras && extras.spendHearts(n)),
     grantAcc: (k) => extras && extras.grantAcc(k),
+    hearts: () => (extras ? extras.hearts : 0),
+    att: () => (grow ? grow.att() : {}),
+    stageName: () => (grow ? grow.stageName : ''),
+    hasSkin: (k) => !!(grow && grow.hasSkin(k)),
+    grantSkin: (k) => grow && grow.grantSkin(k),
+    grantAura: (k) => deco && deco.grantAura(k),
+    bondLv: (id) => (grow ? grow.bondLv(id) : 0),
+    addFish: (i) => market && market.addFish(i, 1),
     setExtra: (o) => {
       const ex = me.extra || (me.extra = {});
       let ch = false;
@@ -841,6 +867,9 @@
   extras3 = window.EB_EXTRAS3.init(api);
   grow = window.EB_GROW.init(api);
   daily = window.EB_DAILY.init(api);
+  deco = window.EB_DECO.init(api);
+  extras2.refreshRoom();
+  market = window.EB_MARKET.init(api);
   $('doodToggle').addEventListener('click', () => { const w = $('doodWrap'); w.hidden = !w.hidden; $('doodToggle').setAttribute('aria-expanded', String(!w.hidden)); $('doodToggle').textContent = w.hidden ? '그림 쪽지 그리기' : '그림 쪽지 닫기'; if (!w.hidden) extras2.onTab('doodle'); });
   games2 = window.EB_GAMES2.init(api);
   // 패널 탭
@@ -852,6 +881,8 @@
     extras3.onTab(name);
     grow.onTab(name);
     daily.onTab(name);
+    deco.onTab(name);
+    market.onTab(name);
     if (name === 'deco') extras.renderShop();
     if (name === 'todo') renderFocus();
     if (name === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }

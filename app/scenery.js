@@ -55,7 +55,7 @@
       for (let i = 0; i < Math.max(2, W / 80); i++) cloud(Math.floor(R() * W), 2 + Math.floor(R() * 8), 2);
     } else if (name === 'sky') {
       out += '<defs><linearGradient id="ebnight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e1238" stop-opacity="0"/><stop offset=".35" stop-color="#121848" stop-opacity=".75"/><stop offset="1" stop-color="#0b0f30" stop-opacity=".95"/></linearGradient></defs>';
-      r(0, 0, W, H, 'url(#ebnight)');
+      r(0, 0, W, H, 'url(#ebnight)', 'atmo');
       for (let i = 0; i < W / 3; i++) {
         const x = Math.floor(R() * W), y = 8 + Math.floor(R() * (H - 22)), big = R() < 0.12;
         const c = R() < 0.2 ? '#ffe9a8' : '#ffffff';
@@ -75,7 +75,7 @@
       const ell = (cx, cy, rx, ry, c, cut) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1 && (!cut || y <= 0)) r(cx + x, cy + y, 1, 1, c); };
       const puff = (x, y, w, c1, c2) => { for (let k = 0; k < w; k += 4) { const rr = 3 + Math.floor(R() * 3); ell(x + k, y - Math.floor(rr / 2), rr, rr - 1, c1, true); } r(x - 3, y, w + 6, 3, c1); r(x - 3, y + 2, w + 6, 1, c2); };
       out += '<defs><linearGradient id="ebgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4" stop-opacity="0"/><stop offset="1" stop-color="#ffe7a0" stop-opacity=".55"/></linearGradient></defs>';
-      r(0, 0, W, H, 'url(#ebgold)');
+      r(0, 0, W, H, 'url(#ebgold)', 'atmo');
       for (let x = 8; x < W; x += 50 + Math.floor(R() * 30)) out += '<polygon class="ray" points="' + x + ',0 ' + (x + 6) + ',0 ' + (x + 22) + ',' + H + ' ' + (x + 12) + ',' + H + '" fill="#fff6cf" opacity=".35"/>';
       // 무지개 (도시 뒤로 크게)
       const rcx = Math.floor(W * (0.3 + R() * 0.4)), rcy = H - 10;
@@ -118,10 +118,10 @@
       const circ = (cx, cy, rr, c, op) => { out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rr + '" fill="' + c + '" opacity="' + op + '"/>'; };
       out += '<defs><linearGradient id="ebdream" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9b8ff" stop-opacity="0"/><stop offset=".35" stop-color="#d9c2ff" stop-opacity=".45"/><stop offset=".65" stop-color="#ffc9e3" stop-opacity=".6"/><stop offset="1" stop-color="#b6f0ea" stop-opacity=".75"/></linearGradient>' +
         '<filter id="ebblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5"/></filter><filter id="ebsoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2"/></filter></defs>';
-      r(0, 0, W, H, 'url(#ebdream)');
+      r(0, 0, W, H, 'url(#ebdream)', 'atmo');
       const tx = Math.floor(W / 2), wl = H - 12;   // 나무 위치, 물가 높이
       // 번지는 빛 (뒤쪽 보케)
-      out += '<g filter="url(#ebblur)" shape-rendering="auto">';
+      out += '<g class="atmo" filter="url(#ebblur)" shape-rendering="auto">';
       circ(tx, wl - 50, 34, '#fff1fa', 0.9); circ(tx - 26, wl - 40, 20, '#ffd1ea', 0.7); circ(tx + 28, wl - 42, 22, '#d6c8ff', 0.7); circ(tx, wl - 30, 26, '#c8fff4', 0.45);
       for (let i = 0; i < W / 25; i++) circ(Math.floor(R() * W), 6 + Math.floor(R() * (H - 30)), 2 + Math.floor(R() * 5), ['#fff6c8', '#ffd1ea', '#c8fff4', '#e2d6ff'][i % 4], 0.55);
       // 파스텔 오로라

@@ -611,3 +611,226 @@ select{font:inherit;min-height:38px;border:1px solid var(--line2);border-radius:
 .dx svg{max-width:100%;height:auto}
 .dx .rar{position:absolute;top:3px;right:4px;width:6px;height:6px;border-radius:50%}
 .rar.r1{background:#cfc6ba}.rar.r2{background:#6cc45a}.rar.r3{background:#3b82f6}.rar.r4{background:#a855f7}.rar.r5{background:#ffb400;box-shadow:0 0 4px #ffb400}
+/* 1.4.3 중요한 그림(성, 세계수, 숲, 건물)은 선명하게, 하늘빛·안개·빛 번짐만 투명하게 */
+.backdrop:not(.b-none),.backdrop.b-worldtree,.backdrop.b-kingdom,.backdrop.b-sky{opacity:1;-webkit-mask-image:none;mask-image:none}
+.backdrop .scene{filter:none}
+.scene .atmo{opacity:.6}
+.scene .mist{opacity:.4}
+.skins{display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid var(--line)}
+.skinrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.skinb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:1px solid var(--line2);border-radius:10px;background:#fff;font:inherit;font-size:12px;cursor:pointer}
+.skinb.on{border:2px solid var(--ink)}
+.skinb em{font-style:normal;color:var(--muted);font-size:11px}
+.skinb .ic svg{height:44px;width:auto}
+
+/* ---------- 1.5: 꾸미기 대규모 ---------- */
+/* 시간 따라 바뀌는 방 */
+.tod-dusk .backdrop .scene,.tod-dusk .floor .furni:not(.glow),.tod-dusk .walls .furni:not(.glow),.tod-dusk .ground{filter:sepia(.28) saturate(1.3) hue-rotate(-12deg) brightness(.96)}
+.tod-night .backdrop .scene:not(.hero),.tod-night .floor .furni:not(.glow):not(.myth):not(.legend),.tod-night .walls .furni:not(.glow),.tod-night .ground{filter:brightness(.62) saturate(.85) hue-rotate(8deg)}
+.tod-night .furni.glow{filter:drop-shadow(0 0 8px #fff2a8) drop-shadow(0 0 16px #fff2a8) brightness(1.1)}
+.f-house{position:absolute}
+.tod-night .f-house::before,.tod-night .f-house::after{content:"";position:absolute;top:32px;width:8px;height:8px;background:#ffe27a;box-shadow:0 0 10px 3px rgba(255,226,122,.8)}
+.tod-night .f-house::before{left:12px}.tod-night .f-house::after{left:40px}
+/* 벽과 하늘 */
+.walls{position:fixed;inset:0;pointer-events:none}
+.furni.onwall,.furni.insky{position:absolute;pointer-events:auto;cursor:grab}
+.furni.onwall.wl{transform:scaleX(-1)}
+/* 세트 효과 */
+.setfx{position:fixed;left:0;right:0;bottom:0;height:220px;pointer-events:none;overflow:hidden}
+.sfx{position:absolute;top:-10px;width:5px;height:5px;animation:sfxfall 7s linear infinite}
+@keyframes sfxfall{from{transform:translate(0,0) rotate(0)}to{transform:translate(-40px,240px) rotate(540deg)}}
+.sfx-gold{background:#ffd23f;box-shadow:0 0 6px #ffd23f}
+.sfx-petal{background:#ffb8d6;border-radius:60% 0;width:6px;height:5px}
+.sfx-snow{background:#fff;border-radius:50%}
+.sfx-confetti:nth-child(3n){background:#e5484d}.sfx-confetti:nth-child(3n+1){background:#3b82f6}.sfx-confetti:nth-child(3n+2){background:#ffd23f}
+.sfx-firefly{top:auto;bottom:20px;background:#fff6a0;border-radius:50%;box-shadow:0 0 8px #fff6a0;animation-name:ffly}
+@keyframes ffly{0%,100%{transform:translate(0,0);opacity:.2}50%{transform:translate(30px,-80px);opacity:1}}
+.sfx-butterfly{top:auto;bottom:40px;width:8px;height:6px;background:radial-gradient(circle at 25% 50%,#f48fb1 40%,transparent 42%),radial-gradient(circle at 75% 50%,#f48fb1 40%,transparent 42%);animation-name:bfly}
+@keyframes bfly{0%{transform:translate(0,0) scaleX(1)}25%{transform:translate(60px,-40px) scaleX(.3)}50%{transform:translate(120px,-10px) scaleX(1)}75%{transform:translate(60px,-70px) scaleX(.3)}100%{transform:translate(0,0) scaleX(1)}}
+.sets{display:flex;flex-direction:column;gap:4px}
+.setrow{display:grid;grid-template-columns:80px 1fr auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:12px}
+.setrow .sub{font-size:11px}.setrow em{font-style:normal;font-weight:700}
+.setrow.done{background:#fff8e1;border-color:#e8b923}
+/* 등급 */
+.tierh{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px}
+.tierh b{padding:1px 8px;border-radius:8px;color:#fff;background:#8a8a8a}
+.tierh.t1 b{background:#3f9a56}.tierh.t2 b{background:#3b82f6}.tierh.t3 b{background:#a855f7}.tierh.t4 b{background:#e8a317}
+.tierh.t5 b{background:linear-gradient(90deg,#ff4fa3,#a855f7,#3b82f6,#3fd0a0,#ffd23f);background-size:200% 100%;animation:rainbowbg 3s linear infinite}
+@keyframes rainbowbg{to{background-position:200% 0}}
+.shop button.t2{border-color:#9cc0f7}.shop button.t3{border-color:#c9a2f7;background:#faf5ff}
+.shop button.t4{border-color:#e8b923;background:#fffbe6}
+.shop button.t5{border:2px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(90deg,#ff4fa3,#a855f7,#3b82f6,#3fd0a0,#ffd23f) border-box}
+.pal.tier2 .nm{box-shadow:0 0 0 2px #3b82f6}
+.pal.tier3 .nm{box-shadow:0 0 0 2px #a855f7,0 0 8px #a855f7}
+.pal.tier4 .nm{box-shadow:0 0 0 2px #e8a317,0 0 10px #ffd23f;animation:tierglow 2s ease-in-out infinite}
+.pal.tier5 .nm{border:2px solid transparent;background:linear-gradient(var(--acc),var(--acc)) padding-box,linear-gradient(90deg,#ff4fa3,#a855f7,#3b82f6,#3fd0a0,#ffd23f,#ff4fa3) border-box;background-size:100% 100%,200% 100%;animation:rainbowbg 2.5s linear infinite;box-shadow:0 0 12px rgba(255,79,163,.6)}
+@keyframes tierglow{50%{box-shadow:0 0 0 2px #e8a317,0 0 16px #ffd23f}}
+.nm .ttl2{display:inline-block;margin-left:4px;font-size:9px;font-weight:700;padding:0 4px;border-radius:4px;background:#2b2622;color:#ffd23f;vertical-align:1px}
+/* 오라 */
+.aura{position:absolute;left:50%;bottom:-4px;translate:-50% 0;width:78%;height:12px;border-radius:50%;pointer-events:none;z-index:-1}
+.aura.demo{position:relative;display:block;left:auto;bottom:auto;translate:none;width:44px;height:14px;margin:8px auto}
+.a-dust{background:radial-gradient(ellipse,#e8dcc4 30%,transparent 70%);animation:aurap 2s ease-in-out infinite}
+.a-hearts{background:radial-gradient(ellipse,#ffb8d6 30%,transparent 70%)}
+.a-hearts::before,.a-hearts::after{content:"";position:absolute;width:5px;height:5px;background:#ff5d8f;clip-path:polygon(50% 100%,0 40%,25% 0,50% 25%,75% 0,100% 40%);animation:rise 2s ease-out infinite;left:20%}
+.a-hearts::after{left:70%;animation-delay:1s}
+.a-ring{border:2px solid transparent;background:linear-gradient(transparent,transparent) padding-box,conic-gradient(#e5484d,#ffd23f,#3fd0a0,#3b82f6,#a855f7,#e5484d) border-box;animation:spinr 3s linear infinite}
+.a-leaves{background:radial-gradient(ellipse,#8fd18f 35%,transparent 72%)}
+.a-leaves::before{content:"";position:absolute;left:30%;width:4px;height:3px;background:#4f9f45;border-radius:60% 0;animation:rise 2.4s ease-out infinite}
+.a-flame{height:16px;bottom:-2px;background:radial-gradient(ellipse at 50% 90%,#fff2a8 10%,#ff9f43 35%,rgba(229,72,77,.7) 55%,transparent 72%);animation:flick .25s steps(2) infinite}
+.a-shadow{height:16px;bottom:-2px;background:radial-gradient(ellipse at 50% 90%,#c9a6ff 10%,#5a3fa0 40%,rgba(30,10,60,.8) 58%,transparent 74%);animation:flick .3s steps(2) infinite}
+.a-ripple{background:radial-gradient(ellipse,#8fd3ff 30%,transparent 70%)}
+.a-ripple::before,.a-ripple::after{content:"";position:absolute;inset:0;border:2px solid #5ad1ff;border-radius:50%;animation:ripple 1.8s ease-out infinite}
+.a-ripple::after{animation-delay:.9s}
+.a-frost{background:radial-gradient(ellipse,#e6f8ff 30%,#9ad0ff 55%,transparent 72%);box-shadow:0 0 8px #bfefff}
+.a-frost::before{content:"";position:absolute;left:25%;top:-4px;width:3px;height:3px;background:#fff;box-shadow:12px 2px #fff,22px -2px #fff;animation:tw 1.2s steps(2) infinite}
+.a-thunder{background:radial-gradient(ellipse,#fff6a0 20%,#ffd23f 45%,transparent 70%);box-shadow:0 0 10px #a855f7;animation:flick .4s steps(2) infinite}
+.a-thunder::before{content:"";position:absolute;left:40%;bottom:6px;width:6px;height:12px;background:#ffd23f;clip-path:polygon(60% 0,0 55%,45% 55%,30% 100%,100% 40%,55% 40%);animation:tw .6s steps(2) infinite}
+.a-sakura{background:conic-gradient(from 0deg,#ffb8d6,#ffe3f0,#ff8fbf,#ffe3f0,#ffb8d6);opacity:.9;animation:spinr 4s linear infinite}
+.a-sakura::before{content:"";position:absolute;left:10%;top:-6px;width:5px;height:4px;background:#ff8fbf;border-radius:60% 0;animation:rise 2s ease-out infinite}
+.a-golden{width:96%;height:16px;background:radial-gradient(ellipse,#fff6c8 15%,#ffd23f 40%,rgba(232,163,23,.5) 60%,transparent 74%);box-shadow:0 0 14px #ffd23f;animation:aurap 1.6s ease-in-out infinite}
+.a-golden::before{content:"";position:absolute;left:20%;bottom:6px;width:3px;height:3px;background:#ffd23f;box-shadow:8px -6px #fff6a0,18px -2px #ffd23f,26px -8px #fff6a0;animation:rise 1.8s ease-out infinite}
+.a-galaxy{width:110%;height:18px;background:radial-gradient(circle at 30% 40%,#fff 1px,transparent 2px),radial-gradient(circle at 70% 60%,#fff 1px,transparent 2px),radial-gradient(circle at 50% 30%,#ffd23f 1px,transparent 2px),conic-gradient(from 0deg,#2a1d5c,#5a3fa0,#3b82f6,#a855f7,#ff4fa3,#2a1d5c);box-shadow:0 0 16px #a855f7,0 0 26px #3b82f6;animation:spinr 6s linear infinite}
+.a-galaxy::before{content:"";position:absolute;left:30%;bottom:10px;width:2px;height:2px;background:#fff;box-shadow:10px -8px #fff,20px -3px #ffd23f,-6px -12px #c9a6ff;animation:rise 2.2s ease-out infinite}
+.a-worldtree{width:110%;height:18px;background:radial-gradient(ellipse,#e6fff6 15%,#7ef0d8 40%,rgba(201,166,255,.6) 60%,transparent 74%);box-shadow:0 0 18px #7ef0d8,0 0 28px #ffd6f0;animation:aurap 2.4s ease-in-out infinite}
+.a-worldtree::before,.a-worldtree::after{content:"";position:absolute;left:25%;bottom:8px;width:3px;height:3px;border-radius:50%;background:#fff6c8;box-shadow:10px -6px #c8fff4,22px -2px #ffd6f0,30px -10px #fff6c8;animation:rise 2.6s ease-out infinite}
+.a-worldtree::after{left:55%;animation-delay:1.3s;background:#ffb8d6}
+@keyframes aurap{50%{opacity:.6;transform:scale(1.08)}}
+@keyframes rise{from{transform:translateY(0);opacity:1}to{transform:translateY(-26px);opacity:0}}
+@keyframes spinr{to{rotate:360deg}}
+@keyframes flick{50%{opacity:.75;transform:scaleY(1.15)}}
+@keyframes ripple{from{transform:scale(.4);opacity:1}to{transform:scale(1.4);opacity:0}}
+/* 신화 꼬리 */
+.trail{position:fixed;width:4px;height:4px;pointer-events:none;animation:trailf 1.2s ease-out forwards}
+.tr-star{background:#fff6a0;box-shadow:0 0 6px #ffd23f;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+.tr-petal{background:#ffb8d6;border-radius:60% 0}
+@keyframes trailf{to{transform:translateY(-20px) rotate(120deg);opacity:0}}
+/* 공방 */
+.wspad{display:grid;grid-template-columns:repeat(16,1fr);aspect-ratio:1;max-width:240px;border:2px solid var(--ink);border-radius:6px;background:repeating-conic-gradient(#f1ece4 0 25%,#fff 0 50%) 0 0/15px 15px;overflow:hidden;touch-action:none;cursor:crosshair}
+.wspad i{display:block}
+.wspens{flex-wrap:wrap;gap:4px}
+.wspens button{width:22px;height:22px}
+#wsName{flex:1}
+
+/* ===== 1.6: 시장 · 상자 · 프로필 · 땅 SVG ===== */
+.tabs{grid-template-columns:repeat(7,1fr)}
+.tabs button{font-size:12px;padding:0 1px}
+.ground.g-svg{height:18px;background:none!important;border:0!important;animation:none}
+.ground.g-svg svg{display:block;width:100%;height:18px}
+.mk-sec{margin-bottom:14px}
+.bag,.lst{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.bag li,.lst li{display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-size:12.5px}
+.bag .ic,.lst .ic{width:34px;display:flex;justify-content:center}
+.bag .fi{flex:1;min-width:0;display:flex;flex-direction:column}
+.bag .fi b{font-size:12.5px;display:flex;align-items:center;gap:4px}
+.bag .pr{display:flex;flex-direction:column;align-items:flex-end;min-width:44px}
+.bag .pr b{font-size:13px}.bag .pr b::after{content:"♥";color:#e5484d;font-size:10px;margin-left:1px}
+.bag .btn.sm,.lst .btn.sm{height:28px;padding:0 7px;font-size:11.5px}
+.lst li span:nth-child(2){flex:1}
+em.up{color:#2f9e5a;font-style:normal;font-size:10.5px}em.dn{color:#e5484d;font-style:normal;font-size:10.5px}
+li.lform{gap:8px;background:var(--paper2)}
+li.lform input{width:64px;height:28px;border:1px solid var(--line2);border-radius:8px;padding:0 6px;font:inherit}
+.boxes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.boxb{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;border:1px solid var(--line2);border-radius:12px;background:#fff;font:inherit;cursor:pointer}
+.boxb:hover{border-color:var(--bc)}
+.boxb em{font-style:normal;font-size:12px;color:#e5484d;font-weight:700}
+.boxb .odds{font-size:10px;color:var(--muted);text-align:center;line-height:1.3}
+.bx,.rbox i{display:block;width:30px;height:26px;background:linear-gradient(var(--bc),var(--bc)) center/6px 100% no-repeat,linear-gradient(#fff6,#fff6) 0 8px/100% 4px no-repeat,var(--bc);filter:saturate(1.2);border-radius:4px;box-shadow:inset 0 -5px 0 #0002,0 0 10px var(--bc);image-rendering:pixelated}
+.bx{background:linear-gradient(#fff8,#fff8) center/5px 100% no-repeat,var(--bc)}
+.reveal{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#140c2acc}
+.rbox i{width:90px;height:76px;background:linear-gradient(#fffa,#fffa) center/14px 100% no-repeat,var(--bc);animation:rshake .25s ease-in-out infinite}
+.reveal.open .rbox{display:none}
+@keyframes rshake{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg) scale(1.05)}}
+.rcard{display:none;flex-direction:column;align-items:center;gap:8px;padding:22px 30px;border-radius:18px;background:#fff;min-width:220px;text-align:center;animation:rpop .5s cubic-bezier(.2,1.6,.4,1)}
+.reveal.open .rcard{display:flex}
+.rcard b{font-size:18px}.rcard .tg{padding:2px 10px;border-radius:9px;color:#fff;background:#8a8a8a;font-size:12px;font-weight:700}
+.reveal.t1 .tg{background:#3f9a56}.reveal.t2 .tg{background:#3b82f6}.reveal.t3 .tg{background:#a855f7}.reveal.t4 .tg{background:#e8a317}
+.reveal.t5 .tg{background:linear-gradient(90deg,#ff4fa3,#a855f7,#3b82f6,#3fd0a0,#ffd23f);background-size:200% 100%;animation:rainbowbg 3s linear infinite}
+.reveal.t3.open .rcard{box-shadow:0 0 40px #a855f7}.reveal.t4.open .rcard{box-shadow:0 0 60px #ffd23f}
+.reveal.t5.open{background:radial-gradient(circle,#ff4fa355,#140c2aee 70%)}.reveal.t5.open .rcard{box-shadow:0 0 30px #ff4fa3,0 0 80px #a855f7}
+@keyframes rpop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.profile{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#0006}
+.pcard{position:relative;width:280px;padding:18px;border-radius:18px;background:#fff;border:3px solid #cfc6ba;box-shadow:var(--shadow)}
+.pcard.t1{border-color:#3f9a56}.pcard.t2{border-color:#3b82f6}.pcard.t3{border-color:#a855f7;box-shadow:0 0 18px #a855f788}.pcard.t4{border-color:#e8a317;box-shadow:0 0 24px #ffd23f99}
+.pcard.t5{border-color:#ff4fa3;box-shadow:0 0 20px #ff4fa3,0 0 40px #a855f799}
+.pcard .px{position:absolute;right:8px;top:8px}
+.ptop{display:flex;gap:10px;align-items:center;margin-bottom:12px}.ptop>div{display:flex;flex-direction:column}.ptop b{font-size:17px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.pgrid div{background:var(--paper2);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column}
+.pgrid em{font-style:normal;font-size:11px;color:var(--muted)}.pgrid b{font-size:15px}
+.tc.t1{color:#3f9a56}.tc.t2{color:#3b82f6}.tc.t3{color:#a855f7}.tc.t4{color:#c98a0a}.tc.t5{color:#ff4fa3}
+.btn.wide{width:100%}
+.skinb.boxonly .pr,.boxonly .pr{color:#a855f7;font-weight:700}
+/* 상자 전용 오라 */
+.a-bubbles{background:radial-gradient(ellipse,#8fe3ff66,transparent 70%)}
+.a-bubbles::before,.a-bubbles::after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:50%;border:1px solid #bff0ff;animation:rise 1.8s ease-out infinite}
+.a-bubbles::before{left:25%}.a-bubbles::after{left:68%;animation-delay:.9s;width:4px;height:4px}
+.a-heartstorm{background:radial-gradient(ellipse,#ff6fa877,transparent 70%);animation:hpulse 1.2s ease-in-out infinite}
+.a-heartstorm::before,.a-heartstorm::after{content:"♥";position:absolute;bottom:0;font-size:9px;color:#ff4f8b;text-shadow:0 0 4px #ff9fc0;animation:rise 1.6s ease-out infinite}
+.a-heartstorm::before{left:18%}.a-heartstorm::after{left:72%;animation-delay:.8s}
+@keyframes hpulse{50%{transform:scale(1.15)}}
+.a-prism{background:conic-gradient(#ff4f4f,#ffd23f,#3fd06a,#3fb8ff,#a855f7,#ff4f4f);filter:blur(1px) saturate(1.4);opacity:.85;animation:spinr 2.4s linear infinite;box-shadow:0 0 12px #fff}
+.a-prism::before{content:"";position:absolute;left:45%;bottom:6px;width:3px;height:16px;background:linear-gradient(#fff,transparent);animation:rise 1.4s ease-out infinite}
+.a-starfall{width:110%;background:radial-gradient(ellipse,#ffe58a88,transparent 70%);box-shadow:0 0 18px #ffd23f}
+.a-starfall::before,.a-starfall::after{content:"✦";position:absolute;top:-22px;font-size:9px;color:#fff6c0;text-shadow:0 0 6px #ffd23f;animation:starf 1.4s linear infinite}
+.a-starfall::before{left:20%}.a-starfall::after{left:70%;animation-delay:.7s}
+@keyframes starf{from{transform:translateY(0);opacity:0}30%{opacity:1}to{transform:translateY(24px);opacity:0}}
+/* 세트 효과 */
+.sfx-neon{width:2px;height:14px;background:linear-gradient(#ff4fd8,#3ff0ff);box-shadow:0 0 6px #ff4fd8;animation-name:sfxfall}
+.sfx-star{background:#fff6c0;box-shadow:0 0 6px #ffd23f;border-radius:50%;width:3px;height:3px;animation-name:twk}
+.sfx-bubble{top:auto;bottom:0;width:7px;height:7px;border:1px solid #bff0ff;border-radius:50%;background:#bff0ff22;animation-name:bub}
+@keyframes twk{0%,100%{opacity:0;transform:translateY(60px)}50%{opacity:1;transform:translateY(60px) scale(1.4)}}
+@keyframes bub{from{transform:translate(0,0);opacity:.9}to{transform:translate(12px,-200px);opacity:0}}
+/* 세계수의 경이 */
+.scene .wt-au0{animation:wtau 9s ease-in-out infinite alternate}.scene .wt-au1{animation:wtau 13s ease-in-out infinite alternate-reverse}
+@keyframes wtau{from{transform:translateX(-12px);opacity:.5}to{transform:translateX(12px);opacity:1}}
+.scene .wt-shoot{opacity:0;animation:wtsh 7s linear infinite}.scene .wt-shoot.s1{animation-delay:2.6s;animation-duration:9s}.scene .wt-shoot.s2{animation-delay:5.1s;animation-duration:11s}
+@keyframes wtsh{0%,88%{opacity:0;transform:translate(0,0)}90%{opacity:1}100%{opacity:0;transform:translate(-30px,11px)}}
+.scene .wt-pillar{animation:wtpl 4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}.scene .wt-pillar.p2{animation-duration:2.6s}
+@keyframes wtpl{0%,100%{opacity:.55;transform:scaleX(.8)}50%{opacity:1;transform:scaleX(1.15)}}
+.scene .wt-breath{animation:wtbr 5s ease-in-out infinite}
+@keyframes wtbr{0%,100%{opacity:.35}50%{opacity:1}}
+.scene .wt-rune{animation:spinr 40s linear infinite}
+.scene .wt-rip{opacity:0;transform-box:fill-box;transform-origin:center;animation:wtrip 6s ease-out infinite}
+.scene .wt-rip.r1{animation-delay:1.2s}.scene .wt-rip.r2{animation-delay:2.4s}.scene .wt-rip.r3{animation-delay:3.6s}.scene .wt-rip.r4{animation-delay:4.8s}
+@keyframes wtrip{0%{opacity:.9;transform:scale(.2)}100%{opacity:0;transform:scale(1.8)}}
+.scene .gp{opacity:0;animation:wtgust 14s ease-in infinite}.scene .gp.g1{animation-delay:.3s}.scene .gp.g2{animation-delay:.6s}.scene .gp.g3{animation-delay:.9s}
+@keyframes wtgust{0%,70%{opacity:0;transform:translate(0,0)}74%{opacity:1}100%{opacity:0;transform:translate(90px,40px) rotate(200deg)}}
+@media (prefers-reduced-motion:reduce){.scene [class*="wt-"],.scene .gp{animation:none}}
+/* 동화 왕국 */
+.scene .wheel{animation:spinr 60s linear infinite}
+.scene .pennant{animation:pen 1.6s ease-in-out infinite}
+@keyframes pen{50%{transform:scaleX(.7) skewY(8deg)}}
+.scene .bob{animation:bob 1.4s ease-in-out infinite}.scene .bob.b1{animation-delay:-.7s}
+@keyframes bob{50%{transform:translateY(-2px)}}
+.scene .win{animation:winw 5s ease-in-out infinite}
+@keyframes winw{50%{opacity:.75}}
+.scene .fw{opacity:0;transform-box:view-box;animation:fwb 6s ease-out infinite}.scene .fw.f1{animation-delay:1.5s}.scene .fw.f2{animation-delay:3s}.scene .fw.f3{animation-delay:4.5s}
+@keyframes fwb{0%{opacity:0;transform:scale(.1)}4%{opacity:1}22%{opacity:.9;transform:scale(1.2)}34%,100%{opacity:0;transform:scale(1.35) translateY(2px)}}
+.scene .lantern{animation:lant 18s linear infinite;opacity:0}.scene .lantern.l1{animation-delay:4.5s}.scene .lantern.l2{animation-delay:9s}.scene .lantern.l3{animation-delay:13.5s}
+@keyframes lant{0%{opacity:0;transform:translate(0,0)}10%{opacity:1}90%{opacity:.8}100%{opacity:0;transform:translate(6px,-70px)}}
+.tod-night .backdrop .scene.hero{filter:brightness(.9) saturate(1.1)}
+.tod-night .backdrop .scene .win{filter:drop-shadow(0 0 1.5px #ffd77a)}
+/* 배경 3판 움직임 */
+.scene .vein{animation:vein 3.6s ease-in-out infinite}
+@keyframes vein{0%,100%{opacity:.35}50%{opacity:1}}
+.scene .fruit{animation:wtbr 4s ease-in-out infinite}
+.scene .sway{animation:sway 5s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+.scene .bob2{animation:bob 3s ease-in-out infinite}.scene .bob2.d2{animation-delay:-1.4s}
+.scene .flick{animation:flick .5s steps(2) infinite;transform-box:fill-box}
+.scene .blinkr{animation:blinkr 1.4s steps(1) infinite}
+@keyframes blinkr{50%{opacity:0}}
+.scene .smoke,.scene .steam{animation:smoke 4s ease-out infinite;transform-box:fill-box}
+.scene .steam{animation-name:steam}.scene .steam.s1{animation-delay:1s}.scene .steam.s2{animation-delay:2s}.scene .steam.s3{animation-delay:3s}
+@keyframes smoke{0%{opacity:.8;transform:translateY(0)}100%{opacity:0;transform:translate(3px,-10px)}}
+@keyframes steam{0%{opacity:.7;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(4px,-6px) scale(1.6)}}
+.scene .rain{animation:rainf .7s linear infinite}.scene .rain.r1{animation-delay:-.25s}.scene .rain.r2{animation-delay:-.5s}
+@keyframes rainf{from{transform:translate(0,-6px)}to{transform:translate(-2px,10px)}}
+.scene .mill{animation:spinr 9s linear infinite}
+.scene .flag2{animation:pen 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:0 50%}
+.scene .clam{animation:clam 6s ease-in-out infinite}
+@keyframes clam{0%,70%,100%{transform:rotate(0)}80%,90%{transform:rotate(-14deg)}}
+.scene .fishy{animation:boat 2.4s ease-in-out infinite}
+.scene .fount{animation:winw 1s ease-in-out infinite}
+.scene .wt-rune2{animation:spinr 14s linear infinite}
+@media (prefers-reduced-motion:reduce){.scene *{animation:none!important}}
