@@ -5,7 +5,7 @@
 (function (root) {
   const S = () => root.EB_SPRITES;
   const SOLO_CAP = 40, SOLO_STUDY_BONUS = 20, BREAK_BONUS = 10, WEEK_REWARD = 150;
-  const GAMES = { catch: ['하트 받기', '떨어지는 하트 받기, 돌은 피하기'], jump: ['순무 점프', '통나무를 뛰어넘어 멀리 가기'], memory: ['물고기 짝 맞추기', '같은 물고기 두 장 찾기'], stack: ['눈사람 쌓기', '흔들리는 눈덩이를 딱 맞춰 쌓기'] };
+  const GAMES = { catch: ['하트 받기', '점점 빨라져요. 장애물을 피해 오래 버티기'], jump: ['순무 점프', '통나무를 뛰어넘어 멀리 가기'], memory: ['물고기 짝 맞추기', '8×8 판에서 같은 물고기 32쌍 찾기'], stack: ['눈사람 쌓기', '흔들리는 눈덩이를 딱 맞춰 쌓기'] };
   const pad = (n) => String(n).padStart(2, '0');
   const dayKey = (t) => { const d = new Date(t || Date.now()); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const weekKey = (t) => { const d = new Date(t || Date.now()); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d.getTime()); };
@@ -188,22 +188,54 @@
     const GAME = {
       // 하트 받기: 25초
       catch(body, stat, done) {
+        // 시간 제한 없이 점점 빨라져요. 목숨 3개, 장애물에 맞으면 하나씩 잃어요
         const [c, x] = canvas(body), img = meImg();
-        let px0 = 180, items = [], t = 25, sc = 0, sp = 0, dir = 0, last = performance.now(), live = true, raf;
+        let px0 = 180, items = [], booms = [], el = 0, sc = 0, sp = 0, dir = 0, last = performance.now(), live = true, raf, lives = 3, hurt = 0;
         const key = (e) => { if (e.key === 'ArrowLeft') dir = e.type === 'keydown' ? -1 : 0; if (e.key === 'ArrowRight') dir = e.type === 'keydown' ? 1 : 0; };
         window.addEventListener('keydown', key); window.addEventListener('keyup', key);
         c.addEventListener('pointermove', (e) => { const r = c.getBoundingClientRect(); px0 = ((e.clientX - r.left) / r.width) * 360; });
+        // 장애물 종류: 시간이 지나면 하나씩 새로 나와요
+        const KINDS = [['rock', 0], ['icicle', 8], ['bird', 16], ['bomb', 26], ['boulder', 36]];
+        const spawn = () => {
+          const f = 1 + el * 0.03, r = Math.random(), open = KINDS.filter((k) => el >= k[1]).map((k) => k[0]);
+          const bad = Math.min(0.45, 0.2 + el * 0.005);
+          let k = r < 0.05 ? 'gold' : r < 0.05 + bad ? open[Math.floor(Math.random() * open.length)] : 'heart';
+          const it = { k, x: 14 + Math.random() * 332, y: -14, v: (90 + Math.random() * 60) * f, t: 0 };
+          if (k === 'icicle') { it.v *= 1.9; it.warn = 0.55; }
+          if (k === 'bird') { it.v *= 0.75; it.ax = 50 + Math.random() * 40; it.ph = Math.random() * 6; it.x0 = it.x = 60 + Math.random() * 240; }
+          if (k === 'boulder') { it.v *= 0.7; it.w = 30; }
+          items.push(it);
+        };
+        const hitW = (i) => (i.k === 'boulder' ? 36 : i.k === 'icicle' ? 16 : 24);
+        const ouch = () => { if (hurt > 0) return; lives--; hurt = 1; snd('bad'); if (lives <= 0) { live = false; snd('lose'); } };
         const step = (n) => {
-          if (!live) return; const dt = Math.min(0.05, (n - last) / 1000); last = n; t -= dt; sp += dt;
-          px0 = Math.max(18, Math.min(342, px0 + dir * 240 * dt));
-          if (sp > Math.max(0.22, 0.5 - (25 - t) * 0.012)) { sp = 0; const r = Math.random(); items.push({ x: 14 + Math.random() * 332, y: -10, k: r < 0.22 ? 'rock' : r < 0.27 ? 'gold' : 'heart', v: 90 + Math.random() * 70 + (25 - t) * 4 }); }
-          items.forEach((i) => { i.y += i.v * dt; });
-          items = items.filter((i) => { if (i.y > 192 && i.y < 230 && Math.abs(i.x - px0) < 24) { sc = Math.max(0, sc + (i.k === 'rock' ? -3 : i.k === 'gold' ? 5 : 1)); snd(i.k === 'rock' ? 'bad' : i.k === 'gold' ? 'coin' : 'catch'); return false; } return i.y < 250; });
+          if (!live) return; const dt = Math.min(0.05, (n - last) / 1000); last = n; el += dt; sp += dt; hurt = Math.max(0, hurt - dt);
+          px0 = Math.max(18, Math.min(342, px0 + dir * (240 + el * 3) * dt));
+          if (sp > Math.max(0.16, 0.5 - el * 0.008)) { sp = 0; spawn(); }
+          items.forEach((i) => { i.t += dt; if (i.warn && i.t < i.warn) return; i.y += i.v * dt; if (i.k === 'bird') i.x = Math.max(10, Math.min(350, i.x0 + Math.sin(i.t * 3 + i.ph) * i.ax)); });
+          items = items.filter((i) => {
+            if (i.k === 'bomb' && i.y >= 218) { booms.push({ x: i.x, t: 0 }); snd('drop'); if (Math.abs(i.x - px0) < 46) ouch(); return false; }
+            if (i.y > 192 && i.y < 230 && Math.abs(i.x - px0) < hitW(i)) {
+              if (i.k === 'heart') { sc++; snd('catch'); } else if (i.k === 'gold') { sc += 5; snd('coin'); } else ouch();
+              return false;
+            }
+            return i.y < 250;
+          });
+          booms.forEach((b) => { b.t += dt; }); booms = booms.filter((b) => b.t < 0.4);
           x.clearRect(0, 0, 360, 240); x.fillStyle = '#e9f6ee'; x.fillRect(0, 0, 360, 240); x.fillStyle = '#8fcf98'; x.fillRect(0, 226, 360, 14);
-          items.forEach((i) => { if (i.k === 'rock') { x.fillStyle = '#6b6560'; x.fillRect(i.x - 8, i.y - 8, 16, 16); x.fillStyle = '#8a837c'; x.fillRect(i.x - 5, i.y - 6, 6, 4); } else px(x, HEART, i.x - 7, i.y - 6, 2, i.k === 'gold' ? '#e8b923' : '#e5484d'); });
-          if (img.complete && img.naturalWidth) x.drawImage(img, px0 - 22, 186, 44, 44);
-          stat.textContent = Math.ceil(t) + '초 · ' + sc + '점';
-          if (t <= 0) { live = false; done(sc); return; }
+          items.forEach((i) => {
+            if (i.k === 'heart' || i.k === 'gold') px(x, HEART, i.x - 7, i.y - 6, 2, i.k === 'gold' ? '#e8b923' : '#e5484d');
+            else if (i.k === 'rock') { x.fillStyle = '#6b6560'; x.fillRect(i.x - 8, i.y - 8, 16, 16); x.fillStyle = '#8a837c'; x.fillRect(i.x - 5, i.y - 6, 6, 4); }
+            else if (i.k === 'icicle') { if (i.t < i.warn) { if (Math.floor(i.t * 10) % 2) { x.fillStyle = '#5fb0e0'; x.fillRect(i.x - 1, 2, 3, 10); } } else { x.fillStyle = '#bfe6fb'; x.fillRect(i.x - 3, i.y - 12, 6, 14); x.fillRect(i.x - 1, i.y + 2, 3, 5); x.fillStyle = '#ffffff'; x.fillRect(i.x - 2, i.y - 11, 2, 8); } }
+            else if (i.k === 'bird') { const f = Math.floor(i.t * 8) % 2; x.fillStyle = '#4a4a5a'; x.fillRect(i.x - 6, i.y - 3, 12, 6); x.fillRect(i.x - 12, i.y - (f ? 7 : 1), 7, 3); x.fillRect(i.x + 5, i.y - (f ? 7 : 1), 7, 3); x.fillStyle = '#f6a04a'; x.fillRect(i.x + 6, i.y - 1, 3, 2); }
+            else if (i.k === 'bomb') { x.fillStyle = '#2b2622'; x.fillRect(i.x - 8, i.y - 7, 16, 15); x.fillRect(i.x - 6, i.y - 9, 12, 19); x.fillStyle = '#8a837c'; x.fillRect(i.x - 1, i.y - 14, 3, 5); x.fillStyle = Math.floor(i.t * 12) % 2 ? '#ff5a3c' : '#ffd23f'; x.fillRect(i.x, i.y - 17, 3, 3); }
+            else if (i.k === 'boulder') { x.fillStyle = '#5a534d'; x.fillRect(i.x - 16, i.y - 14, 32, 28); x.fillRect(i.x - 12, i.y - 18, 24, 36); x.fillStyle = '#7a726a'; x.fillRect(i.x - 10, i.y - 12, 10, 6); }
+          });
+          booms.forEach((b) => { x.fillStyle = 'rgba(255,140,60,' + (0.6 - b.t) + ')'; const r = 20 + b.t * 70; x.fillRect(b.x - r, 226 - r * 0.6, r * 2, r * 0.6); });
+          if (img.complete && img.naturalWidth && !(hurt > 0 && Math.floor(hurt * 12) % 2)) x.drawImage(img, px0 - 22, 186, 44, 44);
+          for (let k = 0; k < 3; k++) px(x, HEART, 8 + k * 18, 8, 2, k < lives ? '#e5484d' : '#d9cfc4');
+          stat.textContent = Math.floor(el) + '초 버팀 · ' + sc + '점';
+          if (!live) { cancelAnimationFrame(raf); setTimeout(() => done(sc), 500); return; }
           raf = requestAnimationFrame(step);
         };
         raf = requestAnimationFrame(step);
@@ -238,15 +270,18 @@
       // 눈사람 쌓기: 좌우로 움직이는 눈덩이를 눌러 떨어뜨려요. 어긋난 만큼 작아져요
       stack(body, stat, done) {
         const [c, x] = canvas(body);
-        let tower = [{ x: 180, w: 110 }], cur = { x: 60, w: 110, d: 1 }, sp = 120, cam = 0, live = true, raf, last = performance.now(), drop = null;
+        let tower = [{ x: 180, w: 110 }], cur = { x: 60, w: 110, d: 1 }, sp = 120, cam = 0, live = true, raf, last = performance.now(), drop = null, combo = 0, flash = null;
         const H = 18;
         const press = () => {
           if (!live || drop) return;
           const top = tower[tower.length - 1], l = Math.max(cur.x - cur.w / 2, top.x - top.w / 2), r = Math.min(cur.x + cur.w / 2, top.x + top.w / 2);
           if (r - l < 4) { live = false; drop = cur; snd('lose'); setTimeout(() => done(tower.length - 1), 700); return; }
-          snd(r - l > cur.w - 2 ? 'ding' : 'drop');
-          tower.push({ x: (l + r) / 2, w: r - l });
-          cur = { x: Math.random() < 0.5 ? 20 : 340, w: r - l, d: Math.random() < 0.5 ? 1 : -1 }; sp += 9;
+          // 거의 딱 맞으면 PERFECT: 위치를 맞춰 주고 눈덩이가 조금 커져요
+          let nx = (l + r) / 2, nw = r - l;
+          if (Math.abs(cur.x - top.x) <= 4) { combo++; nx = top.x; nw = Math.min(140, top.w + 6 + Math.min(combo, 4) * 2); flash = { t: 0.8, c: combo }; snd('ding'); }
+          else { combo = 0; snd('drop'); }
+          tower.push({ x: nx, w: nw });
+          cur = { x: Math.random() < 0.5 ? 20 : 340, w: nw, d: Math.random() < 0.5 ? 1 : -1 }; sp += 9;
         };
         const key = (e) => { if (e.code === 'Space') { e.preventDefault(); press(); } };
         window.addEventListener('keydown', key); c.addEventListener('pointerdown', press);
@@ -264,28 +299,32 @@
           if (tower.length > 1) { const t = tower[tower.length - 1], y = base - top * H; x.fillStyle = '#2b2622'; x.fillRect(t.x - 5, y + 5, 3, 3); x.fillRect(t.x + 3, y + 5, 3, 3); x.fillStyle = '#f6a04a'; x.fillRect(t.x - 1, y + 9, 6, 3); }
           if (drop) { drop.y = (drop.y || base - (top + 3) * H) + 300 * dt; ball(drop.x, drop.y, drop.w); }
           else if (live) ball(cur.x, base - (top + 3) * H, cur.w);
+          if (flash) { flash.t -= dt; if (flash.t <= 0) flash = null; else { x.globalAlpha = Math.min(1, flash.t * 2); x.fillStyle = '#e8b923'; x.font = 'bold 18px sans-serif'; x.textAlign = 'center'; x.fillText('PERFECT' + (flash.c > 1 ? ' ×' + flash.c : '') + '  눈덩이 +', 180, 40 - (0.8 - flash.t) * 20); x.globalAlpha = 1; x.textAlign = 'left'; } }
           stat.textContent = (tower.length - 1) + '층';
           if (live || drop) raf = requestAnimationFrame(step);
         };
         raf = requestAnimationFrame(step);
         return { stop() { live = false; drop = null; cancelAnimationFrame(raf); window.removeEventListener('keydown', key); } };
       },
-      // 물고기 짝 맞추기: 4×4, 45초
+      // 물고기 짝 맞추기: 8×8, 150초, 다 찾으면 남은 1초당 1점
       memory(body, stat, done) {
-        const pool = S().FISH.map((f, i) => i).sort(() => Math.random() - 0.5).slice(0, 8);
+        // 8×8 = 32쌍. 겉모습이 같은 물고기는 한 번만 써요
+        const seenLook = {}, uniq = S().FISH.map((f, i) => i).filter((i) => { const f = S().FISH[i], k = f[1] + f[2] + (f[4] || ''); if (seenLook[k]) return false; seenLook[k] = 1; return true; });
+        const PAIRS = Math.min(32, uniq.length), SEC = 150;
+        const pool = uniq.sort(() => Math.random() - 0.5).slice(0, PAIRS);
         const cards = pool.concat(pool).sort(() => Math.random() - 0.5);
-        body.innerHTML = '<div class="mem">' + cards.map((f, k) => '<button type="button" class="mc" data-k="' + k + '"><span class="fr">' + S().fishSprite(f, 3) + '</span></button>').join('') + '</div>';
+        body.innerHTML = '<div class="mem m8">' + cards.map((f, k) => '<button type="button" class="mc" data-k="' + k + '"><span class="fr">' + S().fishSprite(f, 3) + '</span></button>').join('') + '</div>';
         let open = [], got = 0, t0 = Date.now(), live = true, lock = false;
-        const left = () => Math.max(0, 45 - Math.floor((Date.now() - t0) / 1000));
-        const finish = () => { if (!live) return; live = false; clearInterval(tm); done(got + (got === 8 ? Math.floor(left() / 5) : 0)); };
-        const tm = setInterval(() => { stat.textContent = left() + '초 · ' + got + '쌍'; if (!left()) finish(); }, 250);
+        const left = () => Math.max(0, SEC - Math.floor((Date.now() - t0) / 1000));
+        const finish = () => { if (!live) return; live = false; clearInterval(tm); done(got + (got === PAIRS ? left() : 0)); };
+        const tm = setInterval(() => { stat.textContent = left() + '초 · ' + got + '/' + PAIRS + '쌍'; if (!left()) finish(); }, 250);
         body.querySelectorAll('.mc').forEach((b) => b.addEventListener('click', () => {
           if (!live || lock || b.classList.contains('on')) return;
           b.classList.add('on'); open.push(b); snd('flip');
           if (open.length === 2) {
             const [a, c] = open; open = [];
-            if (cards[+a.dataset.k] === cards[+c.dataset.k]) { a.classList.add('ok'); c.classList.add('ok'); got++; snd('match'); if (got === 8) finish(); }
-            else { lock = true; setTimeout(() => snd('bad'), 200); setTimeout(() => { a.classList.remove('on'); c.classList.remove('on'); lock = false; }, 650); }
+            if (cards[+a.dataset.k] === cards[+c.dataset.k]) { a.classList.add('ok'); c.classList.add('ok'); got++; snd('match'); if (got === PAIRS) finish(); }
+            else { lock = true; setTimeout(() => snd('bad'), 200); setTimeout(() => { a.classList.remove('on'); c.classList.remove('on'); lock = false; }, 500); }
           }
         }));
         return { stop() { live = false; clearInterval(tm); } };

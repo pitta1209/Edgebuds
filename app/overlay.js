@@ -156,7 +156,10 @@
 
   // 움직임 루프
   let lastT = performance.now();
+  // 모두 가만히 걷거나 서 있을 땐 초당 30번만 그려요 (던지기·들기 중엔 60번)
+  const busyMove = (r) => r.walker && (r.walker.mode === 'air' || r.walker.mode === 'held' || r.walker.mode === 'wall' || r.walker.bug || r.walker.charging);
   function loop(t) {
+    if (t - lastT < 30 && !busyMove(me) && !Array.from(peers.values()).some(busyMove)) { requestAnimationFrame(loop); return; }
     const dt = Math.min(0.1, (t - lastT) / 1000);
     lastT = t;
     const maxW = window.innerWidth, maxH = window.innerHeight;
@@ -335,13 +338,20 @@
     pushHist({ mid, from: me.id, name: me.name, animal: me.animal, text: '(사진)', img, ts: Date.now() });
     ACH.bump('msg');
   }
-  function sysLog(text, keep) {
-    const m = { mid: keep ? N.newId() : null, sys: true, text, ts: Date.now() };
+  function sysLog(text, keep, jl) {
+    const m = { mid: keep ? N.newId() : null, sys: true, text, ts: Date.now(), jl };
+    // 같은 친구의 들어왔어요/나갔어요는 하나만 남겨요
+    if (jl) { for (let i = hist.length - 1; i >= Math.max(0, hist.length - 60); i--) if (hist[i].jl === jl) { hist.splice(i, 1); break; } }
     if (keep) pushHist(m);
-    else { hist.push(m); renderLog(); }
+    else { hist.push(m); if (hist.length > 300) hist.splice(0, hist.length - 300); renderLog(); }
   }
-  const avatar = (k) => window.EB_SPRITES.frames(ANIMALS[k] ? k : 'deer', 1.5).idle;
+  const avCache = {};
+  const avatar = (k) => { k = ANIMALS[k] ? k : 'deer'; return avCache[k] || (avCache[k] = window.EB_SPRITES.frames(k, 1.5).idle); };
+  // 채팅창이 닫혀 있으면 다시 그리지 않고, 열 때 한 번에 그려요
+  let logDirty = false;
   function renderLog() {
+    if (!panelOpen) { logDirty = true; return; }
+    logDirty = false;
     const items = hist.slice(-80);
     if (!items.length) { logEl.innerHTML = '<li class="empty"><b>첫 인사를 보내보세요</b><span>캐릭터를 끌어서 던지기 · 친구 위에서 문지르면 쓰다듬기<br>친구 두 번 클릭은 콕 찌르기 · 내 캐릭터 우클릭은 감정 표현<br>친구 캐릭터를 누르면 아래에서 고른 걸 던져요</span></li>'; return; }
     logEl.innerHTML = items.map((m) => m.sys
@@ -386,9 +396,14 @@
     if (extras3) extras3.onPresence(rec, p);
     if (grow) grow.onPresence(rec, p);
     if (deco) deco.onPresence(rec, p);
-    if (isNew && Date.now() - joinedAt > 4000) sysLog(rec.name + '님이 들어왔어요.');
+    if (isNew && Date.now() - joinedAt > 4000) {
+      // 잠깐 끊겼다 다시 들어온 거면(1분 안) 알리지 않아요
+      if (leaveT[p.id]) { clearTimeout(leaveT[p.id]); delete leaveT[p.id]; }
+      else sysLog(rec.name + '님이 들어왔어요.', false, p.id);
+    }
   }
 
+  const leaveT = {};
   function onLeave(id) {
     const rec = peers.get(id);
     if (!rec) return;
@@ -396,7 +411,8 @@
     peers.delete(id);
     if (games2) games2.peerLeft(id);
     renderDock();
-    sysLog(rec.name + '님이 나갔어요.');
+    clearTimeout(leaveT[id]);
+    leaveT[id] = setTimeout(() => { delete leaveT[id]; sysLog(rec.name + '님이 나갔어요.', false, id); }, 60000);
   }
 
   const TOUCH = ['pet', 'hug', 'poke', 'throw', 'emote', 'follow', 'stack', 'hifive', 'hold', 'nag', 'meteor'];
@@ -626,6 +642,7 @@
     panel.hidden = !panelOpen;
     if (panelOpen) {
       if (window.EB_PANELPOS) requestAnimationFrame(window.EB_PANELPOS);
+      if (logDirty) renderLog();
       showView(group ? 'chat' : 'setup');
       unread = 0; setBadge();
       eb.focus();
@@ -748,7 +765,19 @@
   if ($('dndBtn')) $('dndBtn').addEventListener('click', () => setDnd(!dnd));
   // 배경 움직임 줄이기: CSS 애니메이션과 SVG 애니메이션을 멈춰요
   let calm = !!load('eb_calm', false);
-  window.EB_CALM = () => { document.body.classList.toggle('calm', calm); document.querySelectorAll('svg.scene').forEach((sv) => { try { if (calm) sv.pauseAnimations(); else sv.unpauseAnimations(); } catch (e) { /* 무시 */ } }); };
+  // 배경 SVG 애니메이션은 초당 60번 대신 20번만 움직여요 (CPU를 크게 아껴요). 안 보이는 배경은 멈춰 둬요
+  const SCENE_FPS = 15, sceneT0 = performance.now();
+  let sceneTick = null;
+  const stepScenes = () => {
+    const t = (performance.now() - sceneT0) / 1000;
+    document.querySelectorAll('svg.scene').forEach((sv) => { try { if (!sv.animationsPaused()) sv.pauseAnimations(); if (!sv.getClientRects().length) return; sv.setCurrentTime(t); } catch (e) { /* 무시 */ } });
+  };
+  window.EB_CALM = () => {
+    document.body.classList.toggle('calm', calm);
+    document.querySelectorAll('svg.scene').forEach((sv) => { try { sv.pauseAnimations(); } catch (e) { /* 무시 */ } });
+    clearInterval(sceneTick); sceneTick = null;
+    if (!calm) { stepScenes(); sceneTick = setInterval(stepScenes, 1000 / SCENE_FPS); }
+  };
   if ($('eCalm')) { $('eCalm').checked = calm; $('eCalm').addEventListener('change', (e) => { calm = !!e.target.checked; store('eb_calm', calm); window.EB_CALM(); game.toast(calm ? '배경 움직임을 멈췄어요' : '배경이 다시 움직여요', 1600); }); }
   setTimeout(() => window.EB_CALM(), 500);
   // 오른쪽 위 상태판: 여행 중인 친구들과 같이 공부 타이머를 작고 투명하게 모아 보여줘요 (화면 아래를 가리지 않게)

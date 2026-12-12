@@ -1291,3 +1291,5 @@ details.fold[open]>summary{margin-bottom:10px}
 .tseat{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}.seat{display:flex;flex-direction:column;background:#ffffff14;border-radius:9px;padding:4px 8px;font-size:11px;min-width:66px}.seat b{font-size:11px}.seat em{font-style:normal;color:#c8c0e8}.seat.mine{outline:1.5px solid #e8b923}.seat.won em{color:#7ee787;font-weight:800}.seat.lost em{color:#ff8a8a}
 .ttime{text-align:center;font-size:11px;color:#c8c0e8;margin:2px 0 0;min-height:14px}
 .pc.sm{width:26px;height:36px;font-size:11px;border-radius:5px}.bjo{display:flex;flex-wrap:wrap;gap:10px}.bjo>div{display:flex;align-items:center;gap:3px}.bjo em{width:auto!important;margin-right:4px}
+
+.mem.m8{grid-template-columns:repeat(8,1fr);gap:3px}.mem.m8 .mc{height:40px;border-radius:6px;border-width:1.5px}

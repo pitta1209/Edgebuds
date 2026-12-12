@@ -175,7 +175,8 @@
       this.spin = this.vx * 0.8;
     }
 
-    width() { return this.el.offsetWidth || 50; }
+    // 폭은 그림이 바뀔 때만 다시 재요 (매 프레임 재면 레이아웃을 강제로 다시 계산해서 느려져요)
+    width() { const now = performance.now(); if (!this._w || this._wEl !== this.shown || now - (this._wt || 0) > 1000) { this._wt = now; this._w = this.el.offsetWidth || 50; this._wEl = this.shown; if (!this.el.offsetWidth) this._w = 0; } return this._w || 50; }
 
     // ---------- 그림 ----------
     frame() {
@@ -225,12 +226,14 @@
       // 찌그러짐: 납작하면 옆으로 퍼지고, 늘어나면 홀쭉해짐 (부피 유지 느낌)
       const sq = Math.max(-0.35, Math.min(0.35, this.sq));
       const sy = 1 + sq, sx = 1 - sq * 0.7;
-      if (this.fl) this.fl.style.transform = 'scale(' + (this.dir * sx).toFixed(3) + ',' + sy.toFixed(3) + ')';
+      const ft = 'scale(' + (this.dir * sx).toFixed(2) + ',' + sy.toFixed(2) + ')';
+      if (this.fl && (this._ft !== ft || this._fl !== this.fl)) { this.fl.style.transform = ft; this._ft = ft; this._fl = this.fl; }
       const w = this.width();
       let tx = this.x, ty = this.y;
       if (this.charging) { tx += (Math.random() - 0.5) * 3; ty += Math.random() * 1.5; }   // 부들부들
       if (this.mode === 'wall') tx = this.side < 0 ? -w / 2 : this.bounds.W - w / 2;
-      this.el.style.transform = 'translate(' + tx.toFixed(2) + 'px,' + (-ty).toFixed(2) + 'px) rotate(' + this.rot.toFixed(1) + 'deg)';
+      const tf = 'translate(' + tx.toFixed(1) + 'px,' + (-ty).toFixed(1) + 'px) rotate(' + this.rot.toFixed(1) + 'deg)';
+      if (tf !== this._tf) { this.el.style.transform = tf; this._tf = tf; }
       const cl = this.el.classList;
       cl.toggle('walking', this.mode === 'ground' && ((this.act === 'walk' && Math.abs(this.walkV) > 4) || this.act === 'dance' || this.act === 'run' || this.act === 'study'));
       cl.toggle('lifted', this.mode === 'held' || this.mode === 'air');
