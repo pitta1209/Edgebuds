@@ -227,7 +227,9 @@
     if (!from || !to || !from.el || !to.el || !ITEMS[item]) return;
     const a = from.el.querySelector('.body').getBoundingClientRect();
     const b = to.el.querySelector('.body').getBoundingClientRect();
-    const x0 = a.left + a.width / 2, y0 = a.top + a.height * 0.3, x1 = b.left + b.width / 2, y1 = b.top + b.height * 0.4;
+    const x0 = a.left + a.width / 2, y0 = a.top + a.height * 0.3;
+    const sw = (item === 'snow' || item === 'rock') && window.EB_DRAGON_SWAT ? window.EB_DRAGON_SWAT() : null;
+    const x1 = sw ? sw.x : b.left + b.width / 2, y1 = sw ? sw.y : b.top + b.height * 0.4;
     const it = document.createElement('div');
     it.className = 'item';
     it.innerHTML = sprite(ITEMS[item].rows, ITEM_PAL, PX - 1);
@@ -242,7 +244,13 @@
       it.style.left = (x - hw) + 'px'; it.style.top = (y - hh) + 'px';
       it.style.transform = 'rotate(' + Math.round(k * 540) + 'deg)';
       if (k < 1) requestAnimationFrame(step);
-      else {
+      else if (sw) {
+        // 용이 쳐내요: 맞은 자리에서 튕겨 하늘로 날아가요
+        sw.hit();
+        const vx = (x1 >= x0 ? 1 : -1) * -(260 + Math.random() * 120), t1 = performance.now();
+        const fly = (n) => { const s = (n - t1) / 1000; it.style.left = (x1 + vx * s - hw) + 'px'; it.style.top = (y1 - 520 * s + 600 * s * s - hh) + 'px'; it.style.transform = 'rotate(' + Math.round(s * 1400) + 'deg)'; if (s < 1.1) requestAnimationFrame(fly); else it.remove(); };
+        requestAnimationFrame(fly);
+      } else {
         it.remove();
         if (extras3) extras3.sfx(item === 'cookie' ? 'pop' : 'hit');
         if (extras2 && extras2.onItemLand(from, to, item)) return;
@@ -253,8 +261,9 @@
     requestAnimationFrame(step);
   }
 
-  function playMeteor(from, to) {
+  function playMeteor(from, to, fromDragon) {
     if (!to || !to.el) return;
+    if (!fromDragon && api.bigdragon) api.bigdragon.meteorToo(() => playMeteor(null, to, true));
     const tr = to.el.querySelector('.body').getBoundingClientRect();
     window.EB_FX.meteor({
       layer: $('fx'), target: tr, shakeEl: document.body,
@@ -270,6 +279,7 @@
       }
     });
     if (from) sysLog(from.name + '의 메테오가 ' + to.name + '에게 떨어졌어요', true);
+    else if (fromDragon) sysLog('검은 용도 ' + to.name + '에게 메테오를 쐈어요!', true);
   }
   function meteorAt(rec) {
     if (!connected || !room) { sysLog('연결이 안 돼서 메테오를 못 불렀어요.'); return; }
@@ -485,6 +495,9 @@
         break;
       case 'casino':
         if (api.casino) api.casino.onEvent(ev);
+        break;
+      case 'bdpet':
+        if (api.bigdragon) api.bigdragon.onEvent(ev, from);
         break;
       case 'water': case 'goldcrop':
         if (api.farm) api.farm.onEvent(ev);
@@ -830,7 +843,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes, .mathpick, .lboard, .casino'));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes, .mathpick, .lboard, .casino')) || !!(window.EB_DRAGON_HIT && window.EB_DRAGON_HIT(e));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
@@ -955,6 +968,7 @@
   renderDock();
   const api = {
     me, peers, $, load, store, esc, sysLog, bubble, avatar, animateThrow,
+    pals: () => [me].concat(Array.from(peers.values())),
     emit: (ev) => { if (room && connected) { room.emit(ev); if (grow) grow.onEmit(ev); if (extras && (ev.t === 'doodle' || ev.t === 'fishbrag')) extras.breakFocus(ev.t === 'doodle' ? '그림 쪽지를 보내서' : '물고기를 자랑해서'); } },
     bond: (id, n) => grow && grow.bond(id, n),
     season: () => (daily ? daily.season() : null),
@@ -1029,6 +1043,12 @@
   api.onGameGo = (ids) => api.together.onGameGo(ids);
   api.xmas = window.EB_XMAS.init(api);
   api.casino = window.EB_CASINO.init(api);
+  window.EB_DEBUG = { throwAt: (item) => { const o = Array.from(peers.values())[0] || me; animateThrow(o, me, item); }, meteor: () => playMeteor(me, me) };
+  if (window.EB_AMB && $('eAmb')) { $('eAmb').checked = window.EB_AMB.isOn(); $('eAmb').addEventListener('change', (e) => window.EB_AMB.set(e.target.checked)); }
+  if (window.EB_BIGDRAGON) {
+    api.bigdragon = window.EB_BIGDRAGON.init(api);
+    if ($('eDragon')) { $('eDragon').checked = api.bigdragon.isOn(); $('eDragon').addEventListener('change', (e) => { api.bigdragon.setOn(e.target.checked); game.toast(e.target.checked ? '정오·자정에 용이 찾아와요' : '용이 찾아오지 않아요', 1600); }); }
+  }
   api.marketSub = (k) => market && market.openSub(k);
   api.ui13 = window.EB_UI13.init(api);
   const travel = window.EB_TRAVEL.init(api); api.trip = travel;

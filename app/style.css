@@ -1293,3 +1293,19 @@ details.fold[open]>summary{margin-bottom:10px}
 .pc.sm{width:26px;height:36px;font-size:11px;border-radius:5px}.bjo{display:flex;flex-wrap:wrap;gap:10px}.bjo>div{display:flex;align-items:center;gap:3px}.bjo em{width:auto!important;margin-right:4px}
 
 .mem.m8{grid-template-columns:repeat(8,1fr);gap:3px}.mem.m8 .mc{height:40px;border-radius:6px;border-width:1.5px}
+
+/* 용의 성역: 큰 검은 용 방문 */
+.bigdragon{position:fixed;left:0;bottom:0;transform-origin:50% 100%;cursor:pointer;will-change:transform}
+.bigdragon img{display:block;image-rendering:pixelated;position:relative;z-index:1;pointer-events:auto}
+.bdshadow{position:absolute;left:18%;right:18%;bottom:-6px;height:14px;border-radius:50%;background:radial-gradient(closest-side,rgba(20,10,30,.55),transparent);opacity:0}
+.bdpuff{position:absolute;bottom:0;width:14px;height:14px;border-radius:50%;background:rgba(230,215,200,.75);z-index:2;animation:bdpuff .9s ease-out forwards}
+@keyframes bdpuff{to{transform:translate(var(--dx),-26px) scale(2.4);opacity:0}}
+.bdheart{position:absolute;z-index:3;color:#ff6a8a;font:700 18px sans-serif;text-shadow:0 1px 0 #3a0a1a;animation:bdheart 1.5s ease-out forwards;pointer-events:none}
+@keyframes bdheart{0%{transform:translate(-50%,0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translate(-50%,-70px) scale(1.2);opacity:0}}
+.bigdragon .bdsil{position:absolute;left:0;top:0;width:100%;image-rendering:pixelated;z-index:2;opacity:0;pointer-events:none}
+
+.antlerwag{animation:antlerwag .2s ease-in-out 8;transform-origin:50% 90%}
+@keyframes antlerwag{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
+.bdfire{position:fixed;z-index:9;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:radial-gradient(circle,#fff6c0 0 25%,#ffb040 45%,#ff5a14 70%,transparent 72%);box-shadow:0 0 18px 6px rgba(255,120,30,.6);transition:transform .75s cubic-bezier(.3,.6,.4,1),opacity .75s;opacity:1;pointer-events:none}
+.bdswat{position:fixed;z-index:9;font:900 18px sans-serif;color:#ffe08a;text-shadow:0 2px 0 #3a1a0a;animation:bdswat .9s ease-out forwards;pointer-events:none}
+@keyframes bdswat{0%{transform:scale(.5);opacity:0}20%{transform:scale(1.3);opacity:1}100%{transform:translateY(-26px) scale(1);opacity:0}}

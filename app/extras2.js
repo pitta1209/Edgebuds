@@ -256,6 +256,7 @@
     function shareRoom() { api.setExtra({ room: roomCode() }); }
     function renderTheme() {
       const t = visiting ? visiting : theme;
+      root.EB_BDKEY = t.backdrop;
       ground.className = 'ground g-' + t.ground; backdrop.className = 'backdrop b-' + t.backdrop;
       const key = t.backdrop + '@' + window.innerWidth;
       if (backdrop.dataset.key !== key) { backdrop.dataset.key = key; backdrop.innerHTML = root.EB_SCENE ? root.EB_SCENE(t.backdrop, window.innerWidth) : ''; if (root.EB_CALM) root.EB_CALM(); }
