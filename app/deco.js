@@ -131,8 +131,8 @@
     let custom = load('eb_custom', []); if (!Array.isArray(custom)) custom = [];
     function registerCustom() {
       custom.forEach((c) => {
-        const rows = trim(c.rows);
-        if (rows) S().FURNI['c_' + c.id] = { label: c.name, price: 0, cat: 'custom', act: 'look', rows };
+        const rows = c.t ? c.rows : trim(c.rows);
+        if (rows) S().FURNI['c_' + c.id] = { label: c.name + (c.from ? ' (' + c.from + ' 작품)' : ''), price: 0, cat: 'custom', act: 'look', rows };
       });
     }
     function trim(rows) {
@@ -162,7 +162,7 @@
       $('wsSave').addEventListener('click', () => {
         const rows = []; for (let y = 0; y < WS_SIZE; y++) rows.push(wsCells.slice(y * WS_SIZE, (y + 1) * WS_SIZE).join(''));
         if (!trim(rows)) { api.toast('먼저 그림을 그려주세요', 1500); return; }
-        if (custom.length >= 12) { api.toast('공방 작품은 12개까지 만들 수 있어요', 1800); return; }
+        if (custom.filter((c) => !c.from).length >= 12) { api.toast('공방 작품은 12개까지 만들 수 있어요', 1800); return; }
         const name = ($('wsName').value.trim() || '나만의 가구').slice(0, 12);
         if (!api.spendHearts(WS_PRICE)) { api.toast('만드는 데 하트 ' + WS_PRICE + '개가 필요해요', 1800); return; }
         const id = Date.now().toString(36);
@@ -171,11 +171,41 @@
         sysLog('공방에서 "' + name + '"을(를) 만들었어요! 방 탭 "내가 만든 것"에서 놓을 수 있어요.', true);
         api.sfx('unlock'); $('wsName').value = '';
         if (api.refreshRoom) api.refreshRoom();
+        renderMine();
       });
     }
+    // 내 작품: 친구 장터에 복사본을 팔 수 있어요 (원본은 그대로 남아요)
+    const myKey = (c) => 'd:' + String(me.id).slice(0, 8) + '.' + c.id;
+    function renderMine() {
+      const box = $('wsMine'); if (!box) return;
+      const mine = custom.filter((c) => !c.from);
+      box.innerHTML = mine.length ? '<p class="sub">내 작품 · 장터에 올리면 친구들이 복사본을 사 갈 수 있어요</p><ul class="wsmine">' + mine.map((c) => {
+        const rows = trim(c.rows); if (!rows) return '';
+        const listed = api.listedOf ? api.listedOf(myKey(c)) : 0;
+        return '<li><span class="ic">' + S().sprite(rows, S().FURNI_PAL, 2) + '</span><b>' + esc(c.name) + '</b>' + (listed ? '<em>장터에 ' + listed + '개</em>' : '') +
+          '<input type="number" min="1" value="50" class="wp" aria-label="가격"><input type="number" min="1" max="20" value="3" class="wn" aria-label="개수"><button type="button" class="btn sm primary" data-sell="' + c.id + '">팔기</button></li>';
+      }).join('') + '</ul><p class="hint">가격은 하나당 하트, 개수는 팔 복사본 수예요. 내 앱이 켜져 있을 때 팔려요.</p>' : '';
+      box.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', () => {
+        const c = custom.find((x) => x.id === b.dataset.sell); if (!c) return;
+        const li = b.closest('li'); const p = Math.round(+li.querySelector('.wp').value), n = Math.round(+li.querySelector('.wn').value);
+        if (api.listItem) api.listItem(myKey(c), Math.max(1, Math.min(20, n)), p);
+        setTimeout(renderMine, 100);
+      }));
+    }
+    api.design = {
+      get: (key) => { const c = custom.find((x) => !x.from && myKey(x) === key); if (!c) { const b = custom.find((x) => x.key === key); return b ? [b.name, b.rows] : null; } const r = trim(c.rows); return r ? [c.name, r] : null; },
+      mine: (key) => !!custom.find((x) => !x.from && myKey(x) === key),
+      give: (key, data, n, seller) => {
+        if (!data) return;
+        let c = custom.find((x) => x.key === key);
+        if (!c) { c = { id: 'b' + Date.now().toString(36) + Math.floor(Math.random() * 99), key, name: data[0], rows: data[1], t: 1, from: String(seller || '친구').slice(0, 10) }; custom.push(c); store('eb_custom', custom); registerCustom(); }
+        for (let i = 0; i < (n || 1); i++) api.grantFurni('c_' + c.id);
+        if (api.refreshRoom) api.refreshRoom();
+      }
+    };
     function onTab(name) {
       if (name === 'deco') renderLooks();
-      if (name === 'room') { renderSets(); buildWorkshop(); }
+      if (name === 'room') { renderSets(); buildWorkshop(); renderMine(); }
     }
     function onPresence(rec, p) {
       rec.deco = { aura: S().AURAS[p.aura] ? p.aura : '', title: typeof p.title === 'string' ? p.title.slice(0, 16) : '' };

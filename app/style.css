@@ -1207,3 +1207,19 @@ details.fold[open]>summary{margin-bottom:10px}
 .notes header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.notes header b{font-size:17px}
 .notes .nbody{overflow:auto;margin:0 -4px 12px;padding:0 4px}
 .notes h3{font-size:14px;margin:12px 0 4px}.notes ul{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:#4a423b}
+/* 벽·하늘 장식: 화면 어디든, 살짝 움직여요 */
+.furni.onwall.wl{transform:none}
+.furni.insky.f-balloons svg,.furni.onwall.f-balloons svg{animation:dbob 3.2s ease-in-out infinite}
+.furni.f-balloonhot svg{animation:dbob 6s ease-in-out infinite}
+.furni.f-cloudd svg{animation:ddrift 14s ease-in-out infinite alternate}
+.furni.f-constel svg{animation:dtwk 3s ease-in-out infinite}
+.furni.f-vine svg{transform-origin:50% 0;animation:dsway 5s ease-in-out infinite alternate}
+.furni.f-moonlamp svg{filter:drop-shadow(0 0 6px #fff2a8)}
+@keyframes dbob{50%{transform:translateY(-6px)}}
+@keyframes ddrift{to{transform:translateX(18px)}}
+@keyframes dtwk{50%{opacity:.6;filter:drop-shadow(0 0 4px #fff2a8)}}
+@keyframes dsway{to{transform:rotate(2deg)}}
+.wsmine{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.wsmine li{display:grid;grid-template-columns:40px 1fr 64px 48px auto;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:#faf6ef}
+.wsmine li .ic{display:flex;justify-content:center}.wsmine li b{font-size:13px}.wsmine li em{grid-column:2;font-size:11px;color:#8a7f74;font-style:normal}
+.wsmine input{width:100%;padding:4px 6px;border-radius:8px;border:1px solid #e7ddcf;font:inherit;font-size:12px}

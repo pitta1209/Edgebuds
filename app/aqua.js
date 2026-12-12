@@ -16,6 +16,8 @@
     if (!st || typeof st !== 'object') st = {};
     st = Object.assign({ lv: 0, tank: [], pouch: [], fed: 0, hb: 0, hbDay: '', dexGot: 0 }, st);
     if (!Array.isArray(st.tank)) st.tank = []; if (!Array.isArray(st.pouch)) st.pouch = [];
+    const INCOME_WAIT = 3 * 3600000;
+    st.tank.forEach((f) => { if (!f.at) f.at = Date.now(); });
     let rec = load('eb_fishmax', {}); if (!rec || typeof rec !== 'object') rec = {};
     const save = () => { store('eb_aqua', st); syncExtra(); };
     const cap = () => CAP[Math.min(st.lv, CAP.length - 1)];
@@ -60,7 +62,7 @@
       c.querySelector('[data-a="tank"]').addEventListener('click', () => {
         clearTimeout(t); close();
         if (f.v) { const k = st.pouch.indexOf(f); if (k >= 0) st.pouch.splice(k, 1); } else if (!api.takeFish || !api.takeFish(f.i)) return;
-        st.tank.push(f); save(); api.toast(fullName(f) + '을(를) 어항에 넣었어요', 1600); render();
+        f.at = Date.now(); st.tank.push(f); save(); api.toast(fullName(f) + '을(를) 어항에 넣었어요. 3시간 지나면 매일 수입이 들어와요', 2200); render();
       });
     }
 
@@ -68,14 +70,15 @@
     function putFromBag(i) {
       if (st.tank.length >= cap()) { api.toast('어항이 꽉 찼어요. 어항을 넓혀보세요', 1800); return; }
       if (!api.takeFish || !api.takeFish(i)) { api.toast('가방에 그 물고기가 없어요 (장터에 올린 건 빼고)', 1800); return; }
-      const f = roll(i); f.v = 0; st.tank.push(f); save(); render();
+      const f = roll(i); f.v = 0; f.at = Date.now(); st.tank.push(f); save(); render();
     }
     function putFromPouch(k) {
       if (st.tank.length >= cap()) { api.toast('어항이 꽉 찼어요', 1600); return; }
-      const f = st.pouch.splice(k, 1)[0]; if (!f) return; st.tank.push(f); save(); render();
+      const f = st.pouch.splice(k, 1)[0]; if (!f) return; f.at = Date.now(); delete f.pd; st.tank.push(f); save(); render();
     }
     function takeOut(k) {
       const f = st.tank.splice(k, 1)[0]; if (!f) return;
+      delete f.at; delete f.pd;
       if (f.v) st.pouch.push(f); else if (api.addFish) api.addFish(f.i);
       save(); render();
     }
@@ -105,6 +108,21 @@
       const n = (load('eb_dex', []) || []).length, g = DEX_GOALS[st.dexGot];
       if (!g || n < g[0]) return;
       st.dexGot++; save(); api.addHearts(g[1], '도감 ' + g[0] + '종 달성'); if (api.sfx) api.sfx('win'); render();
+    }
+
+    // ---------- 매일 수입: 3시간 넘게 어항에 있던 물고기마다 그날 값의 50% ----------
+    const income = (f) => Math.max(1, Math.round(priceOf(f) * 0.5));
+    function payDaily() {
+      const t = today(), now = Date.now(); let sum = 0, n = 0;
+      st.tank.forEach((f) => { if (f.pd !== t && now - (f.at || now) >= INCOME_WAIT) { sum += income(f); f.pd = t; n++; } });
+      if (sum) { save(); api.addHearts(sum, '어항 물고기 ' + n + '마리 오늘 수입'); sysLog('🐠 어항 물고기 ' + n + '마리가 오늘 하트 ' + sum + '개를 벌었어요', true); render(); }
+    }
+    setTimeout(payDaily, 8000); setInterval(payDaily, 5 * 60000);
+    function incomeText(f) {
+      const left = (f.at || Date.now()) + INCOME_WAIT - Date.now();
+      if (f.pd === today()) return '오늘 +' + income(f) + '♥ 받음';
+      if (left > 0) return Math.ceil(left / 3600000 * 10) / 10 + '시간 뒤 +' + income(f) + '♥';
+      return '곧 +' + income(f) + '♥';
     }
 
     // ---------- 그리기 ----------
@@ -157,8 +175,8 @@
       h += tankHtml(st.tank, false);
       h += '<div class="aqacts"><button type="button" class="btn primary" data-feed>' + (left ? '먹이 ' + Math.ceil(left / 60000) + '분 뒤' : '먹이 주기') + '</button>' +
         (st.lv < CAP.length - 1 ? '<button type="button" class="btn" data-up>어항 넓히기 · ' + UP[st.lv + 1] + '♥</button>' : '<span class="sub">가장 큰 어항이에요</span>') + '</div>';
-      if (st.tank.length) h += '<ul class="aql">' + st.tank.map((f, k) => '<li><span class="ic">' + svg(f, 2) + '</span><span>' + esc(fullName(f)) + ' <em>' + f.sz + 'cm</em></span><button type="button" class="btn sm" data-out="' + k + '">빼기</button></li>').join('') + '</ul>';
-      h += '<p class="hint">2시간마다 먹이를 줄 수 있어요. 물고기 한 마리당 하트 방울 1개(변이는 2개), 하루 ' + DAY_CAP + '개까지. 친구들이 프로필에서 내 어항을 구경할 수 있어요.</p></section>';
+      if (st.tank.length) h += '<ul class="aql">' + st.tank.map((f, k) => '<li><span class="ic">' + svg(f, 2) + '</span><span>' + esc(fullName(f)) + ' <em>' + f.sz + 'cm · ' + incomeText(f) + '</em></span><button type="button" class="btn sm" data-out="' + k + '">빼기</button></li>').join('') + '</ul>';
+      h += '<p class="hint"><b>매일 수입:</b> 어항에 3시간 넘게 있던 물고기는 하루에 한 번 그날 시세의 절반을 벌어와요 (지금 하루 약 ' + st.tank.reduce((a, f) => a + income(f), 0) + '♥). 빼면 시간을 처음부터 다시 세요. 2시간마다 먹이를 줄 수 있어요. 물고기 한 마리당 하트 방울 1개(변이는 2개), 하루 ' + DAY_CAP + '개까지. 친구들이 프로필에서 내 어항을 구경할 수 있어요.</p></section>';
       if (st.pouch.length) {
         h += '<section class="card"><header class="ch"><b>변이 물고기 보관함</b><span class="sub">황금은 2배, 무지개는 5배 값</span></header><ul class="aql">' +
           st.pouch.map((f, k) => '<li class="v' + f.v + '"><span class="ic">' + svg(f, 2) + '</span><span>' + esc(fullName(f)) + ' <em>' + f.sz + 'cm</em></span><button type="button" class="btn sm primary" data-pin="' + k + '">어항에</button><button type="button" class="btn sm" data-psell="' + k + '">' + priceOf(f) + '♥에 팔기</button></li>').join('') + '</ul></section>';

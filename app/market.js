@@ -42,15 +42,20 @@
     const fishName = (i) => S().FISH[i][0].replace(/ \(.*\)/, '');
     // 장터 물건: 물고기(번호) 또는 작물("c:키", 황금은 "c:g:키")
     const isCrop = (i) => typeof i === 'string' && i.startsWith('c:');
-    const normI = (i) => (typeof i === 'string' && i.startsWith('c:') ? i.slice(0, 30) : +i);
-    const itemOk = (i) => (isCrop(i) ? !!(api.farm && api.farm.cropOk(i.slice(2))) : !!S().FISH[+i]);
-    const iName = (i) => (isCrop(i) ? api.farm.cropName(i.slice(2)) : fishName(+i));
-    const iSvg = (i, px) => (isCrop(i) ? api.farm.cropSvg(i.slice(2), px || 2) : S().fishSprite(+i, px || 2));
-    const iHave = (i) => (isCrop(i) ? api.farm.have(i.slice(2)) : bag[i] || 0);
-    const iTake = (i, n) => { if (isCrop(i)) api.farm.take(i.slice(2), n); else { bag[i] -= n; if (!bag[i]) delete bag[i]; saveBag(); } };
-    const iGive = (i, n) => (isCrop(i) ? api.farm.give(i.slice(2), n) : addFish(i, n));
-    const iPrice = (i) => (isCrop(i) ? api.farm.price(i.slice(2)) : price(+i));
-    const unit = (i) => (isCrop(i) ? '개' : '마리');
+    // 공방 작품: "d:만든사람.작품번호". 그림은 장터에 올린 사람이 같이 보내줘요
+    const isDes = (i) => typeof i === 'string' && i.startsWith('d:');
+    const desCache = {};
+    const dGet = (i) => (api.design && api.design.get(i)) || desCache[i] || null;
+    const normI = (i) => (typeof i === 'string' && (i.startsWith('c:') || i.startsWith('d:')) ? i.slice(0, 40) : +i);
+    const itemOk = (i) => (isDes(i) ? !!dGet(i) : isCrop(i) ? !!(api.farm && api.farm.cropOk(i.slice(2))) : !!S().FISH[+i]);
+    const iName = (i) => (isDes(i) ? dGet(i)[0] : isCrop(i) ? api.farm.cropName(i.slice(2)) : fishName(+i));
+    const iSvg = (i, px) => (isDes(i) ? S().sprite(dGet(i)[1], S().FURNI_PAL, px || 2) : isCrop(i) ? api.farm.cropSvg(i.slice(2), px || 2) : S().fishSprite(+i, px || 2));
+    const iHave = (i) => (isDes(i) ? (api.design && api.design.mine(i) ? 999 : 0) : isCrop(i) ? api.farm.have(i.slice(2)) : bag[i] || 0);
+    const iTake = (i, n) => { if (isDes(i)) return; if (isCrop(i)) api.farm.take(i.slice(2), n); else { bag[i] -= n; if (!bag[i]) delete bag[i]; saveBag(); } };
+    let lastSeller = '친구';
+    const iGive = (i, n) => (isDes(i) ? api.design && api.design.give(i, dGet(i), n, lastSeller) : isCrop(i) ? api.farm.give(i.slice(2), n) : addFish(i, n));
+    const iPrice = (i) => (isDes(i) ? 50 : isCrop(i) ? api.farm.price(i.slice(2)) : price(+i));
+    const unit = (i) => (isCrop(i) || isDes(i) ? '개' : '마리');
     const TIERC = () => S().TIERS;
 
     // =============== 물고기 팔기 ===============
@@ -64,7 +69,10 @@
     }
 
     // =============== 친구 장터 ===============
-    function publish() { api.setExtra({ mk: listings.slice(0, 6).map((l) => [l.i, l.n, l.p]) }); }
+    function publish() {
+      const ds = {}; listings.forEach((l) => { if (isDes(l.i) && dGet(l.i)) ds[l.i] = dGet(l.i); });
+      api.setExtra({ mk: listings.slice(0, 6).map((l) => [l.i, l.n, l.p]), ds });
+    }
     function addListing(i, n, p) {
       const have = iHave(i), listed = listings.filter((l) => l.i === i).reduce((a, l) => a + l.n, 0);
       if (n < 1 || n > have - listed) { api.toast('가진 만큼만 올릴 수 있어요', 1600); return; }
@@ -118,7 +126,7 @@
       if (ev.t === 'sold' && ev.to === me.id) {
         const tx = pending[ev.rid]; if (!tx || tx.sellerId !== ev.from) return true;
         delete pending[ev.rid];
-        if (ev.ok) { iGive(tx.i, tx.n); api.toast(iName(tx.i) + ' ' + tx.n + unit(tx.i) + '를 샀어요!', 2000); sysLog((from ? from.name : '친구') + '님에게서 ' + iName(tx.i) + ' ' + tx.n + unit(tx.i) + '를 샀어요', true); api.sfx('pop'); }
+        if (ev.ok) { lastSeller = from ? from.name : '친구'; iGive(tx.i, tx.n); api.toast(iName(tx.i) + ' ' + tx.n + unit(tx.i) + '를 샀어요!', 2000); sysLog((from ? from.name : '친구') + '님에게서 ' + iName(tx.i) + ' ' + tx.n + unit(tx.i) + '를 샀어요', true); api.sfx('pop'); }
         else { api.addHearts(tx.total, '거래 실패 환불'); api.toast('이미 팔렸거나 내려간 물건이에요. 하트를 돌려받았어요', 2400); }
         render();
         return true;
@@ -305,12 +313,18 @@
     function onPresence(rec, p) {
       const ex = rec.extra || (rec.extra = {});
       ex.aq = Array.isArray(p.aq) ? p.aq.slice(0, 12).filter((a) => Array.isArray(a) && S().FISH[+a[0]]).map((a) => [+a[0], Math.min(2, Math.max(0, +a[1] || 0))]) : [];
+      if (p.ds && typeof p.ds === 'object') Object.entries(p.ds).slice(0, 6).forEach(([k, v]) => {
+        if (!isDes(k) || !Array.isArray(v) || !Array.isArray(v[1]) || v[1].length < 1 || v[1].length > 16) return;
+        const rows = v[1].map((r) => String(r).slice(0, 16).replace(/[^.0-9a-z]/g, '.'));
+        desCache[k.slice(0, 40)] = [String(v[0] || '작품').slice(0, 12), rows];
+      });
       ex.mk = Array.isArray(p.mk) ? p.mk.slice(0, 6).filter((l) => Array.isArray(l) && itemOk(normI(l[0])) && +l[1] > 0 && +l[2] > 0).map((l) => [normI(l[0]), Math.min(999, Math.round(+l[1])), Math.min(99999, Math.round(+l[2]))]) : [];
       const f = p.pf && typeof p.pf === 'object' ? p.pf : null;
       ex.pf = f ? { hrt: Math.max(0, +f.hrt || 0), dex: Math.max(0, +f.dex || 0), items: Math.max(0, +f.items || 0), best: Number.isFinite(+f.best) ? Math.min(5, Math.max(-1, Math.round(+f.best))) : -1, att: Math.max(0, +f.att || 0), fish: Math.max(0, +f.fish || 0), stg: String(f.stg || '').slice(0, 12) } : null;
       const box = $('marketBox'); if (box && box.offsetParent && !box.querySelector('.lform')) render(); const pb = $('profileBox'); if (pb && pb.offsetParent) renderProfiles();
     }
     publish();
+    setTimeout(publish, 4000);
     return { openSub: (k) => { sub = k; render(); }, onEvent, onPresence, addFish, takeFish, bag: () => bag, addListing, listedOf: (i) => listings.filter((l) => l.i === i).reduce((a, l) => a + l.n, 0), render, showProfile, onTab: (n) => { if (n === 'market') render(); if (n === 'friends') renderProfiles(); }, price };
   }
   root.EB_MARKET = { init, RANGE, BOXES };

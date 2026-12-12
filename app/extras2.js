@@ -273,11 +273,13 @@
         el.className = 'furni f-' + k + (F.legend ? ' legend' : '') + (F.myth ? ' myth' : '') + (F.glow ? ' glow' : '');
         el.dataset.k = k; el.dataset.id = id;
         el.title = F.label + (visiting ? '' : ' (끌어서 옮기기 · 두 번 클릭하면 치우기)');
-        el.innerHTML = S().sprite(F.rows, FP(), 4);
         const up = F.cat === 'wall' || F.cat === 'sky';
+        el.innerHTML = S().sprite(F.rows, FP(), up ? 3 : 4);
+        // 벽·하늘 장식은 화면 어디든 놓을 수 있어요 (예전 자리는 비슷한 곳으로 옮겨요)
+        if (up && !f.free && !visiting) { if (f.y == null) { f.y = 0.08 + Math.random() * 0.4; } else if (F.cat === 'wall') { f.y = Math.max(0.02, Math.min(0.9, 1 - (f.y == null ? 0.5 : f.y) - 0.06)); f.x = f.x < 0.5 ? 0.02 : 0.93; } f.free = true; store('eb_furni', furni); }
+        if (up && f.y == null) f.y = 0.1;
         const place = () => {
-          if (F.cat === 'wall') { if (f.y == null) f.y = 0.3 + Math.random() * 0.4; el.style.left = f.x < 0.5 ? '0' : 'auto'; el.style.right = f.x < 0.5 ? 'auto' : '0'; el.style.bottom = (f.y * 100) + '%'; el.classList.toggle('wl', f.x < 0.5); }
-          else if (F.cat === 'sky') { if (f.y == null) f.y = 0.04 + Math.random() * 0.12; el.style.left = (f.x * 100) + '%'; el.style.top = (f.y * 100) + '%'; el.style.bottom = 'auto'; }
+          if (up) { el.style.left = (f.x * 100) + '%'; el.style.top = (f.y * 100) + '%'; el.style.bottom = 'auto'; el.style.right = 'auto'; }
           else el.style.left = (f.x * 100) + '%';
         };
         if (up) el.classList.add(F.cat === 'wall' ? 'onwall' : 'insky');
@@ -288,8 +290,7 @@
         el.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { sx: e.clientX, sy: e.clientY, x0: f.x, y0: f.y }; el.setPointerCapture(e.pointerId); api.dragging(true); });
         el.addEventListener('pointermove', (e) => {
           if (!drag) return;
-          if (F.cat === 'wall') { f.x = e.clientX < window.innerWidth / 2 ? 0 : 1; f.y = Math.max(0.1, Math.min(0.9, drag.y0 - (e.clientY - drag.sy) / window.innerHeight)); }
-          else if (F.cat === 'sky') { f.x = Math.max(0.01, Math.min(0.96, drag.x0 + (e.clientX - drag.sx) / window.innerWidth)); f.y = Math.max(0.01, Math.min(0.5, drag.y0 + (e.clientY - drag.sy) / window.innerHeight)); }
+          if (up) { f.x = Math.max(0, Math.min(0.97, drag.x0 + (e.clientX - drag.sx) / window.innerWidth)); f.y = Math.max(0, Math.min(0.95, drag.y0 + (e.clientY - drag.sy) / window.innerHeight)); }
           else f.x = Math.max(0.01, Math.min(0.96, drag.x0 + (e.clientX - drag.sx) / window.innerWidth));
           place();
         });
