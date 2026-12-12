@@ -24,7 +24,7 @@
   const dayIdx = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * M) / (24 * H));
   const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const factor = (i, d) => 0.9 + hash(i + 101, d) * 0.2;
-  const sellPrice = (k, gold) => { const i = CROPS.findIndex((c) => c[0] === k); return Math.max(1, Math.round(CROPS[i][4] * factor(i, dayIdx()) * (gold ? 2 : 1))); };
+  const sellPrice = (k, gold) => { const i = CROPS.findIndex((c) => c[0] === k); const td = root.EB_TODAY ? root.EB_TODAY() : {}; return Math.max(1, Math.round(CROPS[i][4] * factor(i, dayIdx()) * (gold ? 2 : 1) * (td.crop === k ? 2 : 1))); };
   const change = (k) => { const i = CROPS.findIndex((c) => c[0] === k), d = dayIdx(); return Math.round((factor(i, d) / factor(i, d - 1) - 1) * 1000) / 10; };
   const dur = (ms) => { if (ms <= 0) return '다 자랐어요'; const tm = Math.ceil(ms / M), h = Math.floor(tm / 60), m = tm % 60; return ((h ? h + '시간 ' : '') + (m ? m + '분' : '')).trim() + ' 남음'; };
 

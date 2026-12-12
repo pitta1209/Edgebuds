@@ -109,7 +109,8 @@
         base.spots = {}; hiders.forEach((id, i) => { base.spots[id] = order[i]; });
       }
       if (kind === 'race') base.dur = 30;
-      if (kind === 'type') base.line = TYPE_LINES[Math.floor(Math.random() * TYPE_LINES.length)];
+      if (kind === 'math') base.lv = Math.max(1, Math.min(6, +root.EB_MATHLV || 1));
+      if (kind === 'type') { const pool = TYPE_LINES.slice().sort(() => Math.random() - 0.5); base.lines = pool.slice(0, 3); base.line = pool[0]; }
       if (kind === 'bomb') { base.holder = ids[Math.floor(Math.random() * ids.length)]; base.fuse = 15000 + Math.floor(Math.random() * 20000); }
       if (kind === 'liar') { const q = QUIZ[Math.floor(Math.random() * QUIZ.length)]; base.word = q[0]; base.cat = q[1]; base.liar = ids[Math.floor(Math.random() * ids.length)]; base.order = ids.slice().sort(() => Math.random() - 0.5); }
       if (WORDISH.includes(kind)) { base.order = ids.slice().sort(() => Math.random() - 0.5); const L = kind === 'kung' ? KUNG_WORDS : START_WORDS; base.first = L[Math.floor(Math.random() * L.length)]; }
@@ -134,7 +135,7 @@
         if (ev.g === 'base') startBase(ev);
         if (ev.g === 'bingo') startBingo(ev);
         if (ev.g === 'liar') startLiar(ev);
-        if (ev.g === 'react') startReact(); if (ev.g === 'updown') startUpdown(); if (ev.g === 'type') startType(ev); if (ev.g === 'nunchi') startNunchi(); if (ev.g === 'bomb') startBomb(ev); if (ev.g === 'math') startMath(); if (ev.g === 'dice') startDice();
+        if (ev.g === 'react') startReact(); if (ev.g === 'updown') startUpdown(); if (ev.g === 'type') startType(ev); if (ev.g === 'nunchi') startNunchi(); if (ev.g === 'bomb') startBomb(ev); if (ev.g === 'math') startMath(ev); if (ev.g === 'dice') startDice();
         api.played(g.ids, g.g);
         return true;
       }
@@ -816,23 +817,82 @@
     }
 
     // =============== 타자 경주 ===============
-    const TYPE_LINES = ['오늘도 열심히 공부한 나 칭찬해', '순무는 세상에서 제일 귀여워', '시험 끝나면 다 같이 놀러 가자', '물 마시고 스트레칭 한 번 하기', '작은 습관이 큰 변화를 만든다', '하늘을 나는 고래를 본 적 있니', '다람쥐 헌 쳇바퀴에 타고파', '간장 공장 공장장은 강 공장장', '내일 할 일을 오늘 끝내면 행복해', '세계수 아래에서 낮잠 자고 싶다', '친구야 같이 공부하자 화이팅', '텃밭에 물 주는 것 잊지 마세요', '경찰청 철창살은 외철창살이다', '고양이는 상자를 정말 좋아해'];
+    const TYPE_LINES = ['오늘도 열심히 공부한 나 칭찬해', '순무는 세상에서 제일 귀여워', '시험 끝나면 다 같이 놀러 가자', '물 마시고 스트레칭 한 번 하기', '작은 습관이 큰 변화를 만든다', '하늘을 나는 고래를 본 적 있니', '다람쥐 헌 쳇바퀴에 타고파', '간장 공장 공장장은 강 공장장', '내일 할 일을 오늘 끝내면 행복해', '세계수 아래에서 낮잠 자고 싶다', '친구야 같이 공부하자 화이팅', '텃밭에 물 주는 것 잊지 마세요', '경찰청 철창살은 외철창살이다', '고양이는 상자를 정말 좋아해', '천 리 길도 한 걸음부터 시작한다', '오늘 걷지 않으면 내일은 뛰어야 한다', '늦었다고 생각할 때가 가장 빠를 때다', '비 온 뒤에 땅이 더 굳어진다', '밤하늘의 별을 세다 잠이 들었다', '따뜻한 코코아 한 잔이 생각나는 밤', '눈 내리는 숲속 오두막에 불이 켜졌다', '여우와 토끼가 눈밭에서 숨바꼭질한다', '용은 구름 사이로 천천히 날아갔다', '바람이 불어 나뭇잎이 춤을 춘다', '공부는 엉덩이로 한다는 말이 있다', '하루 한 페이지씩 꾸준히 읽어 보자', '지금 이 순간에 집중하면 된다', '실수는 배움으로 가는 지름길이다', '맛있는 떡볶이를 먹으러 가고 싶다', '창밖으로 기차가 지나가는 소리', '어항 속 물고기가 반짝반짝 빛난다', '모든 일에는 다 때가 있는 법이다', '내가 만든 가구를 친구가 샀다니', '로켓은 달을 향해 힘차게 솟아올랐다'];
+    // 타수 계산: 한글 한 글자를 자모 수(초성·중성·종성)로 세요
+    const jamo = (t) => Array.from(t).reduce((a, ch) => { const c = ch.charCodeAt(0) - 0xac00; return a + (c >= 0 && c < 11172 ? (c % 28 ? 3 : 2) : 1); }, 0);
     function startType(ev) {
-      g.line = String(ev.line || TYPE_LINES[0]).slice(0, 40); g.until = g.t0 + 45000;
+      const lines = Array.isArray(ev.lines) && ev.lines.length ? ev.lines : [ev.line || TYPE_LINES[0]];
+      g.lines = lines.slice(0, 3).map((l) => String(l).slice(0, 40));
+      g.total = g.lines.join('').length; g.li = 0; g.prog = {}; g.res = {}; g.keys = 0; g.miss = 0; g.lastLen = 0; g.sentAt = 0; g.start = 0;
+      g.until = g.t0 + 100000;
       open('타자 경주'); renderType();
-      tick = setInterval(() => { if (!g || g.g !== 'type' || g.over) return; countdown(g.until); if (isHost() && Date.now() > g.until && !g.ending) { g.ending = true; send({ a: 'end', win: [] }); } }, 300);
+      tick = setInterval(() => { if (!g || g.g !== 'type' || g.over) return; countdown(g.until); if (isHost() && (Date.now() > g.until || (Object.keys(g.res).length >= g.ids.length)) && !g.ending) typeEnd(); }, 300);
     }
-    function renderType(msg) {
-      $b.innerHTML = '<p class="g2note">아래 문장을 똑같이 먼저 치면 승리! (붙여넣기 금지)</p><p class="typeline">' + esc(g.line) + '</p><form class="row wform"><input maxlength="60" autocomplete="off" aria-label="문장 입력"><button class="btn primary g-act" type="submit">완료</button></form><p class="err wErr" role="alert">' + (msg || '') + '</p>';
-      const f = $b.querySelector('.wform'), inp = f.querySelector('input');
+    function typeEnd() { g.ending = true; const order = Object.entries(g.res).sort((a, b) => a[1].t - b[1].t); send({ a: 'end', win: order.length ? [order[0][0]] : [], res: g.res }); }
+    function trackHtml() {
+      return '<div class="ttrack">' + g.ids.map((id) => { const pr = g.res[id] ? 100 : Math.round((g.prog[id] || 0) * 100); const r = g.res[id]; return '<div class="trow' + (id === me.id ? ' mine' : '') + '"><span class="tn">' + esc(nameOf(id)) + '</span><div class="tbar"><i style="width:' + pr + '%"></i><b style="left:' + pr + '%">' + (r ? '🏁' : '🏃') + '</b></div><span class="tv">' + (r ? r.cpm + '타 ' + r.acc + '%' : pr + '%') + '</span></div>'; }).join('') + '</div>';
+    }
+    function lineHtml(target, typed) {
+      let h = '';
+      for (let k = 0; k < target.length; k++) {
+        const ch = target[k] === ' ' ? '&nbsp;' : esc(target[k]);
+        if (k < typed.length) h += '<span class="' + (typed[k] === target[k] ? 'tok' : 'tbad') + '">' + ch + '</span>';
+        else h += '<span class="' + (k === typed.length ? 'tcur' : 'trest') + '">' + ch + '</span>';
+      }
+      return h;
+    }
+    function renderType() {
+      const done = !!g.res[me.id], target = g.lines[g.li] || '';
+      $b.innerHTML = '<p class="g2note">문장 ' + Math.min(g.li + 1, g.lines.length) + ' / ' + g.lines.length + ' · 오타 없이 다 치면 다음 문장으로 넘어가요 (붙여넣기 금지)</p>' +
+        (done ? '<p class="typedone">완주! ' + g.res[me.id].cpm + '타 · 정확도 ' + g.res[me.id].acc + '%</p>' :
+          '<p class="typeline tline" aria-hidden="true">' + lineHtml(target, '') + '</p><p class="typenext">' + (g.lines[g.li + 1] ? '다음: ' + esc(g.lines[g.li + 1]) : '마지막 문장!') + '</p>' +
+          '<input class="typein" maxlength="60" autocomplete="off" spellcheck="false" aria-label="문장 입력">') +
+        '<div class="tracks">' + trackHtml() + '</div><p class="err wErr" role="status"></p>';
+      if (done) return;
+      const inp = $b.querySelector('.typein'), view = $b.querySelector('.tline');
       inp.addEventListener('paste', (e) => e.preventDefault()); inp.addEventListener('drop', (e) => e.preventDefault());
-      f.addEventListener('submit', (e) => { e.preventDefault(); if (!g || g.over) return; if (inp.value.trim().replace(/\s+/g, ' ') !== g.line) { $b.querySelector('.wErr').textContent = '오타가 있어요!'; return; } send({ a: 'done' }); });
+      const update = () => {
+        if (!g || g.over) return;
+        if (!g.start) g.start = Date.now();
+        const v = inp.value, target2 = g.lines[g.li];
+        if (v.length > g.lastLen) { g.keys += v.length - g.lastLen; const k = v.length - 1; if (v[k] !== target2[k] && k < target2.length) g.miss++; }
+        g.lastLen = v.length;
+        view.innerHTML = lineHtml(target2, v);
+        let ok = 0; while (ok < v.length && v[ok] === target2[ok]) ok++;
+        const before = g.lines.slice(0, g.li).join('').length;
+        const prog = (before + ok) / g.total;
+        if (Date.now() - g.sentAt > 250) { g.sentAt = Date.now(); send({ a: 'p', v: +prog.toFixed(3) }); }
+        if (v === target2 || v.trim() === target2) {
+          if (api.sfx) api.sfx('type_line');
+          g.li++; g.lastLen = 0;
+          if (g.li >= g.lines.length) {
+            const sec = Math.max(1, (Date.now() - g.start) / 1000), cpm = Math.round(jamo(g.lines.join('')) / sec * 60), acc = Math.max(0, Math.round((1 - g.miss / Math.max(1, g.keys)) * 100));
+            send({ a: 'done', cpm, acc });
+            return;
+          }
+          renderType();
+        }
+      };
+      inp.addEventListener('input', update);
+      inp.addEventListener('compositionupdate', () => setTimeout(update, 0));
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const w = $b.querySelector('.wErr'); if (w && inp.value !== g.lines[g.li]) w.textContent = '아직 틀린 곳이 있어요!'; } else if (api.sfx && e.key.length === 1) api.sfx('key'); });
       api.focus(); setTimeout(() => inp.focus(), 40);
     }
     function typeEvent(ev) {
       if (g.over) return;
-      if (ev.a === 'done' && isHost() && g.ids.includes(ev.from) && !g.ending) { g.ending = true; send({ a: 'end', win: [ev.from], s: ((Date.now() - g.t0) / 1000).toFixed(1) }); }
-      if (ev.a === 'end' && ev.from === g.host) { const ids = Array.isArray(ev.win) ? ev.win : []; endWith(ids, ids.length ? nameOf(ids[0]) + ' 승리! (' + esc(String(ev.s)) + '초)' : '시간 끝!'); }
+      if (ev.a === 'p' && g.ids.includes(ev.from)) { g.prog[ev.from] = Math.max(0, Math.min(1, +ev.v || 0)); const t = $b.querySelector('.tracks'); if (t) t.innerHTML = trackHtml(); }
+      if (ev.a === 'done' && g.ids.includes(ev.from) && !g.res[ev.from]) {
+        g.res[ev.from] = { t: Date.now(), cpm: Math.max(0, Math.min(2000, +ev.cpm || 0)), acc: Math.max(0, Math.min(100, +ev.acc || 0)) };
+        const r = recOf(ev.from); if (r) api.bubble(r, '완주! ' + g.res[ev.from].cpm + '타', 1600);
+        if (ev.from === me.id) renderType(); else { const t = $b.querySelector('.tracks'); if (t) t.innerHTML = trackHtml(); }
+      }
+      if (ev.a === 'end' && ev.from === g.host) {
+        const ids = Array.isArray(ev.win) ? ev.win : [];
+        const res = ev.res && typeof ev.res === 'object' ? ev.res : {};
+        const order = Object.entries(res).sort((a, b) => a[1].t - b[1].t);
+        const msg = order.length ? order.map(([id, r], k) => (k + 1) + '등 ' + nameOf(id) + ' ' + (+r.cpm || 0) + '타 ' + (+r.acc || 0) + '%').join(' · ') : '시간 끝!';
+        endWith(ids, msg);
+      }
     }
 
     // =============== 눈치게임 ===============
@@ -888,30 +948,80 @@
     }
 
     // =============== 암산 대결 ===============
-    function mkQ() { const op = ['+', '-', '×'][Math.floor(Math.random() * 3)]; let a, b; if (op === '×') { a = 2 + Math.floor(Math.random() * 11); b = 2 + Math.floor(Math.random() * 11); } else { a = 10 + Math.floor(Math.random() * 90); b = 10 + Math.floor(Math.random() * 90); if (op === '-' && b > a) { const t = a; a = b; b = t; } } return { q: a + ' ' + op + ' ' + b, ans: op === '+' ? a + b : op === '-' ? a - b : a * b }; }
-    function startMath() {
-      g.score = {}; g.round = 0; g.cur = null; g.ids.forEach((id) => { g.score[id] = 0; });
-      open('암산 대결'); $b.innerHTML = '<p class="g2note">5문제! 먼저 맞히면 1점. 곧 시작해요…</p>';
+    // 암산 문제: 1 덧셈·뺄셈 → 2 사칙연산 → 3 1차·2차함수 → 4 제곱·제곱근 → 5 미적분 → 6 극한·수열 (단계가 오를수록 앞 단계도 섞여요)
+    const MATH_LV = ['덧셈·뺄셈', '사칙연산', '1차·2차함수', '제곱·제곱근', '미분·적분', '극한·수열'];
+    const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    const sgn = (n) => (n < 0 ? '- ' + -n : '+ ' + n);
+    const MQ = {
+      1: [() => { const a = R(120, 899), b = R(45, 399), c = R(11, 99); return [a + ' + ' + b + ' - ' + c, a + b - c]; },
+          () => { const a = R(23, 97), b = R(110, 480); return ['□ + ' + a + ' = ' + (a + b) + '  (□는?)', b]; },
+          () => { const a = R(500, 999), b = R(150, 480), c = R(100, 300); return [a + ' - ' + b + ' - ' + c, a - b - c]; },
+          () => { const a = R(15, 60), b = R(15, 60); return [a + ' - ' + (a + b), -b]; }],
+      2: [() => { const a = R(6, 19), b = R(4, 13), c = R(10, 99); return [a + ' × ' + b + ' + ' + c, a * b + c]; },
+          () => { const b = R(3, 12), q = R(4, 19), c = R(2, 9); return [b * q + ' ÷ ' + b + ' × ' + c, q * c]; },
+          () => { const a = R(3, 15), b = R(2, 15), c = R(3, 9); return ['(' + a + ' + ' + b + ') × ' + c + ' - ' + a, (a + b) * c - a]; },
+          () => { const d = R(3, 9), e = R(2, 7), q = R(3, 12); return [q * (d + e) + ' ÷ (' + d + ' + ' + e + ')', q]; },
+          () => { const a = R(12, 40), b = R(3, 9), c = R(2, 6); return [a + ' - ' + b + ' × ' + c, a - b * c]; }],
+      3: [() => { const a = R(2, 9), b = R(-15, 15), x = R(-6, 9); return ['f(x) = ' + a + 'x ' + sgn(b) + ' 일 때 f(' + x + ')', a * x + b]; },
+          () => { const a = R(2, 9), x = R(-8, 12), b = R(-20, 20); return [a + 'x ' + sgn(b) + ' = ' + (a * x + b) + ' 일 때 x', x]; },
+          () => { const m = R(-6, 7) || 3, x1 = R(-4, 3), y1 = R(-9, 9), dx = R(1, 5); return ['두 점 (' + x1 + ', ' + y1 + '), (' + (x1 + dx) + ', ' + (y1 + m * dx) + ')을 지나는 직선의 기울기', m]; },
+          () => { const r1 = R(-6, 6), r2 = R(-6, 9); const b = -(r1 + r2), c = r1 * r2; return ['x² ' + sgn(b) + 'x ' + sgn(c) + ' = 0 의 두 근의 합', r1 + r2]; },
+          () => { const r1 = R(-7, 7), r2 = R(-7, 7); const b = -(r1 + r2), c = r1 * r2; return ['x² ' + sgn(b) + 'x ' + sgn(c) + ' = 0 의 두 근의 곱', c]; },
+          () => { const h = R(-5, 6), k = R(-9, 12); return ['y = x² ' + sgn(-2 * h) + 'x ' + sgn(h * h + k) + ' 꼭짓점의 y좌표', k]; },
+          () => { const a = R(2, 4), b = R(-6, 6), c = R(-9, 9), x = R(-3, 4); return ['f(x) = ' + a + 'x² ' + sgn(b) + 'x ' + sgn(c) + ' 일 때 f(' + x + ')', a * x * x + b * x + c]; }],
+      4: [() => { const n = R(11, 32); return ['√' + n * n, n]; },
+          () => { const n = R(13, 35); return [n + '²', n * n]; },
+          () => { const k = pick([2, 3, 5, 6, 7]), a = R(2, 9); return ['√' + k * a * a + ' × √' + k, k * a]; },
+          () => { const t = pick([[3, 4, 5], [5, 12, 13], [8, 15, 17], [6, 8, 10], [7, 24, 25], [9, 12, 15], [20, 21, 29]]); return ['√(' + t[0] + '² + ' + t[1] + '²)', t[2]]; },
+          () => { const a = R(2, 12), b = R(4, 15); return ['(√' + a + ')² + √' + b * b, a + b]; },
+          () => { const n = R(2, 6); return [n + '³ - √' + (n * n * n * n), n * n * n - n * n]; },
+          () => { const a = R(11, 29), b = R(1, 9); return ['(' + a + ' + ' + b + ')(' + a + ' - ' + b + ')', a * a - b * b]; }],
+      5: [() => { const a = R(1, 4), b = R(-6, 6), c = R(-9, 9), x = R(-3, 3); return ["f(x) = " + a + "x³ " + sgn(b) + "x² " + sgn(c) + "x 일 때 f'(" + x + ")", 3 * a * x * x + 2 * b * x + c]; },
+          () => { const a = R(1, 6), k = R(2, 5), b = R(1, 9); return ['∫₀^' + k + ' (' + 2 * a + 'x + ' + b + ') dx', a * k * k + b * k]; },
+          () => { const k = R(2, 4), a = R(1, 3); return ['∫₁^' + k + ' ' + 3 * a + 'x² dx', a * (k * k * k - 1)]; },
+          () => { const n = R(2, 5), x = R(1, 3); return ['d/dx (x^' + n + ') 의 x = ' + x + ' 값', n * Math.pow(x, n - 1)]; },
+          () => { const h = R(-6, 8), c = R(-9, 9); return ["f(x) = x² " + sgn(-2 * h) + "x " + sgn(c) + " 에서 f'(x) = 0 이 되는 x", h]; },
+          () => { const k = R(1, 4); return ['∫₋' + k + '^' + k + ' (x³ + 3) dx', 6 * k]; }],
+      6: [() => { const a = R(2, 12); return ['lim(x→' + a + ') (x² - ' + a * a + ') / (x - ' + a + ')', 2 * a]; },
+          () => { const r = R(2, 7), c = R(1, 5), d = R(1, 9), e = R(1, 9); return ['lim(n→∞) (' + r * c + 'n + ' + d + ') / (' + c + 'n - ' + e + ')', r]; },
+          () => { const a = R(-5, 9), d = R(2, 7), n = R(8, 20); return ['등차수열 a₁ = ' + a + ', 공차 ' + d + ' 일 때 a' + n, a + (n - 1) * d]; },
+          () => { const a = R(1, 5), r = R(2, 3), n = R(4, 6); return ['등비수열 a₁ = ' + a + ', 공비 ' + r + ' 일 때 a' + n, a * Math.pow(r, n - 1)]; },
+          () => { const n = R(10, 40); return ['1 + 2 + 3 + … + ' + n, n * (n + 1) / 2]; },
+          () => { const n = R(4, 9); return ['Σ(k=1~' + n + ') k²', n * (n + 1) * (2 * n + 1) / 6]; },
+          () => { const a = R(3, 9), n = R(5, 12); return ['Σ(k=1~' + n + ') (' + 2 + 'k + ' + a + ')', n * (n + 1) + a * n]; },
+          () => { const k = R(2, 9); return ['lim(x→0) sin(' + k + 'x) / x', k]; }]
+    };
+    function mkQ(lv) {
+      lv = Math.max(1, Math.min(6, +lv || 1));
+      const L = Math.random() < 0.55 ? lv : R(1, lv);
+      let [q, ans] = pick(MQ[L])();
+      q = q.replace(/([^0-9])1x/g, '$1x').replace(/ [+-] 0x[²³]?/g, '').replace(/ [+-] 0(?=[ )]|$)/g, '').replace(/ {2,}/g, ' ');
+      return { q, ans };
+    }
+    function startMath(ev) {
+      g.score = {}; g.round = 0; g.cur = null; g.ids.forEach((id) => { g.score[id] = 0; }); g.lv = Math.max(1, Math.min(6, +(ev && ev.lv) || 1));
+      open('암산 대결 · ' + g.lv + '단계 ' + MATH_LV[g.lv - 1]); $b.innerHTML = '<p class="g2note">' + g.lv + '단계 (' + MATH_LV.slice(0, g.lv).join(', ') + ') · 5문제! 먼저 맞히면 1점. 곧 시작해요…</p>';
       if (isHost()) g.timer = setTimeout(nextMath, 1500);
       tick = setInterval(() => { if (!g || g.g !== 'math' || g.over || !g.cur) return; const l = Math.max(0, Math.ceil((g.cur.until - Date.now()) / 1000)); $s.textContent = g.round + '/5 · ' + l + '초'; if (isHost() && Date.now() > g.cur.until && !g.cur.done) { g.cur.done = true; send({ a: 'miss' }); } }, 300);
     }
     function nextMath() {
       if (!g || g.over || g.g !== 'math') return;
       if (g.round >= 5) { const best = Math.max(...g.ids.map((i) => g.score[i] || 0)); send({ a: 'end', win: best > 0 ? g.ids.filter((i) => g.score[i] === best) : [] }); return; }
-      const q = mkQ(); g.ans = q.ans; send({ a: 'q', q: q.q, r: g.round + 1 });
+      const q = mkQ(g.lv); g.ans = q.ans; send({ a: 'q', q: q.q, r: g.round + 1 });
     }
     function renderMath(msg) {
-      $b.innerHTML = '<p class="mathq">' + esc(g.cur.q) + ' = ?</p><form class="row wform"><input maxlength="5" inputmode="numeric" autocomplete="off" aria-label="답"><button class="btn primary g-act" type="submit">정답</button></form><p class="err wErr" role="alert">' + (msg || '') + '</p><p class="g2note">' + g.ids.map((id) => esc(nameOf(id)) + ' ' + (g.score[id] || 0) + '점').join(' · ') + '</p>';
+      $b.innerHTML = '<p class="mathq' + (g.cur.q.length > 16 ? ' long' : '') + '">' + esc(g.cur.q) + (/[=]|의|일 때|기울기/.test(g.cur.q) ? '' : ' = ?') + '</p><form class="row wform"><input maxlength="8" autocomplete="off" aria-label="답"><button class="btn primary g-act" type="submit">정답</button></form><p class="err wErr" role="alert">' + (msg || '') + '</p><p class="g2note">' + g.ids.map((id) => esc(nameOf(id)) + ' ' + (g.score[id] || 0) + '점').join(' · ') + '</p>';
       const f = $b.querySelector('.wform'), inp = f.querySelector('input');
       f.addEventListener('submit', (e) => { e.preventDefault(); if (!g || g.over || g.cur.done) return; const v = inp.value.trim(); inp.value = ''; if (v) send({ a: 'ans', v, r: g.round }); });
       api.focus(); setTimeout(() => inp.focus(), 40);
     }
     function mathEvent(ev) {
       if (g.over) return;
-      if (ev.a === 'q' && ev.from === g.host) { g.round = +ev.r; g.cur = { q: String(ev.q).slice(0, 20), until: Date.now() + 12000, done: false }; renderMath(); }
+      if (ev.a === 'q' && ev.from === g.host) { g.round = +ev.r; g.cur = { q: String(ev.q).slice(0, 80), until: Date.now() + 10000 + (g.lv || 1) * 5000, done: false }; renderMath(); }
       if (ev.a === 'ans' && isHost() && g.cur && !g.cur.done && +ev.r === g.round && g.ids.includes(ev.from)) { if (+ev.v === g.ans) { g.cur.done = true; send({ a: 'ok', id: ev.from }); } else send({ a: 'no', id: ev.from }); }
-      if (ev.a === 'no' && ev.from === g.host && ev.id === me.id) { const e = $b.querySelector('.wErr'); if (e) e.textContent = '땡!'; }
-      if (ev.a === 'ok' && ev.from === g.host && g.cur) { g.cur.done = true; g.score[ev.id] = (g.score[ev.id] || 0) + 1; const r = recOf(ev.id); if (r) api.bubble(r, '정답!', 1200); renderMath(nameOf(ev.id) + ' 정답!'); if (isHost()) g.timer = setTimeout(nextMath, 1500); }
+      if (ev.a === 'no' && ev.from === g.host && ev.id === me.id) { const e = $b.querySelector('.wErr'); if (e) e.textContent = '땡!'; if (api.sfx) api.sfx('bad'); }
+      if (ev.a === 'ok' && ev.from === g.host && g.cur) { g.cur.done = true; if (api.sfx) api.sfx(ev.id === me.id ? 'ding' : 'pop'); g.score[ev.id] = (g.score[ev.id] || 0) + 1; const r = recOf(ev.id); if (r) api.bubble(r, '정답!', 1200); renderMath(nameOf(ev.id) + ' 정답!'); if (isHost()) g.timer = setTimeout(nextMath, 1500); }
       if (ev.a === 'miss' && ev.from === g.host && g.cur) { g.cur.done = true; renderMath('시간 초과!'); if (isHost()) g.timer = setTimeout(nextMath, 1500); }
       if (ev.a === 'end' && ev.from === g.host) { const w = Array.isArray(ev.win) ? ev.win : []; endWith(w, w.length ? w.map(nameOf).join(', ') + ' 승리!' : '무승부!'); }
     }

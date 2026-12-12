@@ -19,6 +19,44 @@
     let bests = load('eb_solobest', {}); if (!bests || typeof bests !== 'object') bests = {};
     const saveWk = () => { store('eb_wk', wk); sync(); };
     const saveSolo = () => { store('eb_solo', solo); sync(); };
+    let seenSb = load('eb_sbseen', {}); if (!seenSb || typeof seenSb !== 'object') seenSb = {};
+    Object.keys(seenSb).forEach((k) => { if (k < dayKey(Date.now() - 3 * 86400000)) delete seenSb[k]; });
+    let soloHist = load('eb_solohist', {}); if (!soloHist || typeof soloHist !== 'object') soloHist = {};
+    const RANK_PRIZE = 100;
+    // 어제 각 게임 1등이면 100하트 (내가 본 친구들 점수와 비교해요)
+    function awardYesterday() {
+      const y = dayKey(Date.now() - 86400000); if (load('eb_sbaward', '') === y) return;
+      const mine = soloHist[y] || {}; const others = seenSb[y] || {}; const won = [];
+      Object.keys(GAMES).forEach((k) => { const m = mine[k] || 0; if (m <= 0) return; if (Object.values(others).every(([, b]) => (b[k] || 0) <= m)) won.push(k); });
+      store('eb_sbaward', y);
+      if (won.length) setTimeout(() => { api.addHearts(RANK_PRIZE * won.length, '어제 혼자 놀기 1등 (' + won.map((k) => GAMES[k][0]).join(', ') + ')'); sysLog('🏆 어제 ' + won.map((k) => GAMES[k][0]).join(', ') + ' 전체 1등! 하트 +' + RANK_PRIZE * won.length, true); if (api.sfx) api.sfx('jackpot'); }, 7000);
+    }
+    setTimeout(awardYesterday, 5000);
+    function rankRows(day, k) {
+      const rows = [];
+      const mine = day === dayKey() ? solo.best[k] || 0 : (soloHist[day] || {})[k] || 0;
+      if (mine) rows.push([me.name, mine, true]);
+      Object.entries(seenSb[day] || {}).forEach(([id, [nm, b]]) => { if (id !== me.id && b[k]) rows.push([nm, b[k], false]); });
+      if (day === dayKey()) peers.forEach((p) => { const sb = p.extra && p.extra.sb; if (sb && sb[0] === day && sb[1][k] && !rows.some((r) => r[0] === p.name)) rows.push([p.name, sb[1][k], false]); });
+      return rows.sort((a, b) => b[1] - a[1]);
+    }
+    function showBoard(k0) {
+      document.querySelectorAll('.lboard').forEach((e) => e.remove());
+      let k = k0 || Object.keys(GAMES)[0];
+      const ov = document.createElement('div'); ov.className = 'lboard';
+      const draw = () => {
+        const rows = rankRows(dayKey(), k), y = dayKey(Date.now() - 86400000), yr = rankRows(y, k);
+        ov.innerHTML = '<div class="lbcard"><header><b>🏆 오늘의 랭킹</b><button type="button" class="icon-btn" data-x aria-label="닫기">✕</button></header>' +
+          '<div class="lbtabs">' + Object.entries(GAMES).map(([g, [n]]) => '<button type="button" data-g="' + g + '" aria-selected="' + (g === k) + '">' + n + '</button>').join('') + '</div>' +
+          '<ol class="lblist">' + (rows.length ? rows.map(([n, v, m], i) => '<li class="' + (m ? 'mine ' : '') + (i < 3 ? 'm' + (i + 1) : '') + '"><span class="rk">' + (i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1) + '</span><span class="nm">' + esc(n) + '</span><b>' + v + '점</b></li>').join('') : '<li class="empty">아직 오늘 기록이 없어요. 첫 기록을 남겨 보세요!</li>') + '</ol>' +
+          '<p class="lbfoot">어제 1등: ' + (yr.length ? esc(yr[0][0]) + ' (' + yr[0][1] + '점)' : '없음') + '</p>' +
+          '<p class="hint">매일 게임마다 전체 1등은 다음 날 앱을 켜면 하트 ' + RANK_PRIZE + '개를 받아요. 친구들 점수는 같이 접속해 있을 때 모여요.</p></div>';
+        ov.querySelector('[data-x]').addEventListener('click', () => { ov.remove(); api.dragging(false); });
+        ov.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => { k = b.dataset.g; draw(); }));
+      };
+      draw(); document.body.appendChild(ov); api.dragging(true);
+      ov.addEventListener('click', (e) => { if (e.target === ov) { ov.remove(); api.dragging(false); } });
+    }
     function sync() { api.setExtra({ wk: [wk.w, Math.round(wk.m)], sb: [solo.d, solo.best] }); }
     function fresh() {
       if (wk.w !== weekKey()) { wk = { w: weekKey(), m: 0, days: {} }; store('eb_wk', wk); }
@@ -41,6 +79,7 @@
       if (Array.isArray(p.sb) && typeof p.sb[0] === 'string' && p.sb[1] && typeof p.sb[1] === 'object') {
         const b = {}; Object.keys(GAMES).forEach((k) => { if (+p.sb[1][k] > 0) b[k] = Math.min(9999, Math.round(+p.sb[1][k])); });
         ex.sb = [p.sb[0].slice(0, 10), b];
+        const dk = ex.sb[0]; if (dk === dayKey() || dk === dayKey(Date.now() - 86400000)) { seenSb[dk] = seenSb[dk] || {}; seenSb[dk][rec.id] = [String(rec.name || '친구').slice(0, 20), b]; store('eb_sbseen', seenSb); }
       }
       const wb = $('weekBox'); if (wb && wb.offsetParent) renderWeek();
     }
@@ -101,15 +140,17 @@
       const box = $('soloBox'); if (!box) return; fresh();
       const cap = soloCap(), friendsBest = {};
       peers.forEach((p) => { const sb = p.extra && p.extra.sb; if (sb && sb[0] === dayKey()) Object.entries(sb[1]).forEach(([k, v]) => { if (!friendsBest[k] || v > friendsBest[k][1]) friendsBest[k] = [p.name, v]; }); });
-      box.innerHTML = '<section class="card solo-card"><header class="ch"><b>혼자 놀기</b><span class="sub">오늘 번 하트 ' + solo.got + ' / ' + cap + '</span></header>' +
+      box.innerHTML = '<section class="card solo-card"><header class="ch"><b>혼자 놀기</b><span class="sub">오늘 번 하트 ' + solo.got + ' / ' + cap + '</span><button type="button" class="btn sm" data-board>🏆 랭킹</button></header>' +
         '<div class="wbar sm"><i style="width:' + Math.min(100, (solo.got / cap) * 100) + '%"></i></div>' +
         '<div class="solog">' + Object.entries(GAMES).map(([k, [n, d]]) => '<button type="button" class="gcard sg" data-solo="' + k + '"><b>' + n + '</b><span>' + d + '</span><span class="sb">내 오늘 최고 ' + (solo.best[k] || 0) + (friendsBest[k] ? ' · ' + esc(friendsBest[k][0]) + ' ' + friendsBest[k][1] : '') + '</span></button>').join('') + '</div>' +
         '<p class="hint">' + (studiedToday() ? '오늘 공부해서 한도가 ' + SOLO_STUDY_BONUS + ' 늘었어요.' : '공부를 한 번 끝내면 오늘 한도가 ' + SOLO_STUDY_BONUS + ' 늘어요.') + ' 혼자서도, 친구들이 여행 중일 때도 할 수 있어요.</p></section>';
       box.querySelectorAll('[data-solo]').forEach((b) => b.addEventListener('click', () => play(b.dataset.solo)));
+      box.querySelector('[data-board]').addEventListener('click', () => showBoard());
     }
     function reward(k, score) {
       fresh();
       if (score > (solo.best[k] || 0)) solo.best[k] = score;
+      soloHist[dayKey()] = Object.assign({}, solo.best); Object.keys(soloHist).forEach((d) => { if (d < dayKey(Date.now() - 3 * 86400000)) delete soloHist[d]; }); store('eb_solohist', soloHist);
       const isBest = score > (bests[k] || 0); if (isBest) { bests[k] = score; store('eb_solobest', bests); }
       const raw = k === 'memory' ? score : Math.floor(score / 2);
       const gain = Math.max(0, Math.min(raw, 15, soloCap() - solo.got));
@@ -129,7 +170,8 @@
       const done = (score) => {
         if (cur && cur.stop) cur.stop();
         const r = reward(k, score);
-        foot.innerHTML = '<b>점수 ' + score + '</b>' + (r.isBest ? ' <em class="nb">최고 기록!</em>' : '') + '<span>' + (r.gain ? '하트 +' + r.gain : (r.capped ? '오늘 혼자 놀기 한도를 다 채웠어요' : '하트를 받으려면 점수를 더 내보세요')) + '</span><button type="button" class="btn sm primary" data-again>다시 하기</button>';
+        foot.innerHTML = '<b>점수 ' + score + '</b>' + (r.isBest ? ' <em class="nb">최고 기록!</em>' : '') + '<span>' + (r.gain ? '하트 +' + r.gain : (r.capped ? '오늘 혼자 놀기 한도를 다 채웠어요' : '하트를 받으려면 점수를 더 내보세요')) + '</span><button type="button" class="btn sm" data-rank>랭킹</button><button type="button" class="btn sm primary" data-again>다시 하기</button>';
+        foot.querySelector('[data-rank]').addEventListener('click', () => showBoard(k));
         foot.querySelector('[data-again]').addEventListener('click', () => { foot.innerHTML = ''; cur = GAME[k](body, stat, done); });
         if (api.sfx) api.sfx(r.gain ? 'win' : 'msg');
       };
@@ -142,6 +184,7 @@
     const HEART = ['.11.11.', '1111111', '1111111', '.11111.', '..111..', '...1...'];
     function px(x, rows, cx, cy, s, col) { x.fillStyle = col; rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== '.') x.fillRect(cx + i * s, cy + j * s, s, s); }); }
 
+    const snd = (k) => { if (api.sfx) api.sfx(k); };
     const GAME = {
       // 하트 받기: 25초
       catch(body, stat, done) {
@@ -155,7 +198,7 @@
           px0 = Math.max(18, Math.min(342, px0 + dir * 240 * dt));
           if (sp > Math.max(0.22, 0.5 - (25 - t) * 0.012)) { sp = 0; const r = Math.random(); items.push({ x: 14 + Math.random() * 332, y: -10, k: r < 0.22 ? 'rock' : r < 0.27 ? 'gold' : 'heart', v: 90 + Math.random() * 70 + (25 - t) * 4 }); }
           items.forEach((i) => { i.y += i.v * dt; });
-          items = items.filter((i) => { if (i.y > 192 && i.y < 230 && Math.abs(i.x - px0) < 24) { sc = Math.max(0, sc + (i.k === 'rock' ? -3 : i.k === 'gold' ? 5 : 1)); return false; } return i.y < 250; });
+          items = items.filter((i) => { if (i.y > 192 && i.y < 230 && Math.abs(i.x - px0) < 24) { sc = Math.max(0, sc + (i.k === 'rock' ? -3 : i.k === 'gold' ? 5 : 1)); snd(i.k === 'rock' ? 'bad' : i.k === 'gold' ? 'coin' : 'catch'); return false; } return i.y < 250; });
           x.clearRect(0, 0, 360, 240); x.fillStyle = '#e9f6ee'; x.fillRect(0, 0, 360, 240); x.fillStyle = '#8fcf98'; x.fillRect(0, 226, 360, 14);
           items.forEach((i) => { if (i.k === 'rock') { x.fillStyle = '#6b6560'; x.fillRect(i.x - 8, i.y - 8, 16, 16); x.fillStyle = '#8a837c'; x.fillRect(i.x - 5, i.y - 6, 6, 4); } else px(x, HEART, i.x - 7, i.y - 6, 2, i.k === 'gold' ? '#e8b923' : '#e5484d'); });
           if (img.complete && img.naturalWidth) x.drawImage(img, px0 - 22, 186, 44, 44);
@@ -170,7 +213,7 @@
       jump(body, stat, done) {
         const [c, x] = canvas(body), img = meImg();
         let y = 0, vy = 0, logs = [], dist = 0, sp = 170, next = 1.2, last = performance.now(), live = true, raf, sc = 0;
-        const jump = () => { if (y <= 0.5) vy = 520; };
+        const jump = () => { if (y <= 0.5) { vy = 520; snd('jump'); } };
         const key = (e) => { if (e.code === 'Space' || e.key === 'ArrowUp') { e.preventDefault(); jump(); } };
         window.addEventListener('keydown', key); c.addEventListener('pointerdown', jump);
         const step = (n) => {
@@ -178,7 +221,7 @@
           sp += dt * 6; dist += sp * dt; next -= dt;
           vy -= 1500 * dt; y = Math.max(0, y + vy * dt); if (y === 0) vy = Math.max(0, vy);
           if (next <= 0) { logs.push({ x: 380, w: 18 + Math.random() * 16, h: 16 + Math.random() * 18 }); next = 0.75 + Math.random() * 0.9 - Math.min(0.35, sp / 1500); }
-          logs.forEach((l) => { l.x -= sp * dt; if (!l.p && l.x + l.w < 50) { l.p = 1; sc++; } });
+          logs.forEach((l) => { l.x -= sp * dt; if (!l.p && l.x + l.w < 50) { l.p = 1; sc++; if (sc % 5 === 0) snd('ding'); } });
           logs = logs.filter((l) => l.x > -40);
           const hit = logs.some((l) => l.x < 66 && l.x + l.w > 34 && y < l.h - 2);
           x.clearRect(0, 0, 360, 240); x.fillStyle = '#dff1fb'; x.fillRect(0, 0, 360, 240); x.fillStyle = '#8fcf98'; x.fillRect(0, 210, 360, 30);
@@ -186,7 +229,7 @@
           logs.forEach((l) => { x.fillStyle = '#8b5a2b'; x.fillRect(l.x, 210 - l.h, l.w, l.h); x.fillStyle = '#c9a06a'; x.fillRect(l.x + 3, 210 - l.h + 3, l.w - 6, 4); });
           if (img.complete && img.naturalWidth) x.drawImage(img, 28, 168 - y, 44, 44);
           stat.textContent = sc + '개 넘음';
-          if (hit) { live = false; done(sc); return; }
+          if (hit) { live = false; snd('lose'); done(sc); return; }
           raf = requestAnimationFrame(step);
         };
         raf = requestAnimationFrame(step);
@@ -200,7 +243,8 @@
         const press = () => {
           if (!live || drop) return;
           const top = tower[tower.length - 1], l = Math.max(cur.x - cur.w / 2, top.x - top.w / 2), r = Math.min(cur.x + cur.w / 2, top.x + top.w / 2);
-          if (r - l < 4) { live = false; drop = cur; setTimeout(() => done(tower.length - 1), 700); return; }
+          if (r - l < 4) { live = false; drop = cur; snd('lose'); setTimeout(() => done(tower.length - 1), 700); return; }
+          snd(r - l > cur.w - 2 ? 'ding' : 'drop');
           tower.push({ x: (l + r) / 2, w: r - l });
           cur = { x: Math.random() < 0.5 ? 20 : 340, w: r - l, d: Math.random() < 0.5 ? 1 : -1 }; sp += 9;
         };
@@ -237,11 +281,11 @@
         const tm = setInterval(() => { stat.textContent = left() + '초 · ' + got + '쌍'; if (!left()) finish(); }, 250);
         body.querySelectorAll('.mc').forEach((b) => b.addEventListener('click', () => {
           if (!live || lock || b.classList.contains('on')) return;
-          b.classList.add('on'); open.push(b);
+          b.classList.add('on'); open.push(b); snd('flip');
           if (open.length === 2) {
             const [a, c] = open; open = [];
-            if (cards[+a.dataset.k] === cards[+c.dataset.k]) { a.classList.add('ok'); c.classList.add('ok'); got++; if (got === 8) finish(); }
-            else { lock = true; setTimeout(() => { a.classList.remove('on'); c.classList.remove('on'); lock = false; }, 650); }
+            if (cards[+a.dataset.k] === cards[+c.dataset.k]) { a.classList.add('ok'); c.classList.add('ok'); got++; snd('match'); if (got === 8) finish(); }
+            else { lock = true; setTimeout(() => snd('bad'), 200); setTimeout(() => { a.classList.remove('on'); c.classList.remove('on'); lock = false; }, 650); }
           }
         }));
         return { stop() { live = false; clearInterval(tm); } };
@@ -253,7 +297,7 @@
     root.EB_WEEK = { add: addStudy };
     const weekClaimable = () => { const w = weekState(); return w.total >= w.goal && load('eb_wkgot', '') !== wk.w; };
     const soloLeft = () => { fresh(); return Math.max(0, soloCap() - solo.got); };
-    return { onPresence, onTab, onGameGo, addStudy, renderSolo, renderWeek, inBreak, weekClaimable, soloLeft };
+    return { onPresence, onTab, onGameGo, addStudy, renderSolo, renderWeek, inBreak, weekClaimable, soloLeft, showBoard };
   }
   root.EB_TOGETHER = { init };
 })(window);

@@ -467,6 +467,9 @@
       case 'lobby':
         if (lobby) lobby.onEvent(ev);
         break;
+      case 'casino':
+        if (api.casino) api.casino.onEvent(ev);
+        break;
       case 'water': case 'goldcrop':
         if (api.farm) api.farm.onEvent(ev);
         break;
@@ -594,10 +597,35 @@
     if (v === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }
   }
 
+  // 창 옮기기: 맨 위 머리줄을 끌면 화면 어디든 옮겨져요 (두 번 클릭하면 원래 자리로)
+  (function panelDrag() {
+    const head = panel.querySelector('.ph'); if (!head) return;
+    const apply = () => {
+      const p = load('eb_panelpos', null);
+      if (!p) { panel.style.left = panel.style.top = ''; panel.style.right = panel.style.bottom = ''; return; }
+      const w = panel.offsetWidth || 400, h = panel.offsetHeight || 500;
+      const x = Math.max(0, Math.min(window.innerWidth - w, p.x)), y = Math.max(0, Math.min(window.innerHeight - 60, p.y));
+      panel.style.left = x + 'px'; panel.style.top = y + 'px'; panel.style.right = 'auto'; panel.style.bottom = 'auto';
+    };
+    let d = null;
+    head.style.cursor = 'grab';
+    head.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button, input, label, a')) return;
+      const r = panel.getBoundingClientRect();
+      d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; head.setPointerCapture(e.pointerId); draggingAny = true; eb.setIgnore(false); head.style.cursor = 'grabbing';
+    });
+    head.addEventListener('pointermove', (e) => { if (!d) return; store('eb_panelpos', { x: e.clientX - d.dx, y: e.clientY - d.dy }); apply(); });
+    const end = () => { if (!d) return; d = null; draggingAny = false; head.style.cursor = 'grab'; };
+    head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+    head.addEventListener('dblclick', (e) => { if (e.target.closest('button, input, label')) return; localStorage.removeItem('eb_panelpos'); apply(); });
+    window.addEventListener('resize', apply);
+    window.EB_PANELPOS = apply;
+  })();
   function togglePanel(force) {
     panelOpen = typeof force === 'boolean' ? force : !panelOpen;
     panel.hidden = !panelOpen;
     if (panelOpen) {
+      if (window.EB_PANELPOS) requestAnimationFrame(window.EB_PANELPOS);
       showView(group ? 'chat' : 'setup');
       unread = 0; setBadge();
       eb.focus();
@@ -773,7 +801,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes'));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes, .mathpick, .lboard, .casino'));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
@@ -820,8 +848,24 @@
     if (game.active || (games2 && games2.active)) { game.toast('이미 게임이 진행 중이에요'); return; }
     if (me.extra && +me.extra.study > Date.now()) { game.toast('공부 중엔 게임을 열 수 없어요. 공부를 마치고 놀아요!', 2400); return; }
     togglePanel(false);
+    if (b.dataset.g === 'math') { pickMathLevel(() => lobby.open('math')); return; }
     lobby.open(b.dataset.g);
   });
+  // 암산 대결 단계 고르기 (1~6)
+  function pickMathLevel(go) {
+    document.querySelectorAll('.mathpick').forEach((e) => e.remove());
+    const L = ['덧셈·뺄셈', '+ 사칙연산', '+ 1차·2차함수', '+ 제곱·제곱근', '+ 미분·적분', '+ 극한·수열'];
+    const cur = +load('eb_mathlv', 1) || 1;
+    const ov = document.createElement('div'); ov.className = 'mathpick';
+    ov.innerHTML = '<div class="mpcard"><b>암산 대결 단계</b><p class="sub">단계가 오를수록 앞 단계 문제도 섞여 나와요</p><div class="mpgrid">' +
+      L.map((t, i) => '<button type="button" class="btn' + (cur === i + 1 ? ' primary' : '') + '" data-lv="' + (i + 1) + '"><b>' + (i + 1) + '단계</b><span>' + t + '</span></button>').join('') +
+      '</div><button type="button" class="btn ghost sm" data-x>취소</button></div>';
+    document.body.appendChild(ov);
+    const close = () => ov.remove();
+    ov.querySelector('[data-x]').addEventListener('click', close);
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    ov.querySelectorAll('[data-lv]').forEach((x) => x.addEventListener('click', () => { const lv = +x.dataset.lv; store('eb_mathlv', lv); window.EB_MATHLV = lv; close(); go(); }));
+  }
   const studyMenu = $('studyMenu');
   function renderFocus() {
     if (!extras) return;
@@ -955,12 +999,14 @@
   api.together = window.EB_TOGETHER.init(api);
   api.onGameGo = (ids) => api.together.onGameGo(ids);
   api.xmas = window.EB_XMAS.init(api);
+  api.casino = window.EB_CASINO.init(api);
   api.marketSub = (k) => market && market.openSub(k);
   api.ui13 = window.EB_UI13.init(api);
   const travel = window.EB_TRAVEL.init(api); api.trip = travel;
   const farm = window.EB_FARM.init(api); api.farm = farm; farm.overlay();
   setTimeout(() => setDnd(dnd), 300);
-  lobby = window.EB_LOBBY.init(api, (g, ids) => { if (g === 'star') game.start(ids); else games2.start(g, ids); });
+  lobby = window.EB_LOBBY.init(api, (g, ids) => { if (g === 'star') game.start(ids); else if (/^c(bj|roul|race)$/.test(g)) api.casino.hostTable(g, ids); else games2.start(g, ids); });
+  api.lobbyOpen = (k) => lobby.open(k);
   $('doodToggle').addEventListener('click', () => { const w = $('doodWrap'); w.hidden = !w.hidden; $('doodToggle').setAttribute('aria-expanded', String(!w.hidden)); $('doodToggle').setAttribute('aria-pressed', String(!w.hidden)); if (!w.hidden) extras2.onTab('doodle'); });
   games2 = window.EB_GAMES2.init(api);
   // 패널 탭
@@ -968,7 +1014,7 @@
   function showTab(name) {
     tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
     document.querySelectorAll('.tabp').forEach((p) => { p.hidden = p.dataset.tab !== name; });
-    (name === 'deco' ? ['deco', 'room'] : [name]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); api.together.onTab(n); api.xmas.onTab(n); api.ui13.onTab(n); });
+    (name === 'deco' ? ['deco', 'room'] : [name]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); api.together.onTab(n); api.xmas.onTab(n); api.ui13.onTab(n); api.casino.onTab(n); });
     if (name === 'deco') extras.renderShop();
     if (name === 'todo') renderFocus();
     if (name === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }

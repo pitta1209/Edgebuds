@@ -19,7 +19,15 @@
     memo[key] = p;
     return p;
   }
-  const price = (i) => Math.max(1, Math.round(priceOn(i, Math.max(0, dayIndex()))));
+  // 오늘의 물고기·작물: 날짜만으로 골라서 모두 같은 걸 봐요. 그날은 값이 2배
+  const CROP_KEYS = ['radish', 'carrot', 'rice', 'potato', 'blueberry', 'tomato', 'pumpkin', 'corn', 'strawberry', 'grape', 'goldapple', 'starmelon', 'worldfruit'];
+  function today() {
+    const d = Math.max(0, dayIndex()), F = S().FISH, cand = [];
+    F.forEach((f, i) => { if (f[3] <= 4) cand.push(i); });
+    return { fish: cand[Math.floor(hash(d, 9173) * cand.length)], crop: CROP_KEYS[Math.floor(hash(d, 4421) * CROP_KEYS.length)] };
+  }
+  root.EB_TODAY = today;
+  const price = (i) => Math.max(1, Math.round(priceOn(i, Math.max(0, dayIndex())) * (+i === today().fish ? 2 : 1)));
   const change = (i) => { const d = Math.max(1, dayIndex()); const a = priceOn(i, d - 1), b = priceOn(i, d); return Math.round((b / a - 1) * 1000) / 10; };
 
   // 랜덤 상자
@@ -238,6 +246,8 @@
       const offers = []; peers.forEach((p) => { const mk = p.extra && Array.isArray(p.extra.mk) ? p.extra.mk : []; mk.forEach(([i, n, pr]) => { if (itemOk(i) && n > 0 && pr > 0) offers.push([p, normI(i), +n, +pr]); }); });
       const fishN = ids.reduce((a, i) => a + bag[i], 0);
       let h = '<div class="subtabs" role="tablist">' + [['farm', '텃밭', api.farm ? api.farm.readyCount() : 0], ['bag', '물고기', fishN], ['aqua', '어항', api.aqua ? api.aqua.pouchCount() : 0], ['trade', '장터', offers.length], ['box', '상자', 0]].map(([k, l, n]) => '<button type="button" role="tab" data-msub="' + k + '" aria-selected="' + (sub === k) + '">' + l + (n ? ' <i class="cnt">' + n + '</i>' : '') + '</button>').join('') + '</div>';
+      { const td = today(); const cn = api.farm && api.farm.cropName ? api.farm.cropName(td.crop) : td.crop;
+        h += '<div class="todaybar"><b>오늘의 특가</b><span><span class="ic">' + S().fishSprite(td.fish, 2) + '</span>' + esc(fishName(td.fish)) + '</span><span>' + esc(cn) + '</span><em>오늘 팔면 값이 2배!</em></div>'; }
       if (sub === 'farm') {
         h += '<div id="farmBox" class="mkbox"></div>';
       } else if (sub === 'aqua') {

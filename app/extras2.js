@@ -294,7 +294,12 @@
           else f.x = Math.max(0.01, Math.min(0.96, drag.x0 + (e.clientX - drag.sx) / window.innerWidth));
           place();
         });
-        el.addEventListener('pointerup', () => { drag = null; store('eb_furni', furni); api.dragging(false); shareRoom(); });
+        if (F.light) { el.classList.toggle('lit', !!f.light); el.title = F.label + ' (눌러서 불 켜기/끄기 · 끌어서 옮기기 · 두 번 클릭하면 치우기)'; }
+        el.addEventListener('pointerup', (e) => {
+          const moved = drag && (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 4);
+          drag = null; store('eb_furni', furni); api.dragging(false); shareRoom();
+          if (F.light && !moved && !visiting) { f.light = !f.light; el.classList.toggle('lit', f.light); store('eb_furni', furni); }
+        });
         el.addEventListener('contextmenu', (e) => { e.preventDefault(); putAway(id); });
         el.addEventListener('dblclick', () => { f.placed = false; store('eb_furni', furni); renderFloor(); renderFurniShop(); shareRoom(); api.toast(F.label + '을(를) 치웠어요. 방 탭에서 다시 놓을 수 있어요', 2000); });
       });
