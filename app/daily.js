@@ -12,7 +12,7 @@
   ];
   // 달마다 바뀌는 시즌. 새 달을 넣으려면 여기에 한 줄 추가하면 돼요.
   const SEASONS = {
-    12: { name: '겨울 왕국', unit: '눈송이', desc: '12월에만 얻을 수 있는 귀마개, 크리스마스 트리, 그리고 눈사람 캐릭터!', acc: { earmuff: 40 }, char: ['snowman', 120] },
+    12: { name: '크리스마스 겨울 왕국', unit: '눈송이', desc: '선물 상자를 열고 친구와 선물을 주고받아 눈송이를 모아요. 루돌프 순무, 루돌프 캐릭터, 크리스마스 마을 배경까지!', acc: { earmuff: 40 }, char: ['snowman', 120], chars: [['reindeer', 90]], skins: [['rudolph', 150]], bds: [['xmas', 110]] },
     1: { name: '새해 복 축제', unit: '엽전', desc: '1월에만 얻을 수 있는 색동 고름, 방패연, 복주머니!', acc: { hanbok: 40 } },
     2: { name: '초콜릿 데이', unit: '초콜릿', desc: '2월에만 얻을 수 있는 하트 머리핀, 하트 풍선, 초콜릿 상자!', acc: { choco: 40 } }
   };
@@ -35,6 +35,9 @@
       let h = '<div class="sea-top"><b>' + esc(c.name) + '</b><span class="sp">' + c.unit + ' ' + sp.pts + '</span></div><p class="sub">' + esc(c.desc) + ' · ' + (last - d.getDate()) + '일 남음</p><div class="sea-shop">';
       Object.entries(c.acc || {}).forEach(([k, n]) => { const has = owned.includes(k); h += '<button type="button" data-acc="' + k + '"' + (has ? ' disabled' : '') + '><span class="ic">' + S().sprite(S().ACC[k].rows, S().ACC_PAL, 3) + '</span><span class="nm3">' + S().ACC[k].label.replace(/ \(.*\)/, '') + '</span><span class="pr">' + (has ? '받음' : n + ' ' + c.unit) + '</span></button>'; });
       if (c.char) { const [k, n] = c.char; const has = un.includes(k); h += '<button type="button" data-char="' + k + '"' + (has ? ' disabled' : '') + '><span class="ic">' + api.avatar(k) + '</span><span class="nm3">' + S().ANIMALS[k].label + ' 캐릭터</span><span class="pr">' + (has ? '받음' : n + ' ' + c.unit) + '</span></button>'; }
+      (c.chars || []).forEach(([k, n]) => { const has = un.includes(k); h += '<button type="button" data-char2="' + k + '" data-n="' + n + '"' + (has ? ' disabled' : '') + '><span class="ic">' + api.avatar(k) + '</span><span class="nm3">' + S().ANIMALS[k].label + ' 캐릭터</span><span class="pr">' + (has ? '가짐' : n + ' ' + c.unit) + '</span></button>'; });
+      (c.skins || []).forEach(([k, n]) => { const has = api.hasSkin && api.hasSkin(k); h += '<button type="button" data-skin="' + k + '" data-n="' + n + '"' + (has ? ' disabled' : '') + '><span class="ic">' + S().frames('sunmu', 2, '', k).idle + '</span><span class="nm3">' + S().SKINS[k].label + ' 스킨</span><span class="pr">' + (has ? '가짐' : n + ' ' + c.unit) + '</span></button>'; });
+      (c.bds || []).forEach(([k, n]) => { const has = api.hasBackdrop && api.hasBackdrop(k); h += '<button type="button" data-bd="' + k + '" data-n="' + n + '"' + (has ? ' disabled' : '') + '><span class="ic bdic">🎄</span><span class="nm3">' + S().BACKDROPS[k][0].replace(/ \(.*\)/, '') + ' 배경</span><span class="pr">' + (has ? '가짐' : n + ' ' + c.unit) + '</span></button>'; });
       h += '</div><p class="sub">한정 가구는 방 탭 "이번 달 한정"에 있어요. ' + c.unit + '는 오늘의 미션과 게임으로 모아요.</p>';
       box.innerHTML = h;
       box.querySelectorAll('[data-acc]').forEach((b) => b.addEventListener('click', () => {
@@ -42,6 +45,10 @@
         if (!season().spend(n)) { api.toast(c.unit + '가 ' + (n - sp.pts) + '개 더 필요해요', 1800); return; }
         api.grantAcc(k); sysLog('시즌 한정 "' + S().ACC[k].label + '"을(를) 얻었어요! 나 탭에서 달 수 있어요.', true); api.sfx('unlock'); renderSeason();
       }));
+      const buy = (sel, fn) => box.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => { const n = +b.dataset.n; if (!season().spend(n)) { api.toast(c.unit + '가 ' + (n - sp.pts) + '개 더 필요해요', 1800); return; } fn(b); api.sfx && api.sfx('unlock'); renderSeason(); }));
+      buy('[data-char2]', (b) => api.unlock(b.dataset.char2, S().ANIMALS[b.dataset.char2].label));
+      buy('[data-skin]', (b) => { api.grantSkin(b.dataset.skin); sysLog('"' + S().SKINS[b.dataset.skin].label + '" 스킨을 얻었어요! 순무 캐릭터의 꾸미기 → 캐릭터에서 입을 수 있어요', true); });
+      buy('[data-bd]', (b) => { api.grantBackdrop(b.dataset.bd); sysLog('"' + S().BACKDROPS[b.dataset.bd][0] + '" 배경을 얻었어요! 꾸미기 → 방에서 바꿀 수 있어요', true); });
       box.querySelectorAll('[data-char]').forEach((b) => b.addEventListener('click', () => {
         const [k, n] = c.char;
         if (!season().spend(n)) { api.toast(c.unit + '가 ' + (n - sp.pts) + '개 더 필요해요', 1800); return; }

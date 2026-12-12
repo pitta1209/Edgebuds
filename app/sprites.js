@@ -36,6 +36,14 @@
   const A = {
     deer: { label: '사슴', pal: { b: '#d9a066', l: '#f8ecd6', p: '#f4b6a6', t: '#9a7650', n: '#4a2c22' }, mouth: 'none',
       parts: [P('t', [[5, 3], [5, 2], [5, 1], [4, 1], [4, 0], [6, 0]]), ...EARS.side('b', 'p'), F('l', [[7, 5], [8, 5]], false), F('l', rect(6, 10, 9, 11), false), F('n', [[7, 10], [8, 10]], false)] },
+    polarbear: { label: '북극곰', pal: { b: '#f6f8fb', l: '#ffffff', p: '#dfe6ee', n: '#2b2622' }, mouth: 'none',
+      parts: [...EARS.bear('b', 'p'), F('l', rect(6, 10, 9, 11), false), F('n', [[7, 10], [8, 10]], false)] },
+    reindeer: { label: '루돌프', locked: true, pal: { b: '#a8774f', l: '#e6c9a8', p: '#e6c9a8', t: '#6b4a2a', n: '#e5484d' }, mouth: 'none',
+      parts: [P('t', [[5, 3], [5, 2], [5, 1], [4, 1], [4, 0], [6, 0], [3, 2]]), ...EARS.side('b', 'p'), F('l', rect(6, 10, 9, 11), false), F('n', [[7, 10], [8, 10], [7, 9], [8, 9]], false)] },
+    otter: { label: '수달', pal: { b: '#8a6a4a', l: '#e6d2b8', n: '#2b2622' }, mouth: 'none',
+      parts: [P('b', [[3, 4], [4, 4]]), F('l', rect(4, 8, 11, 12), false), F('n', [[7, 9], [8, 9]], false)] },
+    hamster: { label: '햄스터', shape: 'wide', pal: { b: '#f0b878', l: '#fff4e4', p: '#f6a5a5' }, mouth: 'cat',
+      parts: [...EARS.mouse('b', 'p'), F('l', rect(3, 9, 12, 13), false)] },
     penguin: { label: '펭귄', pal: { b: '#34405a', l: '#ffffff', y: '#ffb020', f: '#ffb020' }, mouth: 'none',
       parts: [F('l', rect(4, 7, 11, 13), false), F('l', [[5, 6], [6, 6], [9, 6], [10, 6]], false), F('y', [[7, 10], [8, 10]], false)] },
     whale: { label: '고래', float: true, shape: 'wide', pal: { b: '#5a95d8', l: '#d9ecff', w: '#cfe8ff' }, mouth: 'smile',
@@ -385,13 +393,12 @@
     angel: SK('천사 순무', 0, { h: '#ffffff', H: '#e6e0f0', s: '#fffaf0', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f' }, 'top', ['..YYYYY..', '.Y.....Y.', '..YYYYY..'], true),
     cyber: SK('사이버 순무', 0, { h: '#1b1438', H: '#0e0a24', s: '#2a2050', p: '#3ff0ff', z: '#ff3fa4', r: '#3ff0ff' }, 'eye', ['CCCCCCCCC', '.MMMMMMM.'], true),
     dino: SK('공룡 잠옷 순무', 0, { h: '#6cc45a', H: '#4f9a45', s: '#8fd18f', p: '#f6a04a', z: '#f6a04a', r: '#f6a04a' }, 'top', ['...O.O...', '..OOOOO..'], true),
-    postman: { label: '우체부 순무', price: 900, body: 'fawn', pal: {}, anch: { top: 4, eye: 9, neck: 15 },
+    postman: { label: '우체부 순무', price: 0, body: 'fawn', pal: {}, anch: { top: 4, eye: 9, neck: 15 }, box: true, mythOnly: true,
       hat: { at: 'top', rows: ['...BBBB...', '..BBBBBB..', '.BBBYBBBB.', '.NNNNNNNNN', 'NNN.......'] },
       extra: [{ at: 'neck', dx: -1, rows: ['D.........', '.D........', '..D.......', '...D......', '....D.DDDDD', '.....DDDDDDD', '......DTTTDD', '......DDTDDD', '......DDDDDD'] }] },
-    fawnwizard: { label: '마법사 순무', price: 1200, body: 'fawn', pal: {}, anch: { top: 4, eye: 9, neck: 15 }, sparkle: true,
-      hat: { at: 'top', rows: ['......Y....', '.....WW....', '....WWWY...', '....WYWW...', '...WWWWWW..', '...WWWWWWQ.', '..WWWYWWWW.', 'QQQQQQQQQQQ'] },
-      extra: [{ at: 'neck', dx: -1, rows: ['.QQ........QQ.', 'WWW........WWW', 'WWW........WWW', 'WWWW......WWWW', 'WWYW......WYWW', '.WWW......WWW.'] }, { at: 'hand', dx: 2, rows: ['.Y.Y', '..Y.', '.Y.Y', 'K...', 'K...', 'K...'] }] },
-    fawn: { label: '노말 순무', price: 0, body: 'fawn', pal: {}, anch: { top: 4, eye: 9, neck: 15 }, box: true, mythOnly: true, hat: { at: 'top', rows: ['.'] } },
+    rudolph: { label: '루돌프 순무', price: 0, event: true, body: 'fawn', pal: {}, anch: { top: 4, eye: 9, neck: 15 }, hat: { at: 'top', rows: ['.'] },
+      extra: [{ at: 'eye', rows: ['....', '....', '....', 'ETEE', 'EEEE'] }, { at: 'neck', rows: ['..EETTEETT..', '.EETTEETTEE.', '.........EE.', '.........TT.'] }] },
+    fawn: { label: '노말 순무', price: 5000, body: 'fawn', pal: {}, anch: { top: 4, eye: 9, neck: 15 }, hat: { at: 'top', rows: ['.'] } },
     prince: SK('동화 왕자 순무', 0, { h: '#7ab0ff', H: '#5a8ae0', s: '#a8ccff', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f' }, 'top', ['.Y.Y.Y.', 'YYYYYYY', 'YEYBYEY'], true)
   });
   const SKIN_PAL = { D: '#8b5a2b', N: '#22346a', L: '#4f9a55', G: '#8fd18f', Y: '#ffd23f', W: '#5a3fa0', Q: '#3a2a80', T: '#ffffff', E: '#e5484d', K: '#2b2622', S: '#c9d2dc', C: '#3ff0ff', M: '#ff3fa4', O: '#f6a04a', B: '#3b82f6' };
@@ -569,6 +576,8 @@
     // 계절 한정 (그 달에만 살 수 있어요)
     xtree: FU('크리스마스 트리', 0, 'season', 'look', ['....6....', '...ggg...', '..g1gg5..', '...ggg...', '..gg6g1..', '.g5gggg6.', '..ggg1g..', '.g6gg5ggg', 'gg1gggg6g', '....c....', '...111...'], { alt: norm(['....6....', '...ggg...', '..g6gg1..', '...ggg...', '..gg1g5..', '.g6gggg1.', '..ggg5g..', '.g1gg6ggg', 'gg5gggg1g', '....c....', '...111...']), season: 12, sp: 40 }),
     snowdeco: FU('눈사람 장식', 0, 'season', 'look', ['..333..', '..333..', '.22222.', '.23232.', '.22e22.', '..111..', '2222222', '2223222', '2222222', '.22222.'], { season: 12, sp: 30 }),
+    giftpile: FU('선물 더미', 0, 'season', 'look', ['....6.6.....', '...1116.....', '...1611..55.', '.44416144555', '.4644444565.', '.44464445555', '.46444445655', '.44464445555'], { season: 12, sp: 20 }),
+    sleigh: FU('산타 썰매', 0, 'season', 'perch', ['..1.........', '..1....6.6..', '.111111111..', '.161616161..', '.111111111..', '..3.....3...', '.3333333333.'], { season: 12, sp: 40 }),
     kite: FU('방패연', 0, 'season', 'look', ['1111111', '1.2.2.1', '1..6..1', '1.2.2.1', '1111111', '...3...', '..3....', '...3...'], { season: 1, sp: 30 }),
     luckybag: FU('복주머니', 0, 'season', 'look', ['..1.1..', '...6...', '.11111.', '1116111', '1166611', '1116111', '.11111.'], { season: 1, sp: 30 }),
     heartbal: FU('하트 풍선', 0, 'season', 'look', ['.11.11.', '1111111', '1121111', '.11111.', '..111..', '...1...', '...3...', '..3....', '...3...'], { season: 2, sp: 30 }),
@@ -652,7 +661,7 @@
   };
   // 땅과 배경 테마
   const GROUNDS = { none: ['없음', 0], grass: ['잔디', 10], snow: ['눈밭', 10], sand: ['모래사장', 10], wood: ['나무 마루', 15], flower: ['꽃길', 20], brick: ['벽돌 길', 15], gold: ['황금 길 (전설)', 150], moss: ['빛나는 이끼 (신화)', 400], stones: ['징검돌 잔디', 30], neon: ['네온 거리', 120], yard: ['한옥 마당', 120], moon: ['달 표면', 120], seabed: ['바다 모래', 120], candy: ['초코 시럽 길', 120], starlit: ['별빛 길', 200], fairy: ['동화 돌길', 250] };
-  const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], cyber: ['네온 도시', 400], hanok: ['한옥 마을', 400], space: ['우주 정거장', 450], ocean: ['바닷속 산호초', 450], candy: ['캔디랜드', 400], kingdom: ['황금 왕국 (전설)', 1500], fairy: ['동화 왕국 (전설)', 2000], worldtree: ['세계수의 숲 (신화)', 3000] };
+  const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], cyber: ['네온 도시', 400], hanok: ['한옥 마을', 400], space: ['우주 정거장', 450], ocean: ['바닷속 산호초', 450], candy: ['캔디랜드', 400], kingdom: ['황금 왕국 (전설)', 1500], fairy: ['동화 왕국 (전설)', 2000], worldtree: ['세계수의 숲 (신화)', 3000], dragon: ['용의 성역 (신화)', 3500], winter: ['포근한 겨울 숲 (전설)', 2500], xmas: ['크리스마스 마을 (12월 한정)', 600] };
   const FURNI_CATS = { farm: '텃밭', nature: '자연', home: '집과 생활', play: '놀이', season: '이번 달 한정', legend: '전설 · 황금 왕국', myth: '신화 · 세계수의 숲', box: '상자에서 나온 것', cyber: '사이버펑크', hanok: '한옥 마을', space: '우주', ocean: '바닷속', candy: '캔디랜드', fairy: '동화 왕국', wall: '벽 장식', sky: '하늘 장식', custom: '내가 만든 것' };
   const CAKE = norm(['...1....', '...2....', '55555555', '88888888', '55555555', '88888888']);
   const GIFT = norm(['..6..6..', '...66...', '11166111', '11166111', '66666666', '11166111', '11166111']);
@@ -686,7 +695,9 @@
     ['청어', '#8aa8c8', 'n', 1, '#dfe8f2'], ['나비고기', '#ffd23f', 's', 2, '#2b2622'], ['갈치', '#d8e0ea', 'l', 2], ['날치', '#4a8ad8', 'F', 2, '#c8e4ff'],
     ['해마', '#f6a04a', 'Q', 3], ['쏠배감펭', '#e5484d', 'L', 3, '#fff0e0'], ['곰치', '#6a7a3a', 'l', 3, '#c8c070'],
     ['아귀', '#5a4a3a', 'A', 4, '#fff6a0'], ['귀상어', '#7a8a9a', 'H', 4, '#e8eef4'], ['만타가오리', '#2a3a5a', 'M', 4, '#e8eef4'],
-    ['백상아리', '#8a9aaa', 'K', 5, '#f4f6f8'], ['고래상어', '#3a5a7a', 'W', 5, '#e8f4ff'], ['실러캔스', '#3a4a8a', 'b', 5, '#c8d8ff'], ['메갈로돈 (전설)', '#4a5260', 'K', 5, '#d8dde2']
+    ['백상아리', '#8a9aaa', 'K', 5, '#f4f6f8'], ['고래상어', '#3a5a7a', 'W', 5, '#e8f4ff'], ['실러캔스', '#3a4a8a', 'b', 5, '#c8d8ff'], ['메갈로돈 (전설)', '#4a5260', 'K', 5, '#d8dde2'],
+    ['빙어', '#d8e8f2', 'n', 1, '#9ab8d0'], ['대구', '#8a7a5a', 'n', 2, '#e8e0c8'], ['명태', '#a8a090', 'l', 2], ['쥐치', '#b8a070', 's', 2, '#5a4a30'],
+    ['북극곤들매기', '#e07a5a', 'n', 3, '#3a4a6a'], ['황새치', '#3a5a8a', 'b', 4, '#c8d8e8'], ['빙하 상어', '#c8e0f0', 'K', 5, '#ffffff'], ['오로라 물고기 (전설)', '#7affc8', 't', 5, '#b88aff']
   ];
   const fishSprite = (i, px, hidden) => { const f = FISH[i]; return sprite(FISH_SHAPES[f[2]] || FISH_SHAPES.n, { f: hidden ? '#cfc6ba' : f[1], g: hidden ? '#bdb3a6' : (f[4] || f[1]), '3': '#2b2622' }, px); };
   const RPS = {

@@ -47,6 +47,7 @@
       }
       api.emit({ t: 'lobby', a: 'go', lid, ids });
       close();
+      if (api.onGameGo) api.onGameGo(ids);
       launch(g, ids);
     }
 
@@ -68,6 +69,7 @@
         L.ids = new Set(ev.ids.map(String)); if (L.joined) L.ids.add(me.id); draw();
       } else if (ev.a === 'go' && ev.from === L.host) {
         const inIt = Array.isArray(ev.ids) && ev.ids.includes(me.id);
+        if (inIt && api.onGameGo) api.onGameGo(ev.ids);
         if (!inIt) api.toast(NAMES[L.g] + '이(가) 참여한 친구들끼리 시작했어요', 2000);
         close();
       } else if (ev.a === 'fail' && ev.from === L.host) {

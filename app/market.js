@@ -37,6 +37,8 @@
     const pending = {};
     const saveBag = () => { store('eb_fishbag', bag); };
     function addFish(i, n) { bag[i] = (bag[i] || 0) + (n || 1); saveBag(); }
+    // 어항에 넣을 때: 장터에 올린 건 빼고 1마리 꺼내요
+    function takeFish(i) { const have = bag[i] || 0, listed = listings.filter((l) => l.i === i).reduce((a, l) => a + l.n, 0); if (have - listed <= 0) return false; bag[i] = have - 1; if (!bag[i]) delete bag[i]; saveBag(); return true; }
     const fishName = (i) => S().FISH[i][0].replace(/ \(.*\)/, '');
     // 장터 물건: 물고기(번호) 또는 작물("c:키", 황금은 "c:g:키")
     const isCrop = (i) => typeof i === 'string' && i.startsWith('c:');
@@ -203,8 +205,10 @@
         '<div class="pgrid"><div><em>하트</em><b>' + (st.hrt != null ? Number(st.hrt).toLocaleString() : '?') + '</b></div><div><em>최고 등급</em><b' + (bt ? ' class="tc t' + st.best + '"' : '') + '>' + (bt ? bt[0] : '없음') + '</b></div>' +
         '<div><em>물고기 도감</em><b>' + (st.dex != null ? st.dex + '/' + S().FISH.length : '?') + '</b></div><div><em>모은 꾸미기</em><b>' + (st.items != null ? st.items + '개' : '?') + '</b></div>' +
         '<div><em>연속 출석</em><b>' + (st.att != null ? st.att + '일' : '?') + '</b></div><div><em>물고기 가방</em><b>' + (st.fish != null ? st.fish + '마리' : '?') + '</b></div></div>' +
+        (api.aqua ? '<div class="paq"><em>' + (isMe ? '내' : esc(nm) + '님의') + ' 어항</em>' + api.aqua.mini(isMe ? api.aqua.tankList() : rec.extra && rec.extra.aq) + '</div>' : '') +
         (isMe ? '<button type="button" class="btn wide" id="brag">친구들한테 자랑하기</button>' : '<button type="button" class="btn wide" id="pwater">텃밭에 물 주기 💧</button>') + '</div>';
       document.body.appendChild(ov); api.dragging(true);
+      if (api.aqua) api.aqua.animateIn(ov);
       const close = () => { ov.remove(); api.dragging(false); };
       ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
       ov.querySelector('.px').addEventListener('click', close);
@@ -225,9 +229,11 @@
       const T = TIERC();
       const offers = []; peers.forEach((p) => { const mk = p.extra && Array.isArray(p.extra.mk) ? p.extra.mk : []; mk.forEach(([i, n, pr]) => { if (itemOk(i) && n > 0 && pr > 0) offers.push([p, normI(i), +n, +pr]); }); });
       const fishN = ids.reduce((a, i) => a + bag[i], 0);
-      let h = '<div class="subtabs" role="tablist">' + [['farm', '텃밭', api.farm ? api.farm.readyCount() : 0], ['bag', '물고기', fishN], ['trade', '장터', offers.length], ['box', '상자', 0]].map(([k, l, n]) => '<button type="button" role="tab" data-msub="' + k + '" aria-selected="' + (sub === k) + '">' + l + (n ? ' <i class="cnt">' + n + '</i>' : '') + '</button>').join('') + '</div>';
+      let h = '<div class="subtabs" role="tablist">' + [['farm', '텃밭', api.farm ? api.farm.readyCount() : 0], ['bag', '물고기', fishN], ['aqua', '어항', api.aqua ? api.aqua.pouchCount() : 0], ['trade', '장터', offers.length], ['box', '상자', 0]].map(([k, l, n]) => '<button type="button" role="tab" data-msub="' + k + '" aria-selected="' + (sub === k) + '">' + l + (n ? ' <i class="cnt">' + n + '</i>' : '') + '</button>').join('') + '</div>';
       if (sub === 'farm') {
         h += '<div id="farmBox" class="mkbox"></div>';
+      } else if (sub === 'aqua') {
+        h += '<div id="aquaBox" class="mkbox"></div>';
       } else if (sub === 'bag') {
         h += '<section class="card"><header class="ch"><b>물고기 가방</b><span class="sub">전부 팔면 ' + total.toLocaleString() + '하트</span></header>';
         h += ids.length ? '<ul class="bag">' + ids.map((i) => { const ch = change(i), lst = listings.filter((l) => l.i === i).reduce((a, l) => a + l.n, 0), op = openFish === i;
@@ -249,6 +255,7 @@
       box.innerHTML = h;
       box.querySelectorAll('[data-msub]').forEach((b) => b.addEventListener('click', () => { sub = b.dataset.msub; render(); }));
       if (sub === 'farm' && api.farm) api.farm.render();
+      if (sub === 'aqua' && api.aqua) api.aqua.render();
       box.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.open; openFish = openFish === i ? -1 : i; render(); }));
       box.querySelectorAll('[data-brag]').forEach((b) => b.addEventListener('click', () => brag(+b.dataset.brag)));
       box.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', () => sell(+b.dataset.sell, 1)));
@@ -297,13 +304,14 @@
     }
     function onPresence(rec, p) {
       const ex = rec.extra || (rec.extra = {});
+      ex.aq = Array.isArray(p.aq) ? p.aq.slice(0, 12).filter((a) => Array.isArray(a) && S().FISH[+a[0]]).map((a) => [+a[0], Math.min(2, Math.max(0, +a[1] || 0))]) : [];
       ex.mk = Array.isArray(p.mk) ? p.mk.slice(0, 6).filter((l) => Array.isArray(l) && itemOk(normI(l[0])) && +l[1] > 0 && +l[2] > 0).map((l) => [normI(l[0]), Math.min(999, Math.round(+l[1])), Math.min(99999, Math.round(+l[2]))]) : [];
       const f = p.pf && typeof p.pf === 'object' ? p.pf : null;
       ex.pf = f ? { hrt: Math.max(0, +f.hrt || 0), dex: Math.max(0, +f.dex || 0), items: Math.max(0, +f.items || 0), best: Number.isFinite(+f.best) ? Math.min(5, Math.max(-1, Math.round(+f.best))) : -1, att: Math.max(0, +f.att || 0), fish: Math.max(0, +f.fish || 0), stg: String(f.stg || '').slice(0, 12) } : null;
       const box = $('marketBox'); if (box && box.offsetParent && !box.querySelector('.lform')) render(); const pb = $('profileBox'); if (pb && pb.offsetParent) renderProfiles();
     }
     publish();
-    return { onEvent, onPresence, addFish, addListing, listedOf: (i) => listings.filter((l) => l.i === i).reduce((a, l) => a + l.n, 0), render, showProfile, onTab: (n) => { if (n === 'market') render(); if (n === 'friends') renderProfiles(); }, price };
+    return { openSub: (k) => { sub = k; render(); }, onEvent, onPresence, addFish, takeFish, bag: () => bag, addListing, listedOf: (i) => listings.filter((l) => l.i === i).reduce((a, l) => a + l.n, 0), render, showProfile, onTab: (n) => { if (n === 'market') render(); if (n === 'friends') renderProfiles(); }, price };
   }
   root.EB_MARKET = { init, RANGE, BOXES };
 })(typeof window !== 'undefined' ? window : globalThis);

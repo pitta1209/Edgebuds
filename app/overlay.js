@@ -381,6 +381,7 @@
     renderDock();
     if (extras) extras.onPresence(rec, p);
     if (market) market.onPresence(rec, p);
+    if (api.together) api.together.onPresence(rec, p);
     if (extras2) extras2.onPresence(rec, p, isNew && joinedAt && Date.now() - joinedAt > 4000);
     if (extras3) extras3.onPresence(rec, p);
     if (grow) grow.onPresence(rec, p);
@@ -468,6 +469,9 @@
         break;
       case 'water': case 'goldcrop':
         if (api.farm) api.farm.onEvent(ev);
+        break;
+      case 'xgift':
+        if (api.xmas) api.xmas.onEvent(ev);
         break;
       case 'postcard':
         if (api.trip) api.trip.onEvent(ev);
@@ -769,7 +773,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2'));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes'));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
@@ -882,6 +886,9 @@
     bond: (id, n) => grow && grow.bond(id, n),
     season: () => (daily ? daily.season() : null),
     grantFurni: (k) => extras2 && extras2.grantFurni(k),
+    hasBackdrop: (k) => !!(extras2 && extras2.hasBackdrop(k)),
+    grantBackdrop: (k) => extras2 && extras2.grantBackdrop(k),
+    addSp: (n, why) => daily && daily.addSp(n, why),
     refreshRoom: () => extras2 && extras2.refreshRoom(),
     announce: () => announceMe(),
     toast: (t, ms) => game.toast(t, ms),
@@ -904,6 +911,9 @@
     grantAura: (k) => deco && deco.grantAura(k),
     bondLv: (id) => (grow ? grow.bondLv(id) : 0),
     addFish: (i) => market && market.addFish(i, 1),
+    takeFish: (i) => !!(market && market.takeFish(i)),
+    fishBag: () => (market ? market.bag() : {}),
+    fishPrice: (i) => (market ? market.price(i) : 10),
     furniIds: (k) => (extras2 ? extras2.furniIds(k) : []),
     placeFurni: (k) => extras2 && extras2.placeFurni(k),
     studying: () => !!(extras && extras.studying),
@@ -941,6 +951,12 @@
   deco = window.EB_DECO.init(api);
   extras2.refreshRoom();
   market = window.EB_MARKET.init(api);
+  api.aqua = window.EB_AQUA.init(api);
+  api.together = window.EB_TOGETHER.init(api);
+  api.onGameGo = (ids) => api.together.onGameGo(ids);
+  api.xmas = window.EB_XMAS.init(api);
+  api.marketSub = (k) => market && market.openSub(k);
+  api.ui13 = window.EB_UI13.init(api);
   const travel = window.EB_TRAVEL.init(api); api.trip = travel;
   const farm = window.EB_FARM.init(api); api.farm = farm; farm.overlay();
   setTimeout(() => setDnd(dnd), 300);
@@ -952,12 +968,13 @@
   function showTab(name) {
     tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
     document.querySelectorAll('.tabp').forEach((p) => { p.hidden = p.dataset.tab !== name; });
-    (name === 'deco' ? ['deco', 'room'] : [name]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); });
+    (name === 'deco' ? ['deco', 'room'] : [name]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); api.together.onTab(n); api.xmas.onTab(n); api.ui13.onTab(n); });
     if (name === 'deco') extras.renderShop();
     if (name === 'todo') renderFocus();
     if (name === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }
   }
   tabBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  api.openTab = (n) => { togglePanel(true); showTab(n); };
   document.querySelectorAll('.tabp > .subtabs').forEach((st) => st.addEventListener('click', (e) => {
     const b = e.target.closest('[data-sub]'); if (!b) return;
     st.querySelectorAll('[data-sub]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
@@ -972,5 +989,5 @@
 
   // 테스트용 훅
   if (eb.appOk) eb.appOk();
-  window.__eb = { peers, me, get hist() { return hist; }, get connected() { return connected; } };
+  window.__eb = { peers, me, ui13: api.ui13, aqua: api.aqua, together: api.together, xmas: api.xmas, get hist() { return hist; }, get connected() { return connected; } };
 })();

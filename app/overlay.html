@@ -88,6 +88,7 @@
 
     <!-- 오늘 -->
     <div class="tabp" data-tab="todo" role="tabpanel" hidden>
+      <div id="nowBar" class="nowbar"></div>
       <section class="card focus hero">
         <header class="ch"><b>집중 타이머</b><span class="sub" id="studyStreak">몇 분 할까요?</span></header>
         <div id="studyMenu" class="seg4 seg5" role="group" aria-label="공부 시간 고르기">
@@ -103,6 +104,7 @@
         <button type="button" class="btn sm wide" id="studyBtn" aria-pressed="false">공부 그만하기</button>
         <p class="hint">90분 이상이면 캐릭터가 <b>여행</b>을 떠났다가 엽서를 들고 와요. <b>완벽 집중 챌린지</b>: 채팅·사진·그림 쪽지를 안 보내고 끝내면 하트 500개, 희귀 엽서도 잘 나와요. 하루 2번까지 (첫 번째 2시간, 두 번째 3시간).</p>
       </section>
+      <div id="xmasBox"></div>
       <section class="card">
         <header class="ch"><b>오늘 할 일</b><span class="sub" id="todoCount"></span></header>
         <form id="todoForm" class="composer">
@@ -124,6 +126,8 @@
 
     <!-- 놀이 -->
     <div class="tabp" data-tab="play" role="tabpanel" hidden>
+      <p id="breakNote" class="breaknote" hidden>지금은 쉬는 시간! 2명 이상 같이 게임하면 하트 +10</p>
+      <div id="soloBox"></div>
       <p class="hint top">게임을 고르면 10초 동안 참가자를 모아요. "참여"를 누른 친구만 같이 하고, 인원이 모자라면 시작하지 않아요. 공부 중인 친구에게는 초대가 안 가요.</p>
       <div id="gameMenu" class="games" role="group" aria-label="게임 고르기">
         <span class="glab">몸으로 놀기</span>
@@ -229,6 +233,7 @@
 
     <!-- 친구 -->
     <div class="tabp" data-tab="friends" role="tabpanel" hidden>
+      <div id="weekBox"></div>
       <section class="card">
         <header class="ch"><b>친구들</b><span class="sub">이름을 누르면 프로필</span></header>
         <ul class="flist" id="friendList"></ul>
@@ -280,6 +285,8 @@
     <h3 class="sec">표시와 알림</h3>
     <label class="switch"><input type="checkbox" id="eAway" role="switch"><span class="track" aria-hidden="true"></span>자리 비움으로 표시</label>
     <label class="switch"><input type="checkbox" id="eWeather" role="switch"><span class="track" aria-hidden="true"></span>날씨 연동 <span class="sub" id="weatherNow">(대략적인 위치 사용)</span></label>
+    <label class="switch"><input type="checkbox" id="eBreak" role="switch"><span class="track" aria-hidden="true"></span>정각 쉬는 시간 알림</label>
+    <button type="button" class="btn sm" id="eNotes">새 소식 보기</button>
     <label class="switch"><input type="checkbox" id="eSeason" role="switch"><span class="track" aria-hidden="true"></span>계절 장식</label>
     <label class="switch"><input type="checkbox" id="eCalm" role="switch"><span class="track" aria-hidden="true"></span>배경 움직임 줄이기 <span class="sub">(컴퓨터가 느리거나 팬이 돌 때)</span></label>
     <label class="switch"><input type="checkbox" id="eSound" role="switch"><span class="track" aria-hidden="true"></span>효과음 (공부 중·조용 모드엔 꺼져요)</label>
@@ -312,15 +319,22 @@
 <script src="scenery.js"></script>
 <script src="scenery2.js"></script>
 <script src="scenery3.js"></script>
+<script src="scenery4.js"></script>
+<script src="scenery5.js"></script>
+<script src="scenery6.js"></script>
 <script src="extras2.js"></script>
 <script src="extras3.js"></script>
 <script src="grow.js"></script>
 <script src="daily.js"></script>
 <script src="deco.js"></script>
 <script src="market.js"></script>
+<script src="aqua.js"></script>
 <script src="travel.js"></script>
 <script src="farm.js"></script>
 <script src="lobby.js"></script>
+<script src="together.js"></script>
+<script src="xmas.js"></script>
+<script src="ui13.js"></script>
 <script src="games2.js"></script>
 <script src="overlay.js"></script>
 </body>

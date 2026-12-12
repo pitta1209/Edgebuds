@@ -1127,3 +1127,83 @@ details.fold[open]>summary{margin-bottom:10px}
 .dfly.got .dw{animation-duration:.05s}
 .calm .dfly .dw{animation:none}
 .trialprog{margin:0;font-size:12px;padding:6px 10px;border-radius:10px;background:#f3ecff;border:1px dashed #b89cf0;color:#5a3fa0}
+/* ===== 어항 ===== */
+.tank{position:relative;height:190px;border-radius:14px;overflow:hidden;background:linear-gradient(#cdeffa,#7cc8e0 75%,#5fb2cf);border:3px solid #9fd6e8;box-shadow:inset 0 0 0 2px #ffffff80}
+.tank.mini{height:120px;border-width:2px;margin-top:6px}
+.tank .wv{position:absolute;left:0;right:0;top:0;height:8px;background:#ffffff70}
+.tank .sand{position:absolute;left:0;right:0;bottom:0;height:16px;background:#e9d7a8;border-top:2px solid #d9c08a}
+.tank .weed{position:absolute;bottom:12px;width:6px;height:44px;background:#4f9a55;border-radius:3px;transform-origin:50% 100%;animation:weed 3s ease-in-out infinite alternate}
+.tank .w1{left:12%}.tank .w2{left:56%;height:58px;animation-delay:-1s}.tank .w3{left:84%;height:36px;animation-delay:-2s}
+.tank.mini .weed{height:28px}
+@keyframes weed{to{transform:rotate(8deg)}}
+.tank .tf{position:absolute;left:0;top:0;will-change:transform}
+.tank .tf svg{display:block}
+.tf.v1 svg,.aql li.v1 .ic svg,.catchcard.v1 .cf svg{filter:drop-shadow(0 0 3px #ffd23f)}
+.tf.v2 svg,.aql li.v2 .ic svg,.catchcard.v2 .cf svg{animation:rainbow 2.4s linear infinite}
+@keyframes rainbow{to{filter:hue-rotate(360deg) drop-shadow(0 0 3px #fff)}}
+.tank .food{position:absolute;top:6px;width:5px;height:5px;background:#8b5a2b;border-radius:1px;animation:food 2.4s linear forwards}
+@keyframes food{to{transform:translateY(150px);opacity:.2}}
+.tank .hb{position:absolute;bottom:20px;color:#e5484d;font-size:16px;font-weight:700;animation:hb 2.6s ease-out forwards;opacity:0}
+@keyframes hb{0%{opacity:0;transform:translateY(0)}15%{opacity:1}100%{opacity:0;transform:translateY(-150px)}}
+.aqacts{display:flex;gap:8px;align-items:center;margin:10px 0 4px}
+.aql{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.aql li{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:10px;background:#faf6ef;font-size:13px}
+.aql li>span:nth-child(2){flex:1}.aql em{color:#8a7f74;font-style:normal;font-size:12px}
+.aql .ic{width:36px;display:flex;justify-content:center}
+.aqbag{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.aqb{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;border:1px solid #e7ddcf;background:#fff;cursor:pointer;font:inherit}
+.aqb em{font-style:normal;font-size:11px;color:#5a514a}
+.aqb:hover{background:#f3ecff}
+.dexgoal{display:flex;align-items:center;gap:8px;font-size:13px}
+.dexgoal .bar{flex:1;height:8px;border-radius:4px;background:#eee3d3;overflow:hidden}.dexgoal .bar i{display:block;height:100%;background:#3fb3d0}
+.paq{margin:10px 0 12px}.paq em{font-style:normal;font-size:12px;color:#8a7f74}
+.catchcard{position:fixed;right:24px;bottom:150px;z-index:56;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:#fff;border:2px solid #9fd6e8;box-shadow:var(--shadow);animation:rpop .45s cubic-bezier(.2,1.6,.4,1)}
+.catchcard.v1{border-color:#ffd23f;background:#fffbea}.catchcard.v2{border-color:#ff7ab0;background:#fff3fa}
+.catchcard.out{opacity:0;transform:translateY(8px);transition:.25s}
+.catchcard .cf{width:64px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:linear-gradient(#cdeffa,#7cc8e0)}
+.catchcard .ci{display:flex;flex-direction:column;min-width:90px}.catchcard .ci span{font-size:12px;color:#8a7f74}.catchcard em{color:#e5484d;font-style:normal;font-weight:700}
+/* ===== 같이 모이기 · 혼자 놀기 ===== */
+.wbar{position:relative;height:22px;border-radius:11px;background:#eee3d3;overflow:hidden;margin:4px 0 8px}
+.wbar i{display:block;height:100%;background:linear-gradient(90deg,#7ad1a0,#3fb37a);border-radius:11px;transition:width .4s}
+.wbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#2b2622}
+.wbar.sm{height:8px;margin:2px 0 10px}
+.wrows{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.wrows li{display:flex;justify-content:space-between;padding:3px 8px;border-radius:8px}.wrows li.mine{background:#f3ecff}
+.solog{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.gcard.sg .sb{font-size:11px;color:#8a7f74;margin-top:2px}
+.breaknote{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:#fff4d6;border:1px dashed #e8b923;font-size:13px;font-weight:700;color:#7a5a00}
+.breakcard{position:fixed;right:24px;bottom:150px;z-index:57;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:16px;background:#fff;border:2px solid #e8b923;box-shadow:var(--shadow);animation:rpop .45s cubic-bezier(.2,1.6,.4,1);max-width:320px}
+.breakcard span{font-size:12px;color:#5a514a}.breakcard .bb{display:flex;gap:6px;margin-top:4px}.breakcard.out{opacity:0;transition:.25s}
+.solo{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:#2b262255}
+.solo .spanel{width:400px;background:#fff;border-radius:18px;padding:12px 14px;box-shadow:var(--shadow)}
+.solo header{display:flex;align-items:center;gap:8px;margin-bottom:8px}.solo header .sst{flex:1;text-align:right;font-size:13px;color:#8a7f74}
+.solo .scv{display:block;width:100%;border-radius:12px;border:1px solid #e7ddcf;touch-action:none}
+.solo .sfoot{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;min-height:32px}.solo .sfoot span{flex:1;color:#5a514a}.solo .nb{color:#e5484d;font-style:normal;font-weight:700}
+.mem{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mc{height:64px;border-radius:10px;border:2px solid #d8cdbd;background:#7cc8e0;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.mc .fr{opacity:0;transition:opacity .15s}.mc.on{background:#e9f7fb}.mc.on .fr{opacity:1}.mc.ok{background:#e6f6ea;border-color:#7ad1a0}
+/* ===== 크리스마스 ===== */
+.xgift{position:fixed;bottom:4px;z-index:52;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:0;cursor:pointer;animation:xdrop 1.1s cubic-bezier(.3,1.5,.5,1) both,xbob 1.6s ease-in-out 1.1s infinite}
+.xgift span{font-size:11px;font-weight:800;color:#fff;background:#e5484d;border-radius:8px;padding:1px 6px}
+.xgift.open{animation:xopen .6s ease-out forwards}
+@keyframes xdrop{from{transform:translateY(-80vh)}to{transform:none}}
+@keyframes xbob{50%{transform:translateY(-4px) rotate(-4deg)}}
+@keyframes xopen{to{transform:scale(1.8) translateY(-20px);opacity:0}}
+.xmascard{border:2px solid #e5484d22;background:linear-gradient(#fff,#fff6f6)}
+.xtop{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.xsn{font-size:14px}.xsn b{font-size:18px;color:#3b82f6}
+.xfr{display:flex;flex-wrap:wrap;gap:6px}.xfr .chip{display:inline-flex;align-items:center;gap:4px}.xfr .av svg{width:18px;height:auto}
+.bdic{font-size:22px}
+/* ===== 1.13 UI ===== */
+.nowbar:empty{display:none}
+.nowbar{margin:0 0 10px;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid #e7ddcf}
+.nowbar .nl{display:block;font-size:12px;font-weight:700;color:#8a7f74;margin-bottom:6px}
+.nchips{display:flex;flex-wrap:wrap;gap:6px}
+.nchip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid #e7ddcf;background:#faf6ef;font:inherit;font-size:12px;font-weight:700;color:#2b2622;cursor:pointer}
+.nchip:hover{background:#f3ecff;border-color:#c9b2ff}
+.tabs [data-tab]{position:relative}
+.tdot{position:absolute;top:6px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px #fff}
+.notes{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#2b262266}
+.notes .ncard{width:440px;max-height:78vh;display:flex;flex-direction:column;background:#fff;border-radius:20px;padding:16px 18px;box-shadow:var(--shadow);animation:rpop .4s cubic-bezier(.2,1.6,.4,1)}
+.notes header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.notes header b{font-size:17px}
+.notes .nbody{overflow:auto;margin:0 -4px 12px;padding:0 4px}
+.notes h3{font-size:14px;margin:12px 0 4px}.notes ul{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:#4a423b}

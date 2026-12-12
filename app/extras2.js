@@ -353,13 +353,14 @@
       api.bubble(me, name + ' 잡았다!', 2000);
       if (window.EB_ACH) { EB_ACH.bump('fish'); EB_ACH.setMax('dex', dex.includes(i) ? dex.length : dex.length + 1); }
       if (!dex.includes(i)) { dex.push(i); store('eb_dex', dex); sysLog('도감에 새 물고기: ' + name + ' (' + dex.length + '/' + S().FISH.length + ')', true); api.addHearts(2, '새 물고기'); }
-      if (api.addFish) api.addFish(i);
+      const variant = api.aqua ? api.aqua.onCatch(i) : false;
+      if (!variant && api.addFish) api.addFish(i);
       renderDex();
     }
     function renderDex() {
       const box = $('dex'); if (!box) return;
       $('dexCount').textContent = dex.length + ' / ' + S().FISH.length;
-      box.innerHTML = S().FISH.map(([n, c], i) => '<span class="dx' + (dex.includes(i) ? '' : ' no') + '" title="' + (dex.includes(i) ? n : '???') + '">' +
+      box.innerHTML = S().FISH.map(([n, c], i) => '<span class="dx' + (dex.includes(i) ? '' : ' no') + '" title="' + (dex.includes(i) ? n + (api.aqua && api.aqua.record(i) ? ' · 최대 ' + api.aqua.record(i) + 'cm' : '') : '???') + '">' +
         S().fishSprite(i, 3, !dex.includes(i)) + '<em>' + (dex.includes(i) ? n.replace(/ \(.*\)/, '') : '???') + '</em><i class="rar r' + S().FISH[i][3] + '"></i></span>').join('');
     }
     const thisMonth = () => new Date().getMonth() + 1;
@@ -419,7 +420,7 @@
     function renderThemeShop() {
       const draw = (id, map, key) => {
         const box = $(id); if (!box) return;
-        box.innerHTML = Object.entries(map).map(([k, [l, price]]) => {
+        box.innerHTML = Object.entries(map).filter(([k]) => k !== 'xmas' || theme.owned.includes(k + key)).map(([k, [l, price]]) => {
           const has = theme.owned.includes(k + key) || k === 'none', on = theme[key] === k;
           return '<button type="button" data-k="' + k + '" class="chip' + (on ? ' on' : '') + (/전설/.test(l) ? ' legend' : '') + (/신화/.test(l) ? ' myth' : '') + '" aria-pressed="' + on + '">' + l + (has ? '' : ' · ' + price) + '</button>';
         }).join('');
@@ -699,6 +700,7 @@
     setInterval(checkBirthdays, 10 * 60000);
 
     return {
+      hasBackdrop: (k) => theme.owned.includes(k + 'backdrop'), grantBackdrop: (k) => { if (!theme.owned.includes(k + 'backdrop')) { theme.owned.push(k + 'backdrop'); store('eb_theme', theme); renderThemeShop(); } },
       visitRoom, grantFurni, furniIds: (k) => Object.keys(furni).filter((id) => typeOf(id) === k), placeFurni: (k) => { furni[newId(k)] = { x: 0.1 + Math.random() * 0.8, placed: true }; store('eb_furni', furni); renderFloor(); renderFurniShop(); shareRoom(); }, refreshRoom: () => { renderFloor(); renderFurniShop(); shareRoom(); }, onEvent, onPresence, onItemLand, tryStack, friendPick, startFollowPick, stopFollow, selfSnack, sendGift,
       bindSettings, saveSettings, onTab, doodleSvg, validDoodle, get following() { return !!(me.walker && me.walker.lead); }
     };
