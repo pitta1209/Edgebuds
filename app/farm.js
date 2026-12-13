@@ -2,21 +2,37 @@
 (function (root) {
   const H = 3600000, M = 60000;
   // [키, 이름, 자라는 시간, 씨앗값, 기본 판매가, 다 자란 모습, 황금 가능]
+  // [키, 이름, 자라는 시간, 씨앗값, 보통 판매가, 그림, 황금 가능]
+  // 시간당 이익은 짧은 작물일수록 커요 (무 약 14/시간 → 세계수 약 4/시간): 자주 들르면 짧은 작물, 자기 전엔 긴 작물
   const CROPS = [
-    ['radish', '무', 30 * M, 5, 8, ['.b.b.', '..b..', '.222.', '.222.', '..2..'], true],
-    ['carrot', '당근', 1 * H, 8, 13, ['.b.b.', '..b..', '.eee.', '..e..', '..e..'], true],
-    ['rice', '벼', 2 * H, 10, 19, ['h.h.h', '.hhh.', '..g..', '.bgb.', '..g..'], true],
-    ['potato', '감자', 3 * H, 14, 26, ['..b..', '.bgb.', '77.77', '777.7', '.777.'], true],
-    ['blueberry', '블루베리', 2.5 * H, 13, 24, ['.g.g.', '..g..', '.0.0.', '00000', '.0.0.'], true],
-    ['tomato', '토마토', 4 * H, 18, 35, ['..g..', '.111.', '11211', '11111', '.111.'], true],
-    ['corn', '옥수수', 6 * H, 25, 48, ['..g..', '.666.', 'b666b', 'b666b', '.666.'], true],
-    ['strawberry', '딸기', 8 * H, 35, 64, ['.ggg.', '11111', '12121', '.111.', '..1..'], true],
-    ['pumpkin', '호박', 5 * H, 22, 42, ['..g..', '.666.', '66g66', '66666', '.666.'], true],
-    ['grape', '포도', 10 * H, 45, 92, ['..g..', '.f.f.', 'fffff', '.fff.', '..f..'], true],
-    ['goldapple', '황금사과', 12 * H, 60, 110, ['..7..', '.jjj.', 'jjhjj', 'jjjjj', '.jjj.'], false],
-    ['starmelon', '별빛 수박', 18 * H, 90, 160, ['..h..', '.gqg.', 'gqgqg', 'gqgqg', '.ggg.'], true],
-    ['worldfruit', '세계수 열매', 24 * H, 150, 250, ['..m..', '.mhm.', 'mhjhm', '.mhm.', '..m..'], true]
+    ['radish', '무', 30 * M, 5, 12, ['.b.b.', '..b..', '.222.', '.222.', '..2..'], true],
+    ['lettuce', '상추', 45 * M, 6, 16, ['.....', '.gbg.', 'gbgbg', 'bgbgb', '.bgb.'], true],
+    ['carrot', '당근', 1 * H, 8, 20, ['.b.b.', '..b..', '.eee.', '..e..', '..e..'], true],
+    ['turnip', '순무', 1.5 * H, 9, 26, ['.b.b.', '..b..', '.fff.', '.222.', '..2..'], true],
+    ['rice', '벼', 2 * H, 10, 30, ['h.h.h', '.hhh.', '..g..', '.bgb.', '..g..'], true],
+    ['blueberry', '블루베리', 2.5 * H, 13, 36, ['.g.g.', '..g..', '.0.0.', '00000', '.0.0.'], true],
+    ['potato', '감자', 3 * H, 14, 40, ['..b..', '.bgb.', '77.77', '777.7', '.777.'], true],
+    ['eggplant', '가지', 3.5 * H, 16, 45, ['..b..', '.bbb.', '.fff.', '.fff.', '..f..'], true],
+    ['tomato', '토마토', 4 * H, 18, 50, ['..g..', '.111.', '11211', '11111', '.111.'], true],
+    ['pepper', '고추', 4.5 * H, 20, 54, ['..b..', '..1..', '..1..', '.11..', '.1...'], true],
+    ['pumpkin', '호박', 5 * H, 22, 58, ['..g..', '.666.', '66g66', '66666', '.666.'], true],
+    ['corn', '옥수수', 6 * H, 25, 64, ['..g..', '.666.', 'b666b', 'b666b', '.666.'], true],
+    ['cherry', '체리', 7 * H, 30, 74, ['...b.', '..b.b', '.b..b', '11.11', '11.11'], true],
+    ['strawberry', '딸기', 8 * H, 35, 82, ['.ggg.', '11111', '12121', '.111.', '..1..'], true],
+    ['pineapple', '파인애플', 9 * H, 40, 92, ['.b.b.', '..b..', '.666.', '67676', '.666.'], true],
+    ['grape', '포도', 10 * H, 45, 100, ['..g..', '.f.f.', 'fffff', '.fff.', '..f..'], true],
+    ['goldapple', '황금사과', 12 * H, 60, 120, ['..7..', '.jjj.', 'jjhjj', 'jjjjj', '.jjj.'], false],
+    ['peach', '복숭아', 14 * H, 70, 135, ['..b..', '.b...', '.111.', '11211', '.111.'], true],
+    ['dragonfruit', '용과', 16 * H, 80, 150, ['.b.b.', '.111.', '1b1b1', '11111', '.1b1.'], true],
+    ['starmelon', '별빛 수박', 18 * H, 90, 165, ['..h..', '.gqg.', 'gqgqg', 'gqgqg', '.ggg.'], true],
+    ['moonmush', '달빛 버섯', 20 * H, 110, 195, ['.000.', '00200', '00000', '..2..', '.222.'], true],
+    ['worldfruit', '세계수 열매', 24 * H, 150, 240, ['..m..', '.mhm.', 'mhjhm', '.mhm.', '..m..'], true]
   ];
+  // 귀한 씨앗은 하루에 살 수 있는 수가 정해져 있어요
+  const SEED_LIMIT = { worldfruit: 2, moonmush: 2, starmelon: 3, dragonfruit: 3, peach: 3, goldapple: 3 };
+  // 작물 등급: 무·당근 일반 / 벼·블루베리·감자 고급 / 토마토·호박·옥수수 희귀 / 딸기·포도 영웅 / 황금사과·별빛 수박 전설 / 세계수 열매 신화
+  const CTIER = { radish: 0, lettuce: 0, carrot: 0, turnip: 1, rice: 1, blueberry: 1, potato: 1, eggplant: 2, tomato: 2, pepper: 2, pumpkin: 2, corn: 2, cherry: 3, strawberry: 3, pineapple: 3, grape: 3, goldapple: 4, peach: 4, dragonfruit: 4, starmelon: 4, moonmush: 5, worldfruit: 5 };
+  root.EB_CTIER = CTIER;
   const STAGES = [['.....', '.....', '..b..', '.777.'], ['.....', '.....', '.b.b.', '..b..'], ['.....', 'b.b.b', '.bgb.', '..g..']];
   const GOLD_CHANCE = 0.07, PLOT_MAX = 8, PLOT_BASE = 40, PLOT_GROW = 1.6;
   const plotPrice = (n) => Math.round(PLOT_BASE * Math.pow(PLOT_GROW, n));
@@ -52,16 +68,29 @@
 
     function plant(id, k) {
       const c = crop(k); if (!c) return;
+      const lim = SEED_LIMIT[k], day = dayIdx(); if (!st.seedDay || st.seedDay.d !== day) st.seedDay = { d: day, n: {} };
+      if (lim && (st.seedDay.n[k] || 0) >= lim) { api.toast(c[1] + ' 씨앗은 하루 ' + lim + '개까지예요. 내일 다시 살 수 있어요', 2200); return; }
       if (!api.spendHearts(c[3])) { api.toast('씨앗값 하트가 ' + c[3] + '개 필요해요', 1600); return; }
-      tick(); st.plots[id] = { c: k, prog: 0, last: Date.now(), gold: false }; save();
+      if (lim) st.seedDay.n[k] = (st.seedDay.n[k] || 0) + 1;
+      tick(); const prevC = st.plots[id] && (st.plots[id].c || st.plots[id].lastC);
+      st.plots[id] = { c: k, prog: 0, last: Date.now(), gold: false, rot: !!(prevC && prevC !== k) }; save();
+      if (st.plots[id].rot) api.toast('돌려짓기 보너스! 좋은 등급이 더 잘 나와요', 1800);
       if (!wet()) api.toast('씨앗을 심었어요. 물을 줘야 자라요!', 2000); else api.toast(c[1] + ' 씨앗을 심었어요', 1400);
       picking = null; render(); overlay();
     }
+    // 등급: ⭐ 보통 1배, ⭐⭐ 좋음 1.3배, ⭐⭐⭐ 최상 1.7배 (물 준 텃밭이면 좋은 등급이 더 잘 나와요)
+    const QM = { 1: 1, 2: 1.3, 3: 1.7 };
+    const qList = (key) => { st.q = st.q || {}; const L = (st.q[key] || []).slice(0, st.inv[key] || 0); while (L.length < (st.inv[key] || 0)) L.push(1); return L; };
+    const addQ = (key, qs) => { st.q = st.q || {}; const L = st.q[key] || (st.q[key] = []); qs.forEach((q) => L.push(q)); L.sort((a, b) => b - a); };
+    const dropQ = (key, n, best) => { st.q = st.q || {}; const L = st.q[key]; if (!L) return; if (best) L.splice(0, n); else L.splice(Math.max(0, L.length - n), n); if (!L.length) delete st.q[key]; };
+    const invValue = (key, n) => { const g = key.startsWith('g:'), k = g ? key.slice(2) : key, p = sellPrice(k, g); return qList(key).slice(0, n == null ? undefined : n).reduce((a, q) => a + Math.round(p * QM[q]), 0); };
+    const qText = (key) => { const L = qList(key), c3 = L.filter((q) => q === 3).length, c2 = L.filter((q) => q === 2).length; return (c3 ? ' ⭐⭐⭐' + c3 : '') + (c2 ? ' ⭐⭐' + c2 : ''); };
     function harvest(id) {
       tick(); const p = plot(id); if (!ready(p)) return;
       const c = crop(p.c), gold = c[6] && Math.random() < GOLD_CHANCE, key = (gold ? 'g:' : '') + c[0];
-      st.inv[key] = (st.inv[key] || 0) + 1; st.plots[id] = { c: null, prog: 0, last: Date.now(), gold: false }; save();
-      api.bubble(me, gold ? '황금 ' + c[1] + '!!' : c[1] + ' 수확!', 2200);
+      const rq = Math.random() - (p.rot ? 0.15 : 0), wetNow = wet(), q = rq < (wetNow ? 0.2 : 0.1) ? 3 : rq < (wetNow ? 0.6 : 0.4) ? 2 : 1;
+      st.inv[key] = (st.inv[key] || 0) + 1; addQ(key, [q]); st.plots[id] = { c: null, prog: 0, last: Date.now(), gold: false, lastC: c[0] }; save();
+      api.bubble(me, (gold ? '황금 ' + c[1] + '!!' : c[1] + ' 수확!') + ' ' + '⭐'.repeat(q), 2200);
       if (me.walker) me.walker.start('cheer', 1.2);
       if (gold) { api.heartsBurst(me, 16); api.sfx('win'); sysLog('황금 ' + c[1] + '을(를) 수확했어요! 값이 두 배예요', true); api.emit({ t: 'goldcrop', k: c[0] }); }
       else api.sfx('pop');
@@ -76,7 +105,7 @@
     }
     function sell(key, n) {
       const have = (st.inv[key] || 0) - (api.listedOf ? api.listedOf('c:' + key) : 0); n = Math.min(n, have); if (n <= 0) { api.toast('팔 수 있는 게 없어요 (장터에 올린 건 빼고)', 1800); return; }
-      const gold = key.startsWith('g:'), k = gold ? key.slice(2) : key, got = sellPrice(k, gold) * n;
+      const gold = key.startsWith('g:'), k = gold ? key.slice(2) : key, got = invValue(key, n); dropQ(key, n, true);
       st.inv[key] = have - n; if (!st.inv[key]) delete st.inv[key]; save();
       api.addHearts(got, (gold ? '황금 ' : '') + crop(k)[1] + ' ' + n + '개 판매'); api.sfx('pop'); render();
     }
@@ -112,15 +141,15 @@
           return '<div class="plotc' + (ready(p) ? ' ready' : '') + '"><div class="pv">' + (p.c ? cropSvg(p, 5) : '<span class="soil"></span>') + '</div>' +
             (c ? '<b>' + c[1] + '</b><span class="pbar"><i style="width:' + Math.round(r * 100) + '%"></i></span><span class="sub">' + (ready(p) ? '수확할 수 있어요' : wet() ? dur((c[2] - p.prog) / speed()) : '물을 기다려요') + '</span>' + (ready(p) ? '<button type="button" class="btn sm primary" data-hv="' + esc(id) + '">수확하기</button>' : '')
               : '<b>빈 밭 ' + (n + 1) + '</b><span class="sub">무엇을 심을까요?</span><button type="button" class="btn sm" data-pick="' + esc(id) + '">씨앗 심기</button>') + '</div>'; }).join('') + '</div>';
-        if (picking) h += '<div class="seeds">' + CROPS.map((c) => '<button type="button" class="seedb" data-seed="' + c[0] + '"><span class="ic">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span class="nm3">' + c[1] + '</span><span class="sub">' + dur(c[2]).replace(' 남음', '') + ' · 씨앗 ' + c[3] + '♥</span><span class="sub">팔면 약 ' + sellPrice(c[0]) + '♥</span></button>').join('') + '</div>';
+        if (picking) h += '<div class="seeds">' + CROPS.map((c) => '<button type="button" class="seedb" data-seed="' + c[0] + '"><span class="ic">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span class="nm3">' + S().TIERS_INFO.badge(CTIER[c[0]], true) + c[1] + '</span><span class="sub">' + dur(c[2]).replace(' 남음', '') + ' · 씨앗 ' + c[3] + '♥' + (SEED_LIMIT[c[0]] ? ' · 오늘 ' + Math.max(0, SEED_LIMIT[c[0]] - ((st.seedDay && st.seedDay.d === dayIdx() && st.seedDay.n[c[0]]) || 0)) + '개 남음' : '') + '</span><span class="sub">팔면 약 ' + sellPrice(c[0]) + '♥ · 시간당 +' + Math.round((sellPrice(c[0]) - c[3]) / (c[2] / H) * 10) / 10 + '</span></button>').join('') + '</div>';
         h += '<div class="farmfoot">' + (rd > 1 ? '<button type="button" class="btn sm primary" data-hall>다 수확하기 (' + rd + ')</button>' : '') + (ids.length < PLOT_MAX ? '<button type="button" class="btn sm" data-buyplot>텃밭 한 칸 늘리기 · ' + next + '♥</button>' : '') + '</div>';
         h += '<p class="hint">텃밭은 늘릴수록 비싸져요. 수확할 때 ' + Math.round(GOLD_CHANCE * 100) + '% 확률로 값이 두 배인 황금 작물이 나와요 (황금사과 빼고). 친구가 프로필에서 대신 물을 줄 수도 있어요.</p></section>';
       } else if (view === 'barn') {
         const keys = Object.keys(st.inv).sort((a, b) => sellPrice(b.replace('g:', ''), b.startsWith('g:')) - sellPrice(a.replace('g:', ''), a.startsWith('g:')));
-        const total = keys.reduce((a, k) => a + sellPrice(k.replace('g:', ''), k.startsWith('g:')) * st.inv[k], 0);
+        const total = keys.reduce((a, k) => a + invValue(k), 0);
         h += '<section class="card"><header class="ch"><b>창고</b><span class="sub">전부 팔면 ' + total.toLocaleString() + '하트</span></header>';
         h += keys.length ? '<ul class="lst">' + keys.map((key) => { const g = key.startsWith('g:'), k = g ? key.slice(2) : key, c = crop(k), ch = change(k);
-          return '<li class="' + (g ? 'goldrow' : '') + '"><span class="ic' + (g ? ' gold' : '') + '">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + (g ? '황금 ' : '') + c[1] + ' ×' + st.inv[key] + '</span><b>' + sellPrice(k, g) + '♥ <em class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲' : '▼') + Math.abs(ch) + '%</em></b><button type="button" class="btn sm" data-sell="' + key + '">1개</button><button type="button" class="btn sm ghost" data-sellall="' + key + '">전부</button><button type="button" class="btn sm ghost" data-list="' + key + '">장터</button></li>'; }).join('') + '</ul>' : '<p class="empty">수확한 작물이 여기 모여요.</p>';
+          return '<li class="' + (g ? 'goldrow' : '') + '"><span class="ic' + (g ? ' gold' : '') + '">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + S().TIERS_INFO.badge(CTIER[k], true) + (g ? '황금 ' : '') + c[1] + ' ×' + st.inv[key] + '<span class="sub">' + qText(key) + '</span></span><b>' + invValue(key, 1) + '♥ <em class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲' : '▼') + Math.abs(ch) + '%</em></b><button type="button" class="btn sm" data-sell="' + key + '">1개</button><button type="button" class="btn sm ghost" data-sellall="' + key + '">전부</button><button type="button" class="btn sm ghost" data-list="' + key + '">장터</button></li>'; }).join('') + '</ul>' : '<p class="empty">수확한 작물이 여기 모여요.</p>';
         h += '<p class="hint">작물 시세도 매일 ±10% 안에서 바뀌어요.</p></section>';
       } else {
         h += '<section class="card"><header class="ch"><b>작물 도감</b><span class="sub">비쌀수록 오래 걸려요</span></header><ul class="lst">' + CROPS.slice().reverse().map((c, r) => '<li><span class="ic">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + (r < 3 ? '<i class="crank">' + (r + 1) + '</i>' : '') + c[1] + '<br><span class="sub">' + dur(c[2]).replace(' 남음', '') + ' · 씨앗 ' + c[3] + '♥</span></span><b>' + sellPrice(c[0]) + '♥' + (c[6] ? '<br><span class="sub gold">황금 ' + sellPrice(c[0], true) + '♥</span>' : '') + '</b></li>').join('') + '</ul></section>';
@@ -166,14 +195,17 @@
     const api2 = {
       cropOk: (key) => !!ck(key),
       cropName: (key) => { const x = ck(key); return x ? (x.g ? '황금 ' : '') + x.c[1] : '?'; },
+      // 순무 마을 밭에 보여줄 내 텃밭 작물 그림 (자라는 단계 그대로)
+      cropTable: root.EB_CROPTABLE = () => CROPS.map((c) => ({ k: c[0], name: c[1], h: c[2] / H, seed: c[3], price: sellPrice(c[0]), tier: CTIER[c[0]], limit: SEED_LIMIT[c[0]] || 0 })),
+      villageRows: () => { try { tick(); return plotIds().map((id) => { const p = plot(id), sg = stage(p); return sg < 0 ? null : (sg === 3 ? crop(p.c)[5] : STAGES[sg]); }).filter(Boolean); } catch (e) { return []; } },
       cropSvg: (key, px) => { const x = ck(key); return x ? '<span class="' + (x.g ? 'ic gold' : '') + '">' + S().sprite(x.c[5], S().FURNI_PAL, px || 2) + '</span>' : ''; },
       have: (key) => st.inv[key] || 0,
-      take: (key, n) => { st.inv[key] = (st.inv[key] || 0) - n; if (st.inv[key] <= 0) delete st.inv[key]; save(); render(); },
+      take: (key, n) => { dropQ(key, n, false); st.inv[key] = (st.inv[key] || 0) - n; if (st.inv[key] <= 0) delete st.inv[key]; save(); render(); },
       give: (key, n) => { if (!ck(key)) return; st.inv[key] = (st.inv[key] || 0) + n; save(); render(); },
       price: (key) => { const x = ck(key); return x ? sellPrice(x.k, x.g) : 0; }
     };
     // 1.16 홈 화면용: 상태 한눈에 + 한 번에 처리하기
-    function status() { tick(); const ids = plotIds(); return { plots: ids.length, ready: ids.filter((id) => ready(plot(id))).length, wet: wet(), growing: ids.filter((id) => plot(id).c && !ready(plot(id))).length, inv: Object.values(st.inv).reduce((a, b) => a + b, 0), invValue: Object.keys(st.inv).reduce((a, k) => a + sellPrice(k.startsWith('g:') ? k.slice(2) : k, k.startsWith('g:')) * st.inv[k], 0) }; }
+    function status() { tick(); const ids = plotIds(); return { plots: ids.length, ready: ids.filter((id) => ready(plot(id))).length, wet: wet(), growing: ids.filter((id) => plot(id).c && !ready(plot(id))).length, inv: Object.values(st.inv).reduce((a, b) => a + b, 0), invValue: Object.keys(st.inv).reduce((a, k) => a + invValue(k), 0) }; }
     function sellAllCrops() { Object.keys(st.inv).forEach((k) => sell(k, st.inv[k])); }
     return { ...api2, status, waterNow: () => water(), harvestAll, sellAllCrops, render, overlay, onEvent, waterFriend, onTab: (n) => { if (n === 'market') render(); }, readyCount: () => plotIds().filter((id) => ready(plot(id))).length };
   }

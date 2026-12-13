@@ -51,7 +51,7 @@
     let myAura = String(load('eb_aura', '') || ''), aurasOwned = load('eb_auras', []) || [];
     const tierOf = (accList, aura) => {
       let t = -1;
-      String(accList || '').split(',').forEach((k) => { const a = S().ACC[k]; if (a && a.tier != null) t = Math.max(t, a.tier); });
+      String(accList || '').split(',').forEach((k) => { const a = S().ACC[k.split('!')[0]]; if (a && a.tier != null) t = Math.max(t, a.tier); });
       if (S().AURAS[aura]) t = Math.max(t, S().AURAS[aura].tier);
       return t;
     };

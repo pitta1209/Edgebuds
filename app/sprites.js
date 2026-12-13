@@ -405,8 +405,10 @@
   function frames(k, px, acc, skin) {
     if (!(k === 'sunmu' || k === 'sunmu_baby') || !SKINS[skin]) skin = '';
     if (!A[k] && k !== 'sunmu' && k !== 'sunmu_baby') k = 'deer';
-    const list = String(acc || '').split(',').filter((a) => ACC[a]);
-    const key = k + '@' + px + '@' + list.join(',') + '@' + skin;
+    // 'crown!blue' 처럼 ! 뒤는 염색 색이에요
+    const list0 = String(acc || '').split(',').map((a) => a.split('!')).filter(([a]) => ACC[a]);
+    const list = list0.map(([a]) => a), dyes = Object.fromEntries(list0.filter(([, d]) => d).map(([a, d]) => [a, d]));
+    const key = k + '@' + px + '@' + list0.map((x) => x.join('!')).join(',') + '@' + skin;
     if (cache[key]) return cache[key];
     const isS = k === 'sunmu', isB = k === 'sunmu_baby';
     const fawnB = (isS || isB) && skin && SKINS[skin].body === 'fawn';
@@ -443,11 +445,37 @@
         rows[y] = r.join('');
       });
     };
-    const decorate = (b, mode) => {
+    const stampUnder = (rows, art, x0, y0) => {
+      art.forEach((line, dy) => {
+        const y = y0 + dy; if (y < 0 || y >= rows.length) return;
+        let r = rows[y].split('');
+        for (let i = 0; i < line.length; i++) { const x = x0 + i; if (line[i] !== '.' && x >= 0 && x < r.length && r[x] === '.') r[x] = line[i]; }
+        rows[y] = r.join('');
+      });
+    };
+    const dyePal = {};
+    const artOf = (a) => { const A0 = ACC[a]; if (!A0 || !A0.rows) return null; if (!dyes[a]) return A0; const d = dyeArt(A0.rows, dyes[a]); Object.assign(dyePal, d.pal); return Object.assign({}, A0, { rows: d.rows }); };
+    const decorate = (b, mode, p) => {
       let rows = b.rows.slice();
-      const W = rows[0].length, cx = W / 2;
+      let W = rows[0].length, cx = W / 2;
       if (mode === 'study') stamp(rows, DESK.map((l) => l.slice(0, W)), Math.floor((W - 16) / 2), rows.length - DESK.length);
-      const arts = list.map((a) => ACC[a]).concat(skin ? [SKINS[skin].hat].concat(SKINS[skin].extra || []) : []);
+      const all = list.map(artOf).filter(Boolean);
+      const pet = all.find((A0) => A0.at === 'pet'), backs = all.filter((A0) => A0.at === 'back');
+      const arts = all.filter((A0) => A0.at !== 'pet' && A0.at !== 'back').concat(skin ? [SKINS[skin].hat].concat(SKINS[skin].extra || []) : []);
+      if (!arts.length && !pet && !backs.length) return rows;
+      // 등에 메는 것: 몸이 그려진 칸은 건드리지 않고 뒤에만
+      backs.forEach((A0) => {
+        const w = A0.rows[0].length, hw = Math.ceil(w / 2), y0 = an.top + (A0.wing ? 3 : 4) + b.off;
+        const PADX = hw + 2; rows = rows.map((r) => '.'.repeat(PADX) + r + '.'.repeat(PADX)); W = rows[0].length; cx = W / 2;
+        const ref = rows[Math.min(rows.length - 1, y0 + 3)] || ''; let L = ref.search(/[^.]/), R = ref.length - 1 - ref.split('').reverse().join('').search(/[^.]/);
+        if (L < 0) { L = Math.round(cx - 4); R = Math.round(cx + 4); }
+        if (A0.wing) {
+          const left = A0.rows.map((r) => r.slice(0, hw)), right = A0.rows.map((r) => r.slice(w - hw));
+          stampUnder(rows, left, L - hw + 2, y0); stampUnder(rows, right, R - 1, y0);
+        } else stampUnder(rows, A0.rows, L - w + 3, y0);
+      });
+      // 펫: 양옆을 넓혀 왼쪽 발치에 (걸을 땐 깡총)
+      if (pet) { const pw = pet.rows[0].length + 1; rows = rows.map((r) => '.'.repeat(pw) + r + '.'.repeat(pw)); W = rows[0].length; cx = W / 2; const hop = mode === 'walk' && (p === 1 || p === 3) ? -1 : 0; stamp(rows, pet.rows, 0, rows.length - pet.rows.length + hop); }
       if (!arts.length) return rows;
       const blank = '.'.repeat(W);
       rows = Array(PAD).fill(blank).concat(rows);
@@ -467,7 +495,7 @@
       });
       return rows;
     };
-    const mk = (mode, p, closed, angry) => { const b = base(mode, p, closed, angry); return sprite(decorate(b, mode), Object.assign({}, b.pal, skin ? SKINS[skin].pal : {}, ACC_PAL, SKIN_PAL), spx); };
+    const mk = (mode, p, closed, angry) => { const b = base(mode, p, closed, angry); const r = decorate(b, mode, p); return sprite(r, Object.assign({}, b.pal, skin ? SKINS[skin].pal : {}, ACC_PAL, SKIN_PAL, dyePal), spx); };
     const plain = base('idle', 1);
     const ink = {}; plain.rows.join('').split('').forEach((ch) => { ink[ch] = '#2b2622'; });
     const f = {
@@ -661,7 +689,7 @@
   };
   // 땅과 배경 테마
   const GROUNDS = { none: ['없음', 0], grass: ['잔디', 10], snow: ['눈밭', 10], sand: ['모래사장', 10], wood: ['나무 마루', 15], flower: ['꽃길', 20], brick: ['벽돌 길', 15], gold: ['황금 길 (전설)', 150], moss: ['빛나는 이끼 (신화)', 400], stones: ['징검돌 잔디', 30], neon: ['네온 거리', 120], yard: ['한옥 마당', 120], moon: ['달 표면', 120], seabed: ['바다 모래', 120], candy: ['초코 시럽 길', 120], starlit: ['별빛 길', 200], fairy: ['동화 돌길', 250] };
-  const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], cyber: ['네온 도시', 400], hanok: ['한옥 마을', 400], space: ['우주 정거장', 450], ocean: ['바닷속 산호초', 450], candy: ['캔디랜드', 400], kingdom: ['황금 왕국 (전설)', 1500], fairy: ['동화 왕국 (전설)', 2000], worldtree: ['세계수의 숲 (신화)', 3000], dragon: ['용의 성역 (신화)', 3500], winter: ['포근한 겨울 숲 (전설)', 2500], xmas: ['크리스마스 마을 (12월 한정)', 600] };
+  const BACKDROPS = { none: ['없음', 0], hills: ['언덕', 15], city: ['도시', 20], forest: ['숲', 20], sea: ['바다', 20], sky: ['밤하늘 별', 25], cyber: ['네온 도시', 400], hanok: ['한옥 마을', 400], space: ['우주 정거장', 450], ocean: ['바닷속 산호초', 450], candy: ['캔디랜드', 400], kingdom: ['황금 왕국 (전설)', 1500], fairy: ['동화 왕국 (전설)', 2000], worldtree: ['세계수의 숲 (신화)', 3000], dragon: ['용의 성역 (신화)', 3500], winter: ['포근한 겨울 숲 (전설)', 2500], village: ['순무 마을 (신화)', 10000], xmas: ['크리스마스 마을 (12월 한정)', 600] };
   const FURNI_CATS = { farm: '텃밭', nature: '자연', home: '집과 생활', play: '놀이', season: '이번 달 한정', legend: '전설 · 황금 왕국', myth: '신화 · 세계수의 숲', box: '상자에서 나온 것', cyber: '사이버펑크', hanok: '한옥 마을', space: '우주', ocean: '바닷속', candy: '캔디랜드', fairy: '동화 왕국', wall: '벽 장식', sky: '하늘 장식', custom: '내가 만든 것' };
   const CAKE = norm(['...1....', '...2....', '55555555', '88888888', '55555555', '88888888']);
   const GIFT = norm(['..6..6..', '...66...', '11166111', '11166111', '66666666', '11166111', '11166111']);
@@ -730,5 +758,139 @@
   // 잠자리채와 잠자리 (세계수의 숲 특별 동작)
   const NET = sprite(['...ooo..', '..owwwo.', '.owwwwwo', '.owwwwwo', '..owwwo.', '...ooo..', '....d...', '.....d..', '......d.', '.......d'], { o: '#5a3a24', w: 'rgba(255,255,255,.55)', d: '#8b5a2b' }, 3);
   const DFLY = '<div class="dw">' + sprite(['.bb.bb..', 'bbbbbb..', '........'], { b: 'rgba(200,245,255,.9)' }, 3) + '</div><div class="db">' + sprite(['........', '........', 'kggggggy'], { g: '#3fb8a0', y: '#2a7a6a', k: '#1a3a3a' }, 3) + '</div>';
-  root.EB_SPRITES = { NET, DFLY, TIERS, AURAS, SETS, SKINS, FISH_SHAPES, fishSprite, FURNI_PAL, GROUNDS, BACKDROPS, FURNI_CATS, ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
+  // ===== 1.19 새 치장템: 등 · 펫 · 발자국 · 이름표 · 말풍선 + 모자·손 몇 가지 =====
+  Object.assign(ACC_PAL, { 'ㄱ': '#a855f7', 'ㄴ': '#d8b4fe', 'ㄷ': '#f97316', 'ㄹ': '#5a3a24', 'ㅁ': '#c4c8d0', 'ㅂ': '#4b5563', 'ㅅ': '#fbcfe8', 'ㅇ': '#bae6fd', 'ㅈ': '#86efac', 'ㅊ': '#1f2937', 'ㅋ': '#d4a017', 'ㅌ': '#b91c1c', 'ㅍ': '#2dd4bf', 'ㅎ': '#fde68a' });
+  const NEWACC = {
+    // 등 (몸 뒤에 그려져요)
+    backpack: ['배낭', 'back', 0, 50, ['..777..', '.77777.', '.7ㄹㄹ7.', '.77777.', '.77777.']],
+    turtle: ['거북 등껍질', 'back', 1, 150, ['..444..', '.4ㅈ4ㅈ4.', '4ㅈ444ㅈ4', '44ㅈ4ㅈ44', '.44444.']],
+    flowerbasket: ['꽃 바구니 등짐', 'back', 1, 180, ['.5.6.1.', '5464545', '.77777.', '.7ㄹ7ㄹ7.', '..777..']],
+    bfly: ['나비 날개', 'back', 1, 160, ['55.........55', '555.......555', '5655.....5565', '.555.....555.', '..55.....55..']],
+    angelw: ['천사 날개', 'back', 2, 500, ['22.........22', '222.......222', '2ㅇ22.....22ㅇ2', '.222.....222.', '..22.....22..']],
+    batw: ['박쥐 날개', 'back', 2, 450, ['ㅊ...........ㅊ', 'ㅊㅊ.........ㅊㅊ', 'ㅊㄱㅊ.......ㅊㄱㅊ', '.ㅊㅊㅊ.....ㅊㅊㅊ.', '..ㅊ.ㅊ...ㅊ.ㅊ..']],
+    fairyw: ['요정 날개', 'back', 3, 1400, ['ㅇㅇ.........ㅇㅇ', 'ㅇ9ㅇ.......ㅇ9ㅇ', 'ㅇ99ㅇ.....ㅇ99ㅇ', '.ㅅㅇㅇ.....ㅇㅇㅅ.', '..ㅅㅅ.....ㅅㅅ..', '...ㅅ.....ㅅ...']],
+    dragonw: ['용 날개', 'back', 4, 4000, ['ㅌ.............ㅌ', 'ㅌㅌ...........ㅌㅌ', 'ㅌ1ㅌ.........ㅌ1ㅌ', 'ㅌ11ㅌ.......ㅌ11ㅌ', '.ㅌ11ㅌ.....ㅌ11ㅌ.', '..ㅌㅌ.ㅌ...ㅌ.ㅌㅌ..']],
+    rainboww: ['무지개 날개', 'back', 5, 0, ['1.............ㄱ', '1ㄷ...........0ㄱ', '1ㄷ6.........40ㄱ', '.ㄷ64.......640.', '..64.......46..', '...4.......4...'], true],
+    // 펫 (옆에서 같이 걸어요)
+    chick: ['병아리', 'pet', 0, 60, ['.66.', '6366', '6666', '.ㄷ.ㄷ']],
+    kitten: ['아기 고양이', 'pet', 1, 160, ['7...7', '77777', '73737', '77577', '.7.7.']],
+    puppy: ['강아지', 'pet', 1, 180, ['ㄹ...ㄹ', 'ㄹ888ㄹ', '.838.', '.858.', '.8.8.']],
+    bunny: ['아기 토끼', 'pet', 2, 500, ['2..2', '2..2', '2222', '2323', '2552', '.22.']],
+    ghost: ['꼬마 유령', 'pet', 2, 0, ['.222.', '22222', '23232', '22222', '2.2.2'], true],
+    penguin: ['아기 펭귄', 'pet', 3, 1500, ['.ㅊㅊ.', 'ㅊ22ㅊ', 'ㅊ3ㄷ3', 'ㅊ22ㅊ', '.ㄷㄷ.']],
+    babydragon: ['꼬마 용', 'pet', 4, 4500, ['..4.4.', '.4444.', '443444', '.444ㅈ4', '.4.4..']],
+    sprite: ['순무 새싹 정령', 'pet', 5, 11000, ['.4.4.', '..4..', '.ㄱㄱㄱ.', 'ㄱ3ㄱ3ㄱ', '.222.', '..2..']],
+    // 발자국 (걸을 때 남아요): fx 로 그려요
+    tr_paw: ['발도장', 'trail', 0, 50, ['3.3', '.3.', '333']],
+    tr_petal: ['꽃잎 발자국', 'trail', 1, 150, ['.5.', '565', '.5.']],
+    tr_star: ['별 발자국', 'trail', 2, 450, ['.6.', '666', '.6.']],
+    tr_heart: ['하트 발자국', 'trail', 2, 500, ['1.1', '111', '.1.']],
+    tr_rainbow: ['무지개 발자국', 'trail', 3, 1500, ['1ㄷ6', '409', 'ㄱ..']],
+    tr_fire: ['불꽃 발자국', 'trail', 4, 3500, ['.1.', 'ㄷ1ㄷ', '666']],
+    tr_galaxy: ['은하수 발자국', 'trail', 5, 10000, ['ㄱ.6', '.2.', '0.ㄱ']],
+    // 이름표 테두리
+    tg_wood: ['나무 팻말 이름표', 'tag', 0, 40, ['777777', '7ㄹㄹㄹㄹ7', '777777']],
+    tg_ribbon: ['리본 이름표', 'tag', 1, 150, ['5.55.5', '555555', '5.55.5']],
+    tg_flower: ['꽃 이름표', 'tag', 2, 400, ['5.6.1.', '444444', '.1.5.6']],
+    tg_star: ['별빛 이름표', 'tag', 3, 1200, ['6.ㄱ.6.', 'ㄱㄱㄱㄱㄱㄱ', '.6.ㄱ.6']],
+    tg_gold: ['황금 이름표', 'tag', 4, 3000, ['ㅋ6ㅋ6ㅋ6', '6ㅎㅎㅎㅎ6', 'ㅋ6ㅋ6ㅋ6']],
+    tg_rainbow: ['무지개 이름표', 'tag', 5, 9000, ['1ㄷ6409', 'ㄱ....1', '1ㄷ6409']],
+    // 말풍선 스킨
+    bs_cloud: ['구름 말풍선', 'bubble', 0, 50, ['.222.', '22222', '.2.2.']],
+    bs_heart: ['분홍 하트 말풍선', 'bubble', 1, 180, ['ㅅ5ㅅ5ㅅ', 'ㅅㅅ5ㅅㅅ', '.ㅅㅅㅅ.']],
+    bs_letter: ['편지지 말풍선', 'bubble', 2, 500, ['88888', '8ㄹㄹㄹ8', '88888']],
+    bs_neon: ['네온 말풍선', 'bubble', 3, 1600, ['ㅍㅍㅍㅍㅍ', 'ㅍㅊㅊㅊㅍ', 'ㅍㅍㅍㅍㅍ']],
+    bs_scroll: ['두루마리 말풍선', 'bubble', 4, 3500, ['ㄹ888ㄹ', '.8ㄹ8.', 'ㄹ888ㄹ']],
+    bs_galaxy: ['별하늘 말풍선', 'bubble', 5, 9500, ['ㄱ6ㄱ0ㄱ', 'ㅊㅊ6ㅊㅊ', 'ㄱ0ㄱ6ㄱ']],
+    // 모자 · 손
+    headphone: ['헤드폰', 'head', 1, 140, ['.ㅊㅊㅊㅊㅊㅊㅊ.', 'ㅊ.......ㅊ', '1.......1', '1.......1']],
+    mushhat: ['버섯 모자', 'head', 1, 170, ['..1111..', '.121121.', '11111111', '...88...']],
+    witchhat: ['마녀 모자', 'head', 2, 550, ['....ㄱ..', '...ㄱㄱ..', '..ㄱㄱㄱ..', '.ㄱ6ㄱㄱㄱ.', 'ㄱㄱㄱㄱㄱㄱㄱㄱ']],
+    balloon: ['풍선', 'hand', 0, 50, ['.11.', '1121', '1111', '.11.', '..3.', '..3.', '..3.']],
+    torch: ['횃불', 'hand', 3, 1300, ['.1.', '1ㄷ1', '.6.', '.7.', '.7.', '.7.']]
+  };
+  // 날개: 왼쪽 반쪽 모양을 색칠해서 좌우로 펼쳐요 (F 깃, M 막, S 그늘)
+  const WSH = {
+    feather: ['F.......', 'FF......', 'FFF.....', 'FFFF.F..', 'FFFFFFFF', '.FFFFFFF', '..SFFFFF', '....SSFF'],
+    membrane: ['F.......', 'FF......', 'FMF.....', 'FMMF..F.', 'FMMMFFMF', '.FMMMMMF', '..F.FMMF', '......FF'],
+    butterfly: ['.FF.....', 'FMMF....', 'FMMMF...', 'FMMMMFF.', '.FFMMMMF', '..FMMMMF', '..FMMMF.', '...FFF..']
+  };
+  const wing = (shape, F, M, S, rowsCol) => { const L = WSH[shape].map((r, y) => r.replace(/F/g, rowsCol ? rowsCol[y % rowsCol.length] : F).replace(/M/g, M || F).replace(/S/g, S || F)); return L.map((r) => r + r.split('').reverse().join('')); };
+  NEWACC.bfly[4] = wing('butterfly', 'ㄱ', '5', null); NEWACC.angelw[4] = wing('feather', '2', null, 'ㅇ'); NEWACC.batw[4] = wing('membrane', 'ㅊ', 'ㄱ', null);
+  NEWACC.fairyw[4] = wing('butterfly', '0', 'ㅇ', null); NEWACC.dragonw[4] = wing('membrane', 'ㅌ', '1', null); NEWACC.rainboww[4] = wing('feather', '1', null, null, ['1', 'ㄷ', '6', '4', '0', 'ㄱ', 'ㄱ', 'ㄱ']);
+  NEWACC.backpack[4] = ['.7777.', '777777', '7ㄹㄹㄹㄹ7', '777777', '7ㅋㅋ77', '777777', '.7777.'];
+  NEWACC.turtle[4] = ['..444..', '.4ㅈ4ㅈ4.', '4ㅈ444ㅈ4', '44ㅈ4ㅈ44', '4ㅈ444ㅈ4', '.44444.', '..444..'];
+  NEWACC.flowerbasket[4] = ['5.6.1.5', '5464545', '4545464', '7777777', '7ㄹ7ㄹ7ㄹ7', '.77777.'];
+  Object.entries(NEWACC).forEach(([k, [label, slot, tier, price, rows, box]]) => {
+    const at = slot === 'head' ? 'top' : slot === 'hand' ? 'hand' : slot;
+    const vis = slot === 'back' || slot === 'pet' || slot === 'head' || slot === 'hand';
+    ACC[k] = Object.assign({ label, slot, at, tier, rows: vis ? rows : null, prev: rows, wing: /날개/.test(label) }, box ? { box: true } : {});
+    if (price) { ACC[k].price = price; ACC_SHOP[k] = [tier, price]; }
+  });
+  const SLOT_NAMES = { head: '모자', side: '머리핀', face: '얼굴', neck: '목', badge: '배지', hand: '손', back: '등', pet: '펫', trail: '발자국', tag: '이름표', bubble: '말풍선' };
+  // 염색: 장신구 색을 원하는 색조로 (명암은 그대로)
+  const DYES = { red: '#e5484d', orange: '#f97316', yellow: '#f5c518', green: '#22a559', mint: '#2dd4bf', sky: '#38bdf8', blue: '#3b5bdb', purple: '#8b5cf6', pink: '#ec4899', brown: '#8b5a2b', black: '#3a3a44', white: '#e8e8f0' };
+  const hsl = (h) => { h = h.replace('#', ''); const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let H = 0, S = 0; if (mx !== mn) { const d = mx - mn; S = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); H = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; H /= 6; } return [H, S, l]; };
+  const rgb = (H, S, L) => { const f = (n) => { const k = (n + H * 12) % 12, a = S * Math.min(L, 1 - L); return Math.round((L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+  const dyeCache = {};
+  function dyeArt(rows, dye) {
+    const key = rows.join('|') + '@' + dye; if (dyeCache[key]) return dyeCache[key];
+    const target = DYES[dye]; if (!target) return { rows, pal: {} };
+    const [th, ts, tl] = hsl(target), pal = {}, map = {};
+    let n = 0;
+    const out = rows.map((r) => r.split('').map((ch) => {
+      if (ch === '.' || ch === '3' || ch === 'ㅊ') return ch;
+      if (!map[ch]) { const src = ACC_PAL[ch] || '#888888', [, s, l] = hsl(src); const nc = String.fromCharCode(0xAC00 + 3000 + Object.keys(dyeCache).length * 16 + n++); map[ch] = nc; const L = dye === 'white' ? Math.min(0.95, 0.55 + l * 0.45) : dye === 'black' ? 0.12 + l * 0.35 : Math.max(0.18, Math.min(0.85, l * 0.75 + tl * 0.25)); pal[nc] = rgb(th, Math.max(ts * 0.85, s * 0.5), L); }
+      return map[ch];
+    }).join(''));
+    return (dyeCache[key] = { rows: out, pal });
+  }
+  // ===== 1.18 가격·등급 재정립 =====
+  // 등급 6단계: 0 일반(회색) · 1 고급(초록) · 2 희귀(파랑) · 3 영웅(보라) · 4 전설(금색) · 5 신화(무지개)
+  // 하루 평균 약 200하트 기준: 일반 몇 시간 / 고급 하루 / 희귀 2~4일 / 영웅 1주 / 전설 2~4주 / 신화 1~2달
+  const stripT = (o) => { if (o && o.label) o.label = o.label.replace(/ \((전설|신화)\)$/, ''); };
+  Object.assign(ACC_SHOP, { ribbon: [0, 20], scarf: [0, 30], candy: [0, 30], glasses: [0, 40], flag: [0, 40], santa: [0, 50],
+    bouquet: [1, 120], crown: [1, 150], flowerpin: [1, 180], wand: [2, 400], sword: [2, 450], halo: [2, 600],
+    aurora: [3, 1200], goldcrown: [3, 1500], flowercrown: [4, 3000], leafcape: [4, 3500], starscepter: [4, 4000],
+    starcrown: [5, 9000], worldbranch: [5, 12000] });
+  Object.entries(ACC_SHOP).forEach(([k, [t, pr]]) => { if (ACC[k]) { ACC[k].tier = t; ACC[k].price = pr; } });
+  Object.assign(ACC.sprout || {}, { tier: 1, limited: '출석' }); Object.assign(ACC.starband || {}, { tier: 3, limited: '출석' }); Object.assign(ACC.rainbow || {}, { tier: 5, limited: '출석' });
+  ['earmuff', 'hanbok', 'choco'].forEach((k) => ACC[k] && Object.assign(ACC[k], { tier: 2, limited: '월 한정' }));
+  if (ACC.medal) Object.assign(ACC.medal, { tier: 3, limited: '공동 목표' });
+  Object.values(ACC).forEach(stripT);
+  const AP = { dust: 40, hearts: 60, ring: 150, leaves: 180, flame: 500, ripple: 500, frost: 500, thunder: 1500, sakura: 1600, golden: 4000, shadow: 4500, galaxy: 12000, worldtree: 15000 };
+  Object.entries(AP).forEach(([k, p]) => { if (AURAS[k]) AURAS[k].price = p; });
+  const SKP = { elf: [2, 900], bee: [2, 900], santa: [2, 800], pirate: [2, 1000], wizard: [3, 1200], hanbok: [3, 1200], knight: [3, 1500], ninja: [3, 1500], astro: [3, 1800], fawn: [4, 5000],
+    angel: [4, 0], cyber: [4, 0], dino: [4, 0], prince: [4, 0], postman: [5, 0], rudolph: [3, 0] };
+  Object.entries(SKP).forEach(([k, [t, p]]) => { if (SKINS[k]) { SKINS[k].tier = t; if (p) SKINS[k].price = p; } });
+  if (SKINS.rudolph) SKINS.rudolph.limited = '이벤트';
+  const GP = { grass: [0, 20], snow: [0, 20], sand: [0, 20], wood: [0, 30], brick: [0, 30], flower: [0, 40], stones: [0, 50],
+    neon: [1, 150], yard: [1, 150], moon: [1, 150], seabed: [1, 150], candy: [1, 150], starlit: [2, 400], fairy: [2, 450], gold: [3, 1000], moss: [4, 3000] };
+  Object.entries(GP).forEach(([k, [t, p]]) => { if (GROUNDS[k]) { GROUNDS[k][1] = p; GROUNDS[k][2] = t; GROUNDS[k][0] = GROUNDS[k][0].replace(/ \((전설|신화)\)$/, ''); } });
+  const BP = { hills: [0, 40], city: [0, 50], forest: [0, 50], sea: [0, 50], sky: [0, 60], cyber: [2, 600], hanok: [2, 600], candy: [2, 600], space: [2, 700], ocean: [2, 700], xmas: [2, 600],
+    kingdom: [4, 3000], fairy: [4, 3500], winter: [4, 4000], worldtree: [5, 8000], dragon: [5, 10000], village: [5, 15000] };
+  Object.entries(BP).forEach(([k, [t, p]]) => { if (BACKDROPS[k]) { BACKDROPS[k][1] = p; BACKDROPS[k][2] = t; BACKDROPS[k][0] = BACKDROPS[k][0].replace(/ \((전설|신화)\)$/, ''); } });
+  if (BACKDROPS.xmas) BACKDROPS.xmas[3] = '12월 한정';
+  // 가구: 기본·테마는 1.5배, 세트 가구는 등급 가격대로
+  const FT = { castle: [4, 2000], fountain: [3, 1500], throne: [3, 1200], starlamp: [3, 900], dragonst: [3, 1800],
+    sapling: [5, 5000], spring: [5, 4000], crystal: [5, 3500], fairylamp: [5, 2500], glowshroom: [5, 2500],
+    fcarriage: [4, 3500], fcastle: [4, 3000], fcarousel: [4, 2500], fwell: [3, 1200], fmusicbox: [2, 600], fstreetlamp: [2, 300] };
+  Object.entries(FURNI).forEach(([k, f]) => {
+    if (FT[k]) { f.tier = FT[k][0]; f.price = FT[k][1]; }
+    else if (f.box) { /* 상자 가구는 원래 등급 그대로 */ }
+    else if (f.cat === 'season') { f.tier = 2; f.limited = '시즌 한정'; }
+    else if (k === 'plot') { f.tier = 0; }
+    else if (['cyber', 'hanok', 'space', 'ocean', 'candy'].includes(f.cat)) { f.price = Math.round(f.price * 1.5 / 10) * 10; f.tier = f.price >= 300 ? 2 : 1; }
+    else if (f.price) { f.price = Math.max(5, Math.round(f.price * 1.5)); f.tier = 0; }
+    f.label = f.label.replace(/ \((전설|신화)\)$/, '');
+  });
+  // 물고기: 희귀도 r1~r5 = 일반~전설, 이름에 (신화)·(전설) 붙은 4종은 새 등급 r6 신화
+  FISH.forEach((f) => { if (/\((신화|전설)\)/.test(f[0])) f[3] = 6; });
+  const TIERS_INFO = {
+    names: TIERS.map((t) => t[0]),
+    tierOfFish: (r) => Math.max(0, Math.min(5, (r || 1) - 1)),
+    badge: (t, small) => (t == null || t < 0 ? '' : '<i class="tb t' + t + (small ? ' sm' : '') + '">' + TIERS[t][0] + '</i>'),
+    lim: (l) => (l ? '<i class="tb lim">' + l + '</i>' : '')
+  };
+  root.EB_SPRITES = { SLOT_NAMES, DYES, dyeArt, TIERS_INFO, NET, DFLY, TIERS, AURAS, SETS, SKINS, FISH_SHAPES, fishSprite, FURNI_PAL, GROUNDS, BACKDROPS, FURNI_CATS, ANIMALS, ITEMS, ITEM_PAL, METEOR, METEOR_PAL, ACC, ACC_PAL, EMO, EMO_PAL, RPS, FURNI, CAKE, GIFT, BUSH, FISH, FISH_ROWS, sprite, compose, frames };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,6 +13,10 @@
     let hearts = +load('eb_hearts', 0) || 0;
     let owned = load('eb_owned', []); if (!Array.isArray(owned)) owned = [];
     let equipped = load('eb_acc', []); if (!Array.isArray(equipped)) equipped = [];
+    let dyed = load('eb_dye', {}) || {};
+    const DYE_COST = 60;
+    const accStr = () => equipped.map((k) => (dyed[k] ? k + '!' + dyed[k] : k)).join(',');
+    let shopSlot = 'all';
     let sign = String(load('eb_sign', '') || '').slice(0, 10);
     let studyEnd = 0, studyMin = 25, focusClean = true, chalOn = false;
     const CHALLENGE = 120, CH_REWARD = 500;
@@ -29,20 +33,45 @@
 
     // ---------- 내 정보 (접속 정보에 같이 실림) ----------
     function syncExtra() {
-      me.extra = Object.assign(me.extra || {}, { acc: equipped.join(','), sign, study: studyEnd > Date.now() ? studyEnd : 0, trip: studyEnd > Date.now() && studyMin >= 90 ? studyEnd : 0 });
+      me.extra = Object.assign(me.extra || {}, { acc: accStr(), sign, study: studyEnd > Date.now() ? studyEnd : 0, trip: studyEnd > Date.now() && studyMin >= 90 ? studyEnd : 0 });
       applyAcc(me);
       renderTag(me);
       api.announce();
     }
     function accFor(rec) {
-      const base = rec.me ? equipped.join(',') : String((rec.extra && rec.extra.acc) || '');
+      const base = rec.me ? accStr() : String((rec.extra && rec.extra.acc) || '');
       const list = base.split(',').filter(Boolean);
       if (weatherOn && weather === 'rain') list.push('umbrella');
       if (weatherOn && weather === 'snow' && !list.includes('scarf')) list.push('scarf');
-      if (document.body.classList.contains('night') && !list.some((k) => S().ACC[k] && S().ACC[k].slot === 'head')) list.push('nightcap');
+      if (document.body.classList.contains('night') && !list.some((k) => S().ACC[k.split('!')[0]] && S().ACC[k.split('!')[0]].slot === 'head')) list.push('nightcap');
       return list.join(',');
     }
-    function applyAcc(rec) { if (rec.walker) rec.walker.setAcc(accFor(rec)); }
+    function applyAcc(rec) {
+      const s = accFor(rec);
+      if (rec.walker) rec.walker.setAcc(s);
+      // 발자국 · 이름표 · 말풍선: 캐릭터 요소에 표시해 두면 CSS 와 발자국 루프가 알아봐요
+      if (rec.el) {
+        const keys = s.split(',').map((x) => x.split('!')[0]);
+        const of = (slot) => keys.find((k) => S().ACC[k] && S().ACC[k].slot === slot) || '';
+        rec.el.dataset.trail = of('trail'); rec.el.dataset.tagf = of('tag'); rec.el.dataset.bubs = of('bubble');
+      }
+    }
+    // 발자국: 걷는 캐릭터 발밑에 작은 그림이 남았다 사라져요
+    const trailPos = new WeakMap();
+    setInterval(() => {
+      if (document.hidden) return;
+      document.querySelectorAll('.pal[data-trail]:not([data-trail=""])').forEach((el) => {
+        const a = S().ACC[el.dataset.trail]; if (!a) return;
+        const body = el.querySelector('.body') || el, r = body.getBoundingClientRect(); if (!r.width) return;
+        const x = r.left + r.width / 2, y = r.bottom - 2, last = trailPos.get(el);
+        trailPos.set(el, x);
+        if (last == null || Math.abs(x - last) < 3) return;
+        const d = document.createElement('div'); d.className = 'trailfx';
+        d.style.left = (x - 6 + (Math.random() - 0.5) * 6) + 'px'; d.style.top = (y - 6) + 'px';
+        d.innerHTML = S().sprite(a.prev, S().ACC_PAL, 2);
+        (fx || document.body).appendChild(d); setTimeout(() => d.remove(), 1700);
+      });
+    }, 160);
 
     // 여행: 배낭 메고 가까운 화면 끝으로 걸어 나갔다가, 반대쪽에서 걸어 들어와요
     function tripOut(rec) {
@@ -302,6 +331,24 @@
       b.setAttribute('aria-pressed', String(!!studyEnd));
     }
 
+    // ---------- 염색 ----------
+    function openDye(k, anchor) {
+      document.querySelectorAll('.dyepop').forEach((x) => x.remove());
+      const a = S().ACC[k]; if (!a || !a.rows) return;
+      const pop = document.createElement('div'); pop.className = 'dyepop';
+      pop.innerHTML = '<b>' + a.label + ' 염색</b><span class="sub">한 번에 ' + DYE_COST + '하트 · 원래 색으로는 무료</span><div class="dyes">' +
+        '<button type="button" data-c="" class="orig" title="원래 색">↺</button>' + Object.entries(S().DYES).map(([n, c]) => '<button type="button" data-c="' + n + '" style="background:' + c + '" title="' + n + '"' + (dyed[k] === n ? ' aria-pressed="true"' : '') + '></button>').join('') + '</div>';
+      pop.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-c]'); if (!b) return;
+        const c = b.dataset.c;
+        if (c) { if (dyed[k] === c) return; if (hearts < DYE_COST) { api.toast('하트가 ' + DYE_COST + '개 필요해요', 1600); return; } hearts -= DYE_COST; store('eb_hearts', hearts); dyed[k] = c; api.sfx && api.sfx('pop'); }
+        else delete dyed[k];
+        store('eb_dye', dyed); pop.remove(); syncExtra(); renderShop();
+      });
+      anchor.closest('.accw').appendChild(pop);
+      setTimeout(() => document.addEventListener('click', function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+    }
+
     // ---------- 꾸미기 상점 ----------
     function renderShop() {
       const box = $('shop'); if (!box) return;
@@ -312,14 +359,22 @@
       const item = (k) => {
         const a = S().ACC[k], has = owned.includes(k), on = equipped.includes(k), t = a.tier == null ? -1 : a.tier;
         const label = has ? (on ? '착용 중' : '착용') : PRICES[k] + '하트';
-        return '<button type="button" data-k="' + k + '" class="' + (on ? 'on' : '') + (has ? '' : ' locked') + (t >= 0 ? ' t' + t : '') + '" aria-pressed="' + on + '">' +
-          '<span class="ic">' + S().sprite(a.rows, S().ACC_PAL, 3) + '</span><span class="nm3">' + a.label.replace(/ \((신화|전설)\)/, '') + '</span><span class="pr">' + label + '</span></button>';
+        const art = a.rows || a.prev, dy = dyed[k] && a.rows ? S().dyeArt(a.rows, dyed[k]) : null;
+        const canDye = has && a.rows && !['trail', 'tag', 'bubble'].includes(a.slot);
+        return '<div class="accw"><button type="button" data-k="' + k + '" class="' + (on ? 'on' : '') + (has ? '' : ' locked') + (t >= 0 ? ' t' + t : '') + '" aria-pressed="' + on + '">' +
+          '<span class="ic">' + (dy ? S().sprite(dy.rows, Object.assign({}, S().ACC_PAL, dy.pal), 3) : S().sprite(art, S().ACC_PAL, 3)) + '</span><span class="nm3">' + S().TIERS_INFO.badge(t, true) + a.label.replace(/ \((신화|전설)\)/, '') + S().TIERS_INFO.lim(a.limited) + '</span><span class="pr">' + label + '</span></button>' +
+          (canDye ? '<button type="button" class="dyeb" data-dye="' + k + '" title="염색하기 (' + DYE_COST + '하트)" aria-label="' + a.label + ' 염색하기"' + (dyed[k] ? ' style="--dc:' + S().DYES[dyed[k]] + '"' : '') + '>🎨</button>' : '') + '</div>';
       };
-      let html = '';
+      const SN = S().SLOT_NAMES, slotOf = (k) => (S().ACC[k].slot === 'side' || S().ACC[k].slot === 'badge' ? (S().ACC[k].slot === 'side' ? 'head' : 'neck') : S().ACC[k].slot);
+      const cnt = (sl) => keys.filter((k) => slotOf(k) === sl).length;
+      let html = '<div class="slotbar" role="tablist">' + [['all', '전체']].concat(['head', 'face', 'neck', 'hand', 'back', 'pet', 'trail', 'tag', 'bubble'].filter((sl) => cnt(sl)).map((sl) => [sl, SN[sl]])).map(([sl, n]) => '<button type="button" data-slot="' + sl + '" aria-selected="' + (shopSlot === sl) + '">' + n + '</button>').join('') + '</div>';
+      if (shopSlot !== 'all') { const ks0 = keys.slice(); keys.length = 0; ks0.filter((k) => slotOf(k) === shopSlot).forEach((k) => keys.push(k)); }
       for (let t = T.length - 1; t >= 0; t--) { const ks = keys.filter((k) => S().ACC[k].tier === t); if (ks.length) html += '<div class="tierh t' + t + '"><b>' + T[t][0] + '</b></div>' + ks.map(item).join(''); }
       const etc = keys.filter((k) => S().ACC[k].tier == null);
       if (etc.length) html += '<div class="tierh"><b>한정 · 보상</b></div>' + etc.map(item).join('');
       box.innerHTML = html;
+      box.querySelectorAll('[data-slot]').forEach((b) => b.addEventListener('click', () => { shopSlot = b.dataset.slot; renderShop(); }));
+      box.querySelectorAll('[data-dye]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openDye(b.dataset.dye, b); }));
       box.querySelectorAll('button[data-k]').forEach((b) => b.addEventListener('click', () => {
         const k = b.dataset.k;
         if (!owned.includes(k)) {

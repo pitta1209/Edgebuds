@@ -257,8 +257,12 @@
     function renderTheme() {
       const t = visiting ? visiting : theme;
       root.EB_BDKEY = t.backdrop;
+      // 순무 마을 옵션 (내 방일 때만 업그레이드 반영)
+      const vo = theme.vopt || {}, own = (k) => !visiting && theme.owned.includes(k);
+      const rows = own('vcrops') && vo.crops !== false && api.farm && api.farm.villageRows ? api.farm.villageRows() : null;
+      root.EB_VOPT = { field: vo.field !== false, crops: rows, home: own('vbell') && !!vo.home, party: own('vparty') && vo.party !== false };
       ground.className = 'ground g-' + t.ground; backdrop.className = 'backdrop b-' + t.backdrop;
-      const key = t.backdrop + '@' + window.innerWidth;
+      const key = t.backdrop + '@' + window.innerWidth + (t.backdrop === 'village' ? JSON.stringify(root.EB_VOPT) : '');
       if (backdrop.dataset.key !== key) { backdrop.dataset.key = key; backdrop.innerHTML = root.EB_SCENE ? root.EB_SCENE(t.backdrop, window.innerWidth) : ''; if (root.EB_CALM) root.EB_CALM(); }
       const gk = t.ground + '@' + window.innerWidth, gs = root.EB_GROUND ? root.EB_GROUND(t.ground, window.innerWidth) : '';
       if (ground.dataset.key !== gk) { ground.dataset.key = gk; ground.innerHTML = gs || ''; }
@@ -349,7 +353,8 @@
       if (Math.random() < 0.25) { api.bubble(me, '놓쳤다…', 1400); return; }
       // 희귀도별로 뽑기: 흔함 50, 보통 26, 드묾 15, 아주 드묾 7, 전설 2. 신화 물고기는 요정의 샘에서만
       const atSpring = !!(lastSpot && lastSpot === 'spring');
-      const W8 = [0, 50, 26, 15, 7, 2];
+      const W8 = [0, 50, 26, 15, 7, 2, 0.6];
+      root.EB_FISHW8 = W8;
       const pool = S().FISH.map((f, i) => [i, f]).filter(([, f]) => !/신화/.test(f[0]) || atSpring);
       const tot = pool.reduce((a, [, f]) => a + W8[f[3]] * (atSpring && /신화/.test(f[0]) ? 4 : 1), 0);
       let pick = Math.random() * tot, i = pool[0][0];
@@ -387,7 +392,7 @@
         const n = countOf(k), spare = Object.keys(furni).filter((id) => typeOf(id) === k && !furni[id].placed).length;
         const canBuy = f.cat !== 'season' || f.season === thisMonth();
         const price = f.cat === 'season' ? f.sp + (sea ? sea.unit : '') : f.cat === 'custom' ? '놓기' : fprice(k) + '하트';
-        return '<button type="button" data-k="' + k + '" class="' + (n ? 'on' : 'locked') + (f.legend ? ' legend' : '') + (f.myth ? ' myth' : '') + '"><span class="ic">' + S().sprite(f.rows, FP(), 2) + '</span><span class="nm3">' + f.label + '</span><span class="pr">' + (spare ? '놓기 (남은 ' + spare + '개)' : canBuy ? (n ? '하나 더 · ' : '') + price : '기간 끝') + '</span>' + (n ? '<i class="cnt">' + n + '</i>' : '') + '</button>';
+        return '<button type="button" data-k="' + k + '" class="' + (n ? 'on' : 'locked') + (f.legend ? ' legend' : '') + (f.myth ? ' myth' : '') + '"><span class="ic">' + S().sprite(f.rows, FP(), 2) + '</span><span class="nm3">' + S().TIERS_INFO.badge(f.tier, true) + f.label + S().TIERS_INFO.lim(f.limited) + '</span><span class="pr">' + (spare ? '놓기 (남은 ' + spare + '개)' : canBuy ? (n ? '하나 더 · ' : '') + price : '기간 끝') + '</span>' + (n ? '<i class="cnt">' + n + '</i>' : '') + '</button>';
       }).join('') : '<p class="sub">이번 달에는 한정 가구가 없어요.</p>';
       box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
         const k = b.dataset.k, f = S().FURNI[k];
@@ -424,12 +429,22 @@
       box.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => putAway(b.dataset.id)));
       const all = $('putAll'); if (all) all.addEventListener('click', () => { Object.values(furni).forEach((f) => { f.placed = false; }); store('eb_furni', furni); renderFloor(); renderFurniShop(); shareRoom(); api.toast('가구를 전부 회수했어요', 1600); });
     }
+    // 마을 종소리 (딩—동)
+    function ringBell() {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)(), now = ac.currentTime;
+        [[659, 0], [523, 0.45]].forEach(([f, d]) => { [1, 2.76, 5.4].forEach((m, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0.0001, now + d); g.gain.exponentialRampToValueAtTime(0.18 / (i + 1), now + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + d + 2.2); o.connect(g).connect(ac.destination); o.start(now + d); o.stop(now + d + 2.3); }); });
+        setTimeout(() => ac.close(), 3500);
+      } catch (e) { /* 무시 */ }
+    }
+    // 내 텃밭이 자라면 마을 밭도 따라 바뀌어요
+    setInterval(() => { if (root.EB_BDKEY === 'village' && theme.owned.includes('vcrops')) renderTheme(); }, 60000);
     function renderThemeShop() {
       const draw = (id, map, key) => {
         const box = $(id); if (!box) return;
         box.innerHTML = Object.entries(map).filter(([k]) => k !== 'xmas' || theme.owned.includes(k + key)).map(([k, [l, price]]) => {
           const has = theme.owned.includes(k + key) || k === 'none', on = theme[key] === k;
-          return '<button type="button" data-k="' + k + '" class="chip' + (on ? ' on' : '') + (/전설/.test(l) ? ' legend' : '') + (/신화/.test(l) ? ' myth' : '') + '" aria-pressed="' + on + '">' + l + (has ? '' : ' · ' + price) + '</button>';
+          return '<button type="button" data-k="' + k + '" class="chip' + (on ? ' on' : '') + (map[k][2] === 4 ? ' legend' : '') + (map[k][2] === 5 ? ' myth' : '') + '" aria-pressed="' + on + '">' + (k !== 'none' ? S().TIERS_INFO.badge(map[k][2] || 0, true) : '') + l + (map[k][3] ? ' ' + S().TIERS_INFO.lim(map[k][3]) : '') + (has ? '' : ' · ' + price) + '</button>';
         }).join('');
         box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
           const k = b.dataset.k, price = map[k][1];
@@ -440,6 +455,40 @@
       };
       draw('groundShop', S().GROUNDS, 'ground');
       draw('backdropShop', S().BACKDROPS, 'backdrop');
+      // 순무 마을 꾸미기·업그레이드
+      const vb = $('villageBox'), vf = $('villageOpts');
+      if (vb && vf) {
+        const has = theme.owned.includes('villagebackdrop');
+        vf.hidden = !has;
+        if (has) {
+          const vo = theme.vopt || (theme.vopt = {});
+          const UP = [['vcrops', '🥕 내 밭 작물이 마을 밭에', 5000, 'crops'], ['vbell', '🔔 마을 종 (울리면 다들 집으로)', 5000, 'home'], ['vparty', '🎆 화려한 파티 (불꽃놀이 · 12마리)', 10000, 'party']];
+          let h = '<button type="button" class="chip' + (vo.field !== false ? ' on' : '') + '" data-v="field">🌾 밭 ' + (vo.field !== false ? '보이기' : '숨기기') + '</button>';
+          UP.forEach(([k, l, price, o]) => {
+            const got = theme.owned.includes(k);
+            if (!got) h += '<button type="button" class="chip myth" data-buy="' + k + '" data-p="' + price + '">' + l + ' · ' + price.toLocaleString() + '</button>';
+            else if (o === 'home') h += '<button type="button" class="chip on" data-v="home">' + (vo.home ? '🔔 종 울리기 (다들 나와요)' : '🔔 종 울리기 (다들 집으로)') + '</button>';
+            else h += '<button type="button" class="chip' + (vo[o] !== false ? ' on' : '') + '" data-v="' + o + '">' + l.split(' (')[0] + (vo[o] !== false ? ' 켜짐' : ' 꺼짐') + '</button>';
+          });
+          vb.innerHTML = h;
+          vb.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
+            const p = +b.dataset.p; if (!api.spendHearts(p)) { api.toast('하트가 ' + p.toLocaleString() + '개 필요해요', 1600); return; }
+            theme.owned.push(b.dataset.buy); store('eb_theme', theme); api.sfx && api.sfx('unlock'); renderTheme(); renderThemeShop();
+          }));
+          vb.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => {
+            const o = b.dataset.v;
+            if (o === 'home') { vo.home = !vo.home; ringBell(); }
+            else vo[o] = vo[o] === false;
+            store('eb_theme', theme); renderTheme(); renderThemeShop();
+          }));
+        }
+      }
+      const bt = $('bgmToggle');
+      if (bt && window.EB_AMB) {
+        const paint = () => { const on = EB_AMB.isOn(); bt.textContent = on ? '🔊 켜짐' : '🔇 꺼짐'; bt.classList.toggle('on', on); bt.setAttribute('aria-pressed', String(on)); const e = $('eAmb'); if (e) e.checked = on; };
+        if (!bt.dataset.wired) { bt.dataset.wired = '1'; bt.addEventListener('click', () => { EB_AMB.set(!EB_AMB.isOn()); paint(); }); }
+        paint();
+      }
     }
     window.addEventListener('resize', () => renderTheme());
     function visitRoom(rec) {

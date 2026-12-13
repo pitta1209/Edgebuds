@@ -1019,6 +1019,8 @@
     takeFish: (i) => !!(market && market.takeFish(i)),
     fishBag: () => (market ? market.bag() : {}),
     fishPrice: (i) => (market ? market.price(i) : 10),
+    // 어항 수입은 1.17.3 가격 인상 전 기준 그대로 (희귀도별 옛 가격 비율)
+    fishIncomePrice: (i) => (market ? market.price(i) : 10) * ({ 1: 0.85, 2: 0.75, 3: 0.5, 4: 0.46, 5: 0.4, 6: 0.25 }[(window.EB_SPRITES.FISH[i] || [])[3]] || 1),
     furniIds: (k) => (extras2 ? extras2.furniIds(k) : []),
     placeFurni: (k) => extras2 && extras2.placeFurni(k),
     studying: () => !!(extras && extras.studying),
@@ -1063,7 +1065,7 @@
   api.casino = window.EB_CASINO.init(api);
   if (window.EB_UI16) api.ui16 = window.EB_UI16.init(api);
   window.EB_DEBUG = { throwAt: (item) => { const o = Array.from(peers.values())[0] || me; animateThrow(o, me, item); }, meteor: () => playMeteor(me, me) };
-  if (window.EB_AMB && $('eAmb')) { $('eAmb').checked = window.EB_AMB.isOn(); $('eAmb').addEventListener('change', (e) => window.EB_AMB.set(e.target.checked)); }
+  if (window.EB_AMB && $('eAmb')) { $('eAmb').checked = window.EB_AMB.isOn(); $('eAmb').addEventListener('change', (e) => { window.EB_AMB.set(e.target.checked); const bt = $('bgmToggle'); if (bt) { bt.textContent = e.target.checked ? '🔊 켜짐' : '🔇 꺼짐'; bt.classList.toggle('on', e.target.checked); bt.setAttribute('aria-pressed', String(e.target.checked)); } }); }
   if (window.EB_BIGDRAGON) {
     api.bigdragon = window.EB_BIGDRAGON.init(api);
     if ($('eDragon')) { $('eDragon').checked = api.bigdragon.isOn(); $('eDragon').addEventListener('change', (e) => { api.bigdragon.setOn(e.target.checked); game.toast(e.target.checked ? '정오·자정에 용이 찾아와요' : '용이 찾아오지 않아요', 1600); }); }

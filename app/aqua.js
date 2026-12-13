@@ -5,7 +5,7 @@
   // 변이: 0 보통, 1 황금(6%), 2 무지개(1%)
   const VAR = ['', '황금', '무지개'], VMUL = [1, 2, 5];
   // 희귀도별 크기 범위(cm)
-  const SIZE = { 1: [8, 25], 2: [20, 55], 3: [30, 90], 4: [60, 180], 5: [80, 220] };
+  const SIZE = { 1: [8, 25], 2: [20, 55], 3: [30, 90], 4: [60, 180], 5: [80, 220], 6: [100, 260] };
   const BIG = /고래|상어|메갈로돈|만타|가오리|아귀|곰치/;
   const DEX_GOALS = [[10, 50], [20, 100], [30, 200], [40, 300], [50, 500]];
   const FEED_COOL = 2 * 3600000, DAY_CAP = 10;
@@ -44,6 +44,7 @@
       const f = roll(i);
       let newRec = false;
       if (!rec[i] || f.sz > rec[i]) { newRec = !!rec[i]; rec[i] = f.sz; store('eb_fishmax', rec); }
+      if (!f.v && api.fishSize) { const r = S().FISH[i][3]; let [lo, hi] = SIZE[r] || SIZE[1]; if (BIG.test(S().FISH[i][0])) { lo *= 3; hi *= 5; } api.fishSize(i, f.sz, (f.sz - lo) / Math.max(1, hi - lo)); }
       if (f.v) { st.pouch.push(f); save(); sysLog((f.v === 2 ? '🌈 ' : '✨ ') + VAR[f.v] + ' ' + nm(i) + '을(를) 낚았어요! (' + f.sz + 'cm)', true); api.heartsBurst(me, f.v === 2 ? 20 : 10); }
       if (newRec) sysLog(nm(i) + ' 최대 크기 새 기록! ' + f.sz + 'cm', true);
       catchCard(f, newRec);
@@ -111,7 +112,7 @@
     }
 
     // ---------- 매일 수입: 3시간 넘게 어항에 있던 물고기마다 그날 값의 50% ----------
-    const income = (f) => Math.max(1, Math.round(priceOf(f) * 0.5));
+    const income = (f) => Math.max(1, Math.round((api.fishIncomePrice ? api.fishIncomePrice(f.i) : (api.fishPrice ? api.fishPrice(f.i) : 10)) * VMUL[f.v || 0] * 0.5));
     function payDaily() {
       const t = today(), now = Date.now(); let sum = 0, n = 0;
       st.tank.forEach((f) => { if (f.pd !== t && now - (f.at || now) >= INCOME_WAIT) { sum += income(f); f.pd = t; n++; } });
