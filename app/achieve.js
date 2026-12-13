@@ -37,6 +37,8 @@
 
   // 성장 경험치: 어떤 기록이 얼마나 쌓이는지
   const XP = { studyMin: 1, msg: 1, games: 3, wins: 5, pet: 1, hug: 2, poke: 1, todo: 2, throw: 0.5, doodle: 2, gift: 3, fish: 2, days: 15, follow: 1, stack: 1, emote: 0.5, nag: 1 };
+  // 1.19.2: 누적 하트 기록이 안 쌓이던 버그 보정 — 지금 가진 하트만큼은 바로 인정
+  try { const h = +JSON.parse(localStorage.getItem('eb_hearts') || '0') || 0; if (!stats.heartsFix) { stats.hearts = Math.max(+stats.hearts || 0, h); stats.heartsFix = 1; } } catch (e) { /* 무시 */ }
   if (stats.xp == null) { let x = 0; Object.keys(XP).forEach((k) => { x += (+stats[k] || 0) * XP[k]; }); stats.xp = Math.round(x); }
   const A = {
     XP, onXp: null,
@@ -75,4 +77,5 @@
   if (stats.lastDay !== today) { stats.lastDay = today; stats.days = (+stats.days || 0) + 1; save(); }
 
   root.EB_ACH = A;
+  save(); setTimeout(() => A.check('hearts'), 4000);   // 보정한 누적 하트로 잠금 바로 확인
 })(typeof window !== 'undefined' ? window : globalThis);

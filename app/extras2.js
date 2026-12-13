@@ -390,9 +390,9 @@
       const list = Object.entries(S().FURNI).filter(([k, f]) => (f.cat || 'home') === shopCat && (f.cat !== 'season' || f.season === thisMonth() || countOf(k)));
       box.innerHTML = list.length ? list.map(([k, f]) => {
         const n = countOf(k), spare = Object.keys(furni).filter((id) => typeOf(id) === k && !furni[id].placed).length;
-        const canBuy = f.cat !== 'season' || f.season === thisMonth();
-        const price = f.cat === 'season' ? f.sp + (sea ? sea.unit : '') : f.cat === 'custom' ? '놓기' : fprice(k) + '하트';
-        return '<button type="button" data-k="' + k + '" class="' + (n ? 'on' : 'locked') + (f.legend ? ' legend' : '') + (f.myth ? ' myth' : '') + '"><span class="ic">' + S().sprite(f.rows, FP(), 2) + '</span><span class="nm3">' + S().TIERS_INFO.badge(f.tier, true) + f.label + S().TIERS_INFO.lim(f.limited) + '</span><span class="pr">' + (spare ? '놓기 (남은 ' + spare + '개)' : canBuy ? (n ? '하나 더 · ' : '') + price : '기간 끝') + '</span>' + (n ? '<i class="cnt">' + n + '</i>' : '') + '</button>';
+        const canBuy = (f.cat !== 'season' || f.season === thisMonth()) && !(f.box && !n);
+        const price = f.box ? '상자에서만' : f.cat === 'season' ? f.sp + (sea ? sea.unit : '') : f.cat === 'custom' ? '놓기' : fprice(k) + '하트';
+        return '<button type="button" data-k="' + k + '" class="' + (n ? 'on' : 'locked') + (f.legend ? ' legend' : '') + (f.myth ? ' myth' : '') + '"><span class="ic">' + S().sprite(f.rows, FP(), 2) + '</span><span class="nm3">' + S().TIERS_INFO.badge(f.tier, true) + f.label + S().TIERS_INFO.lim(f.limited) + '</span><span class="pr">' + (spare ? '놓기 (남은 ' + spare + '개)' : canBuy ? (n ? (f.box ? '' : '하나 더 · ') : '') + (f.box && n ? '다 놓았어요' : price) : f.box ? '상자에서만' : '기간 끝') + '</span>' + (n ? '<i class="cnt">' + n + '</i>' : '') + '</button>';
       }).join('') : '<p class="sub">이번 달에는 한정 가구가 없어요.</p>';
       box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
         const k = b.dataset.k, f = S().FURNI[k];
@@ -403,6 +403,7 @@
         else {
           if (f.cat === 'season' && f.season !== thisMonth()) return;
           if (f.cat === 'season') { if (!sea || !sea.spend(f.sp)) { api.toast((sea ? sea.unit : '시즌 포인트') + '가 ' + f.sp + '개 필요해요. 오늘의 미션으로 모아요', 2400); return; } }
+          else if (f.box) { api.toast(f.label.replace(/ \(상자\)/, '') + '은(는) 상자에서만 나와요. 장터 → 상자에서 열어 보세요', 2200); return; }
           else if (f.grow && countOf(k) >= 8) { api.toast('텃밭은 8칸까지 늘릴 수 있어요', 1800); return; }
           else if (!api.spendHearts(fprice(k))) { api.toast('하트가 ' + fprice(k) + '개 필요해요', 1600); return; }
           furni[newId(k)] = { x: 0.1 + Math.random() * 0.8, placed: true };

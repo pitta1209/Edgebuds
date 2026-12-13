@@ -125,6 +125,7 @@
     function addHearts(n, why) {
       if (!n) return;
       hearts += n; store('eb_hearts', hearts);
+      if (n > 0 && window.EB_ACH) EB_ACH.bump('hearts', n);   // 누적 하트 (돼지 캐릭터 · 주간 기록)
       api.toast('하트 +' + n + (why ? ' · ' + why : ''), 1600);
       renderShop();
     }

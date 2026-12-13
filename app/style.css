@@ -1593,3 +1593,4 @@ input[type=checkbox]:active{scale:.85}
 .pal[data-bubs=bs_neon] .bub{background:#111827;color:#5eead4;box-shadow:0 0 0 2px #2dd4bf,0 0 10px #2dd4bf}
 .pal[data-bubs=bs_scroll] .bub{background:#f6ead0;color:#5a3a24;box-shadow:0 0 0 2px #8a5a38,-6px 0 0 0 #c89a5a,6px 0 0 0 #c89a5a;border-radius:4px}
 .pal[data-bubs=bs_galaxy] .bub{background:radial-gradient(circle at 20% 30%,#fff 0 1px,transparent 2px),radial-gradient(circle at 70% 60%,#fde68a 0 1px,transparent 2px),linear-gradient(135deg,#312e81,#6d28d9);color:#fff;box-shadow:0 0 0 2px #a78bfa,0 0 12px #8b5cf6}
+#vChat[hidden],#vSettings[hidden],#vSetup[hidden],.panel.wide #vChat[hidden]{display:none!important}
