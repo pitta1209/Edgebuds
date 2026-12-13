@@ -139,11 +139,10 @@
       return total;
     }
     function renderWeek() {
-      const box = $('weekBox'); if (!box) return;
+      const box = $('weekRank'); if (!box) return;
       const es = entries(), L = leaders(), total = goalTick();
       const pct = Math.min(100, Math.round(total / GOAL_MIN * 100));
-      box.innerHTML = '<div class="ggoal"><div class="tabhead"><b>그룹 목표: 이번 주 다 같이 공부 10시간</b><span class="sub">' + Math.floor(total / 60) + '시간 ' + (total % 60) + '분</span></div>' +
-        '<span class="bar"><i style="width:' + pct + '%"></i></span><p class="sub">' + (pct >= 100 ? '달성! 모두 우정 메달을 받았어요.' : '채우면 모두에게 한정 소품 "우정 메달"') + '</p></div>' +
+      box.innerHTML = '<header class="ch"><b>이번 주 1등</b><span class="sub">' + (pct >= 100 ? '우정 메달 받음' : '다 같이 10시간이면 우정 메달') + '</span></header>' +
         '<div class="rank">' + CATS.map(([k, label, fmt]) => {
           const top = es.slice().sort((a, b) => (+b.wk[k] || 0) - (+a.wk[k] || 0)).slice(0, 3);
           return '<div class="rk"><b>' + label + '</b><ol>' + top.map((e) => '<li class="' + (e.me ? 'mine' : '') + '">' + (L[k].includes(e.id) ? '<span class="cr">' + S().sprite(S().ACC.crown.rows, S().ACC_PAL, 1) + '</span>' : '') + '<span class="nm4">' + esc(e.name) + '</span><em>' + fmt(+e.wk[k] || 0) + '</em></li>').join('') + '</ol></div>';

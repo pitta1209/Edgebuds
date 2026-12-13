@@ -609,7 +609,7 @@
 
   function showView(v) {
     view = v;
-    Object.entries(views).forEach(([k, el]) => { el.hidden = k !== v; });
+    Object.entries(views).forEach(([k, el]) => { const was = el.hidden; el.hidden = k !== v; if (was && !el.hidden) { el.classList.remove('vswap'); void el.offsetWidth; el.classList.add('vswap'); } });
     if (v === 'setup') { $('sName').value = profile.name || ''; renderPick($('sPick'), pickSetup, $('sPickName')); }
     if (v === 'settings') {
       if (extras) extras.bindSettings();
@@ -651,17 +651,23 @@
     window.EB_PANELPOS = apply;
   })();
   function togglePanel(force) {
+    const was = panelOpen;
     panelOpen = typeof force === 'boolean' ? force : !panelOpen;
-    panel.hidden = !panelOpen;
+    clearTimeout(panel._closeT);
+    if (panelOpen) { panel.classList.remove('closing'); panel.hidden = false; if (!was) { panel.classList.remove('opening'); void panel.offsetWidth; panel.classList.add('opening'); } }
+    else if (was && !panel.hidden) { panel.classList.add('closing'); panel._closeT = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); }, reduceMotion ? 0 : 170); }
+    else panel.hidden = true;
     if (panelOpen) {
       if (window.EB_PANELPOS) requestAnimationFrame(window.EB_PANELPOS);
       if (logDirty) renderLog();
       showView(group ? 'chat' : 'setup');
+      if (group && !was) { try { showTab(load('eb_lasttab', 'home') || 'home'); } catch (e) { /* 시작 직후엔 아직 탭이 준비 안 됐어요 */ } }
       unread = 0; setBadge();
-      eb.focus();
+      if (!eb.unfocus) eb.focus();   // 새 설치 파일은 클릭만으로 동작해서, 창을 열어도 쓰던 앱을 멈추지 않아요
     } else {
       eb.setIgnore(true);
       overUI = false;
+      giveBackFocus(true);
     }
   }
 
@@ -844,9 +850,21 @@
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
     const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes, .mathpick, .lboard, .casino')) || !!(window.EB_DRAGON_HIT && window.EB_DRAGON_HIT(e));
-    if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); }
+    if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); if (!ui) giveBackFocus(); else clearTimeout(gbT); }
   });
-  document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); } });
+  document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); giveBackFocus(); } });
+  // ---------- 쓰던 앱 멈추지 않게: 글을 쓸 때만 키보드를 가져오고, 다 쓰면 돌려줘요 ----------
+  const isTyping = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && a.type !== 'checkbox' && a.type !== 'range'; };
+  let gbT = 0;
+  function giveBackFocus(now) {
+    if (!eb.unfocus) return;
+    clearTimeout(gbT);
+    gbT = setTimeout(() => { if (overUI || draggingAny) return; if (!now && isTyping() && panelOpen) return; if (document.activeElement && document.activeElement.blur && isTyping()) document.activeElement.blur(); eb.unfocus(); }, now ? 0 : 700);
+  }
+  // 글자 입력칸을 누르면 그때 키보드를 가져와요
+  document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('input:not([type=checkbox]):not([type=range]), textarea, [contenteditable="true"]')) eb.focus(); }, true);
+  // 메시지를 보내고 마우스가 창 밖에 있으면 바로 돌려줘요
+  document.addEventListener('focusout', () => { setTimeout(() => { if (!overUI && !isTyping()) giveBackFocus(); }, 50); });
 
   // ---------- 메인 프로세스 이벤트 ----------
   eb.on('idle', (sec) => { const a = sec >= 300; if (a !== autoAway) { autoAway = a; updateMyStatus(); } });
@@ -1043,13 +1061,14 @@
   api.onGameGo = (ids) => api.together.onGameGo(ids);
   api.xmas = window.EB_XMAS.init(api);
   api.casino = window.EB_CASINO.init(api);
+  if (window.EB_UI16) api.ui16 = window.EB_UI16.init(api);
   window.EB_DEBUG = { throwAt: (item) => { const o = Array.from(peers.values())[0] || me; animateThrow(o, me, item); }, meteor: () => playMeteor(me, me) };
   if (window.EB_AMB && $('eAmb')) { $('eAmb').checked = window.EB_AMB.isOn(); $('eAmb').addEventListener('change', (e) => window.EB_AMB.set(e.target.checked)); }
   if (window.EB_BIGDRAGON) {
     api.bigdragon = window.EB_BIGDRAGON.init(api);
     if ($('eDragon')) { $('eDragon').checked = api.bigdragon.isOn(); $('eDragon').addEventListener('change', (e) => { api.bigdragon.setOn(e.target.checked); game.toast(e.target.checked ? '정오·자정에 용이 찾아와요' : '용이 찾아오지 않아요', 1600); }); }
   }
-  api.marketSub = (k) => market && market.openSub(k);
+  api.marketSub = (k) => { if (!market) return; if (k === 'trade' || k === 'box') showTab('shop', k); else { if (curTab !== 'sea') showTab('sea'); market.openSub(k); } };
   api.ui13 = window.EB_UI13.init(api);
   const travel = window.EB_TRAVEL.init(api); api.trip = travel;
   const farm = window.EB_FARM.init(api); api.farm = farm; farm.overlay();
@@ -1060,16 +1079,41 @@
   games2 = window.EB_GAMES2.init(api);
   // 패널 탭
   const tabBtns = Array.from(document.querySelectorAll('.tabs [data-tab]'));
-  function showTab(name) {
+  // 1.16: 탭 5개 (홈·채팅·놀이·농장·바다·꾸미기) — 예전 이름으로 불러도 알아서 맞는 탭으로 가요
+  const TAB_ALIAS = { todo: 'home', market: 'sea', deco: 'shop' };
+  window.EB_TABALIAS = TAB_ALIAS;
+  let curTab = 'home', shopSub = 'char';
+  const DECO_SUBS = ['char', 'room', 'col'];
+  let shopSubPrev = 'char';
+  const scrollMem = {};
+  function showTab(name, sub) {
+    name = TAB_ALIAS[name] || name;
+    if (view === 'settings') showView('chat');
+    if (name === 'shop' && sub) shopSub = sub === 'deco' ? 'char' : sub;
+    if (!DECO_SUBS.includes(shopSub) && shopSub !== 'trade' && shopSub !== 'box') shopSub = 'char';
+    const real = name === 'home' ? 'todo' : name === 'sea' ? 'market' : name === 'shop' ? (DECO_SUBS.includes(shopSub) ? 'deco' : 'market') : name;
+    const prevKey = curTab === 'shop' ? 'shop:' + shopSubPrev : null; shopSubPrev = shopSub;
+    const prevEl = document.querySelector('.tabp:not([hidden])');
+    if (prevEl) scrollMem[prevKey || (prevEl.dataset.tab + (prevEl.dataset.tab === 'market' ? curTab : ''))] = prevEl.scrollTop;
+    const prevTab = curTab, subChanged = name === 'shop' && prevTab === 'shop' && prevKey !== 'shop:' + shopSub; curTab = name; store('eb_lasttab', name);
     tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
-    document.querySelectorAll('.tabp').forEach((p) => { p.hidden = p.dataset.tab !== name; });
-    (name === 'deco' ? ['deco', 'room'] : [name]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); api.together.onTab(n); api.xmas.onTab(n); api.ui13.onTab(n); api.casino.onTab(n); });
-    if (name === 'deco') extras.renderShop();
-    if (name === 'todo') renderFocus();
-    if (name === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }
+    document.querySelectorAll('.tabp').forEach((p) => { p.hidden = p.dataset.tab !== real; });
+    if (real === 'market') market.setGroup(name === 'sea' ? 'sea' : 'shop', name === 'shop' ? shopSub : null);
+    const sb = $('shopBar'); if (sb) { sb.hidden = name !== 'shop'; sb.querySelectorAll('[data-shop]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.shop === shopSub))); }
+    const nowEl = document.querySelector('.tabp:not([hidden])');
+    if (real === 'deco') { const dp = document.querySelector('.tabp[data-tab=deco]'); dp.querySelectorAll(':scope > .subtabs [data-sub]').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.sub === shopSub))); dp.querySelectorAll(':scope > .subp').forEach((p) => { p.hidden = p.dataset.sub !== shopSub; }); }
+    if (nowEl) { const k = name === 'shop' ? 'shop:' + shopSub : real + (real === 'market' ? name : ''); nowEl.scrollTop = scrollMem[k] || 0; }
+    if (api.ui16) { api.ui16.onTab(name, prevTab, nowEl); if (subChanged && api.ui16.soft) { const o = ['char', 'room', 'col', 'trade', 'box']; requestAnimationFrame(() => api.ui16.soft(o.indexOf(shopSub) >= o.indexOf(prevKey.slice(5)) ? 1 : -1)); } }
+    (real === 'deco' ? ['deco', 'room'] : [real]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); api.together.onTab(n); api.xmas.onTab(n); api.ui13.onTab(n); api.casino.onTab(n); });
+    if (real === 'deco') extras.renderShop();
+    if (real === 'todo') renderFocus();
+    if (real === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }
   }
   tabBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-  api.openTab = (n) => { togglePanel(true); showTab(n); };
+  api.openTab = (n, sub) => { togglePanel(true); showTab(n, sub); };
+  api.showTab = showTab; api.curTab = () => curTab;
+  { const sb = $('shopBar'); if (sb) sb.addEventListener('click', (e) => { const b = e.target.closest('[data-shop]'); if (b) showTab('shop', b.dataset.shop); }); }
+  if ($('toFriends')) $('toFriends').addEventListener('click', () => { if (view !== 'chat') showView('chat'); showTab('friends'); });
   document.querySelectorAll('.tabp > .subtabs').forEach((st) => st.addEventListener('click', (e) => {
     const b = e.target.closest('[data-sub]'); if (!b) return;
     st.querySelectorAll('[data-sub]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));

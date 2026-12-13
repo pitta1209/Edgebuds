@@ -99,7 +99,7 @@
       $('boxBtn').addEventListener('click', openBox);
     }
     // 할 일 탭 버튼에 빨간 점 (상자 열 수 있을 때)
-    function updateDot() { const t = document.querySelector('.tabs [data-tab=todo]'); if (t) t.classList.toggle('dot', day.done.length >= 3 && !day.box); }
+    function updateDot() { const t = document.querySelector('.tabs [data-tab=home]'); if (t) t.classList.toggle('dot', day.done.length >= 3 && !day.box); }
 
     setInterval(check, 4000);
     setTimeout(() => { check(); updateDot(); }, 1500);

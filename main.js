@@ -37,6 +37,7 @@ function createWindow() {
     hasShadow: false,
     skipTaskbar: true,
     alwaysOnTop: true,
+    acceptFirstMouse: true,   // 창이 앞에 없어도 첫 클릭이 바로 먹혀요 (쓰던 앱을 멈추지 않아도 돼요)
     backgroundColor: '#00000000',
     title: 'Edgebuds',
     webPreferences: {
@@ -136,6 +137,19 @@ ipcMain.on('mouse', (_e, ignore) => {
   win.setIgnoreMouseEvents(ignore, { forward: true });
 });
 
+// 키보드를 쓰던 앱에 돌려줘요: 맥은 잠깐 숨겼다가 포커스 없이 다시 보여주고, 윈도우는 창 포커스만 내려놔요
+ipcMain.on('unfocus', () => {
+  if (!win || !win.isFocused()) return;
+  if (process.platform === 'darwin') {
+    app.hide();
+    setTimeout(() => {
+      if (!win) return;
+      win.showInactive();
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    }, 30);
+  } else win.blur();
+});
 ipcMain.on('focus', () => {
   if (!win) return;
   if (process.platform === 'darwin') app.focus({ steal: true });

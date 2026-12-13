@@ -6,6 +6,8 @@ const allowed = ['idle', 'toggle-panel', 'quiet', 'update'];
 contextBridge.exposeInMainWorld('eb', {
   setIgnore: (v) => ipcRenderer.send('mouse', !!v),
   focus: () => ipcRenderer.send('focus'),
+  unfocus: () => ipcRenderer.send('unfocus'),   // shell 2: 키보드를 쓰던 앱에 돌려줘요
+  shell: 2,
   setQuiet: (v) => ipcRenderer.send('quiet-state', !!v),
   applyUpdate: () => ipcRenderer.send('apply-update'),
   checkUpdate: () => ipcRenderer.send('check-update'),

@@ -10,30 +10,132 @@
 
   function init(api) {
     const { $, load, store, esc, sysLog } = api;
-    let st = load('eb_casino', null); if (!st || st.d !== dayKey() || st.tk == null) st = { d: dayKey(), tk: 0, net: 0 };
+    let st = load('eb_casino', null); if (!st || st.d !== dayKey() || st.tk == null) st = { d: dayKey(), tk: 0, net: 0, buy: 0 };
     const save = () => store('eb_casino', st);
     const snd = (k) => { if (api.sfx) api.sfx(k); };
     let bet = BETS[0];
     const MULTI = { cbj: '🃏 블랙잭 테이블', croul: '🎡 같이 룰렛', crace: '🏇 같이 동물 경주' };
     function canBet(n) {
-      if (left() <= 0) { api.toast('오늘 티켓 ' + TICKETS + '장을 다 썼어요. 내일 또 와요!', 2200); return false; }
+      if (left() <= 0) { api.toast('티켓이 없어요. 도박장 카드에서 하트로 살 수 있어요 (' + ticketPrice() + '하트)', 2400); return false; }
       if (!api.spendHearts(n)) { api.toast('하트가 ' + n + '개 필요해요', 1600); return false; }
       st.tk += 1; st.net -= n; save(); return true;
     }
-    function left() { if (st.d !== dayKey()) { st = { d: dayKey(), tk: 0, net: 0 }; save(); } return Math.max(0, TICKETS - st.tk); }
+    function left() { if (st.d !== dayKey()) { st = { d: dayKey(), tk: 0, net: 0, buy: 0 }; save(); } return Math.max(0, TICKETS + (st.buy || 0) - st.tk); }
+    // 하트로 티켓 사기: 30하트부터 한 장 살 때마다 10씩 올라요, 하루 10장까지
+    const BUY_MAX = 10;
+    const ticketPrice = () => 30 + 10 * (st.buy || 0);
+    function buyTicket() {
+      left();
+      if ((st.buy || 0) >= BUY_MAX) { api.toast('오늘은 티켓을 더 살 수 없어요 (하루 ' + BUY_MAX + '장)', 2000); return false; }
+      const pr = ticketPrice();
+      if (!api.spendHearts(pr)) { api.toast('하트가 ' + pr + '개 필요해요', 1600); return false; }
+      st.buy = (st.buy || 0) + 1; st.net -= pr; save(); snd('coin');
+      api.toast('🎟 티켓 1장을 샀어요 (' + pr + '하트). 다음 장은 ' + (st.buy >= BUY_MAX ? '내일' : ticketPrice() + '하트'), 2200);
+      render(); if (cur && cur.upd) cur.upd(); return true;
+    }
     // 판이 안 열렸을 때 티켓과 하트를 돌려줘요
     function refund(n) { st.tk = Math.max(0, st.tk - 1); st.net += n; save(); api.addHearts(n, '도박장 환불'); }
     function pay(n, why) { if (n > 0) { api.addHearts(n, why); st.net += n; save(); } }
+
+    // ---------- 동물 경주 시뮬레이터 ----------
+    // 다섯 동물 모두 이길 확률이 같아요 (4만 판 돌려서 각 20% 안팎으로 맞췄어요).
+    // 막판 뒤집기, 가기 싫어 멈추기, 전력 질주, 꽈당, 그리고 동물마다 한 번 쓰는 궁극기가 있어요.
+    // 씨앗값이 같으면 누구 화면에서나 똑같이 달려요 (같이 하기용).
+    // 동물 경주 시뮬레이터 (씨앗값이 같으면 모두에게 같은 경주)
+    function mkRng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+    const ULT = [
+      ['🚀', '등껍질 로켓!'],      // 거북: 몸을 숨기고 미끄러지듯 쭉
+      ['🌙', '달까지 대점프!'],    // 토끼: 한 번에 껑충
+      ['🍂', '여우 둔갑술!'],      // 여우: 앞 동물과 자리 바꾸기
+      ['☄️', '메테오!'],          // 순무: 1등을 뒤로 날려버림
+      ['🔥', '불꽃 숨결!'],        // 꼬마용: 바로 앞 동물을 놀라게 하고 앞으로
+    ];
+    function newRace(seed, n) {
+      const R = mkRng(seed), N = n || 5, DT = 1 / 30;
+      const A = Array.from({ length: N }, (_, i) => ({ x: 0, base: 10 + R() * 1.5, ph: R() * 6.28, st: null, stT: 0, next: 1 + R() * 3, ult: R() < 0.6 ? 0.3 + R() * 0.45 : 9, used: false, done: false }));
+      let t = 0, win = -1; const fx = [];
+      function say(i, ico, txt) { fx.push({ i, ico, txt, t }); }
+      function step() {
+        if (win >= 0) return;
+        t += DT; fx.length = 0;
+        const lead = Math.max(...A.map((a) => a.x));
+        A.forEach((a, i) => {
+          // 상태 이벤트
+          a.next -= DT;
+          if (!a.st && a.next <= 0) {
+            const behind = lead - a.x, late = lead > 62;
+            const r = R();
+            if (late && behind > 7 && r < 0.5) { a.st = 'sprint'; a.stT = 1.4; say(i, '💨', '막판 뒤집기!'); }
+            else if (r < 0.3) { a.st = 'sulk'; a.stT = 1.0 + R() * 0.8; say(i, '😤', '가기 싫어…'); }
+            else if (r < 0.55) { a.st = 'dash'; a.stT = 0.9; say(i, '⚡', '전력 질주!'); }
+            else if (r < 0.65) { a.st = 'trip'; a.stT = 0.6; say(i, '💫', '꽈당!'); }
+            a.next = 1.4 + R() * 2.6;
+          }
+          // 궁극기 (경주 중 한 번, 정해진 시점에)
+          if (!a.used && a.x / 100 >= a.ult) {
+            a.used = true; const u = ULT[i % 5]; say(i, u[0], u[1]);
+            const order = A.map((b, j) => j).filter((j) => j !== i).sort((p, q) => A[q].x - A[p].x);
+            if (i % 5 === 0) { a.st = 'rocket'; a.stT = 0.72; }
+            else if (i % 5 === 1) { a.x += 9.5; }
+            else if (i % 5 === 2) { const ahead = order.filter((j) => A[j].x > a.x).pop(); if (ahead != null) { const tx = A[ahead].x; A[ahead].x = a.x; a.x = tx + 1; } else a.x += 8; }
+            else if (i % 5 === 3) { const top = order[0]; A[top].x = Math.max(0, A[top].x - 9); A[top].st = 'trip'; A[top].stT = 0.5; a.x += 5; }
+            else { const ahead = order.filter((j) => A[j].x > a.x).pop(); if (ahead != null) { A[ahead].st = 'sulk'; A[ahead].stT = 1.2; } a.x += 7; }
+          }
+          let m = 1;
+          if (a.st === 'sprint') m = 2.4; else if (a.st === 'sulk') m = 0.12; else if (a.st === 'dash') m = 1.8; else if (a.st === 'trip') m = 0; else if (a.st === 'rocket') m = 2.6;
+          if (a.st) { a.stT -= DT; if (a.stT <= 0) a.st = null; }
+          a.x += a.base * m * (1 + Math.sin(t * 2.2 + a.ph) * 0.18) * DT;
+          if (a.x >= 100 && win < 0) win = i;
+        });
+        A.forEach((a) => { a.x = Math.min(100, a.x); });
+      }
+      return { A, fx, step, get win() { return win; }, get t() { return t; }, ULT };
+    }
+
+    const RACE = [['🐢', '거북'], ['🐇', '토끼'], ['🦊', '여우'], ['🦌', '순무'], ['🐉', '꼬마용']];
+    const RACE_ODDS = 4.6;  // 모두 20% → 0.92 / 0.2
+    function raceTrack() {
+      return '<div class="track2">' + RACE.map((r, i) => '<div class="ln"><span class="rn">' + r[1] + '<em>' + ULT[i][0] + '</em></span><div class="lane"><span class="rr">' + r[0] + '</span><span class="rfx"></span><i class="fin"></i></div></div>').join('') + '</div>';
+    }
+    // 경주 재생: 고정 간격으로 시뮬레이션을 돌리며 그려요. 끝나면 done(우승 번호)
+    function playRace(root_, seed, onMsg, done) {
+      const race = newRace(seed), els = root_.querySelectorAll('.rr'), fxs = root_.querySelectorAll('.rfx');
+      let last = performance.now(), acc = 0, raf = 0, stopped = false;
+      const step = (n) => {
+        if (stopped) return;
+        acc += Math.min(0.1, (n - last) / 1000); last = n;
+        while (acc >= 1 / 30 && race.win < 0) {
+          acc -= 1 / 30; race.step();
+          race.fx.forEach((f) => {
+            const e = fxs[f.i]; if (!e) return;
+            e.textContent = f.ico + ' ' + f.txt; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+            if (onMsg) onMsg(RACE[f.i][1] + ': ' + f.ico + ' ' + f.txt);
+            snd(f.ico === '😤' || f.ico === '💫' ? 'bad' : 'jump');
+          });
+        }
+        race.A.forEach((a, i) => {
+          els[i].style.left = a.x + '%'; if (fxs[i]) fxs[i].style.left = Math.min(74, a.x + 6) + '%';
+          els[i].classList.toggle('sulk', a.st === 'sulk' || a.st === 'trip'); els[i].classList.toggle('fast', a.st === 'sprint' || a.st === 'dash' || a.st === 'rocket');
+        });
+        if (race.win >= 0) { done(race.win); return; }
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+      return { stop() { stopped = true; cancelAnimationFrame(raf); } };
+    }
 
     // ---------- 바깥 카드 ----------
     function render() {
       const box = $('casinoBox'); if (!box) return;
       const tl = left();
-      box.innerHTML = '<section class="card casino-card"><header class="ch"><b>🎰 도박장</b><span class="sub">🎟 티켓 ' + tl + ' / ' + TICKETS + ' · 오늘 ' + (st.net >= 0 ? '+' : '') + st.net + '</span></header>' +
+      const canBuy = (st.buy || 0) < BUY_MAX;
+      box.innerHTML = '<section class="card casino-card"><header class="ch"><b>🎰 도박장</b><span class="sub">🎟 티켓 ' + tl + '장 · 오늘 ' + (st.net >= 0 ? '+' : '') + st.net + '</span></header>' +
+        '<div class="tbuy"><button type="button" class="btn sm" data-buy' + (canBuy ? '' : ' disabled') + '>🎟 티켓 사기 · ' + (canBuy ? ticketPrice() + '하트' : '오늘 다 샀어요') + '</button><span class="sub">무료 ' + TICKETS + '장 + 하루 ' + BUY_MAX + '장까지 살 수 있어요 (살수록 비싸져요)</span></div>' +
         '<div class="casg">' + Object.entries(GAMES).map(([k, [n, ic, d]]) => '<button type="button" class="gcard cg" data-cas="' + k + '"><span class="ci">' + ic + '</span><b>' + n + '</b><span>' + d + '</span></button>').join('') + '</div>' +
         '<div class="casmulti"><b>👥 친구랑 같이</b>' + Object.entries(MULTI).map(([k, n]) => '<button type="button" class="btn sm" data-mt="' + k + '">' + n + '</button>').join('') + '</div>' +
-        '<p class="hint">하루 티켓 ' + TICKETS + '장, 한 판에 1장씩 써요 (모든 게임 같이). 티켓이 없으면 같이 하기에도 못 들어가요. 집이 아주 조금 유리해서 오래 하면 조금씩 잃어요.</p></section>';
-      box.querySelectorAll('[data-cas]').forEach((b) => b.addEventListener('click', () => { if (left() <= 0) { api.toast('오늘 티켓을 다 썼어요. 내일 또 와요!', 2000); return; } openGame(b.dataset.cas); }));
+        '<p class="hint">한 판에 티켓 1장씩 써요 (모든 게임 같이). 티켓이 없으면 같이 하기에도 못 들어가요. 집이 아주 조금 유리해서 오래 하면 조금씩 잃어요.</p></section>';
+      const bb = box.querySelector('[data-buy]'); if (bb) bb.addEventListener('click', buyTicket);
+      box.querySelectorAll('[data-cas]').forEach((b) => b.addEventListener('click', () => { if (left() <= 0) { api.toast('티켓이 없어요. 위의 "티켓 사기"로 살 수 있어요', 2200); return; } openGame(b.dataset.cas); }));
       box.querySelectorAll('[data-mt]').forEach((b) => b.addEventListener('click', () => {
         if (left() <= 0) { api.toast('티켓이 없으면 테이블을 열 수 없어요', 2000); return; }
         if (cur || T) { api.toast('이미 도박장 창이 열려 있어요', 1600); return; }
@@ -160,44 +262,30 @@
         B('hi').addEventListener('click', () => guess(true)); B('lo').addEventListener('click', () => guess(false));
         B('cash').addEventListener('click', () => { if (!on) return; on = false; const w = Math.floor(b0 * mult); pay(w, '하이로우'); say(w + '하트 받았어요!', 'win'); snd('coin'); setB(); });
       },
-      // 동물 경주: 이길 확률이 낮은 동물일수록 배당이 커요
+      // 동물 경주: 다섯 동물 모두 이길 확률이 같아요 (×4.6). 막판 뒤집기와 궁극기가 있어요
       race(body, say) {
-        const R = [['🐢', '거북', 0.36], ['🐇', '토끼', 0.26], ['🦊', '여우', 0.18], ['🦌', '순무', 0.12], ['🐉', '꼬마용', 0.08]];
-        const odds = R.map((r) => Math.max(1.5, Math.round(0.92 / r[2] * 10) / 10));
-        let busy = false, raf = 0;
-        body.innerHTML = '<div class="track2">' + R.map((r, i) => '<div class="ln"><span class="rn">' + r[1] + ' ×' + odds[i] + '</span><div class="lane"><span class="rr" data-i="' + i + '">' + r[0] + '</span><i class="fin"></i></div></div>').join('') + '</div>' +
-          '<div class="cact">' + R.map((r, i) => '<button type="button" class="btn" data-a="' + i + '">' + r[0] + ' 걸기</button>').join('') + '</div>';
-        const els = body.querySelectorAll('.rr');
+        let busy = false, run = null;
+        body.innerHTML = raceTrack() + '<div class="cact">' + RACE.map((r, i) => '<button type="button" class="btn" data-a="' + i + '">' + r[0] + ' 걸기 ×' + RACE_ODDS + '</button>').join('') + '</div>' +
+          '<p class="hint">궁극기: 🐢 등껍질 로켓 · 🐇 달까지 대점프 · 🦊 둔갑술(앞 동물과 자리 바꾸기) · 🦌 메테오(1등을 뒤로) · 🐉 불꽃 숨결(앞 동물 겁주기)</p>';
         body.querySelectorAll('.cact [data-a]').forEach((b) => b.addEventListener('click', () => {
           if (busy || !canBet(bet)) return; busy = true; say('출발!');
-          // 우승자를 확률대로 먼저 정하고, 그에 맞춰 달려요
-          let r = Math.random(), win = 0; for (let i = 0; i < R.length; i++) { if (r < R[i][2]) { win = i; break; } r -= R[i][2]; }
-          const pos = R.map(() => 0), spd = R.map((_, i) => (i === win ? 1.06 : 0.86 + Math.random() * 0.16));
-          let last = performance.now(), t0 = last;
-          const step = (n) => {
-            const dt = Math.min(0.05, (n - last) / 1000); last = n;
-            R.forEach((_, i) => { pos[i] = Math.min(100, pos[i] + spd[i] * (18 + Math.sin((n - t0) / 300 + i) * 8) * dt); els[i].style.left = pos[i] + '%'; });
-            if (Math.random() < 0.1) snd('spin');
-            if (pos[win] >= 100) {
-              busy = false; const pick = +b.dataset.a;
-              if (pick === win) { const w = Math.round(bet * odds[win]); pay(w, '동물 경주'); say(R[win][1] + ' 우승! 맞혔어요 +' + w, 'win'); snd(odds[win] >= 5 ? 'jackpot' : 'win'); }
-              else { say(R[win][1] + ' 우승! 아쉬워요', 'lose'); snd('lose'); }
-              setTimeout(() => els.forEach((e) => { e.style.left = '0%'; }), 1800);
-              return;
-            }
-            raf = requestAnimationFrame(step);
-          };
-          raf = requestAnimationFrame(step);
+          const pick = +b.dataset.a;
+          body.querySelectorAll('.rr').forEach((e) => { e.style.left = '0%'; });
+          run = playRace(body, (Math.random() * 4294967295) >>> 0, (m) => say(m), (win) => {
+            busy = false;
+            if (pick === win) { const w = Math.round(bet * RACE_ODDS); pay(w, '동물 경주'); say(RACE[win][1] + ' 우승! 맞혔어요 +' + w, 'win'); snd('jackpot'); }
+            else { say(RACE[win][1] + ' 우승! 아쉬워요', 'lose'); snd('lose'); }
+          });
         }));
-        return { stop() { cancelAnimationFrame(raf); } };
+        return { stop() { if (run) run.stop(); } };
       }
     };
 
     // ================= 친구랑 같이 (테이블) =================
     // 호스트가 판을 진행하고 결과(카드·숫자·우승 동물)를 정해서 보내요. 하트는 각자 자기 것만 걸고 받아요.
     const { me, peers } = api;
-    const RACERS = [['🐢', '거북', 0.36], ['🐇', '토끼', 0.26], ['🦊', '여우', 0.18], ['🦌', '순무', 0.12], ['🐉', '꼬마용', 0.08]];
-    const RODDS = RACERS.map((r) => Math.max(1.5, Math.round(0.92 / r[2] * 10) / 10));
+    const RACERS = RACE;
+    const RODDS = RACE.map(() => RACE_ODDS);
     const RED = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
     const rcol = (n) => (n === 0 ? 'g' : RED.includes(n) ? 'r' : 'k');
     const ROPT = [['red', '빨강 ×2'], ['black', '검정 ×2'], ['odd', '홀 ×2'], ['even', '짝 ×2'], ['d1', '1~12 ×3'], ['d2', '13~24 ×3'], ['d3', '25~36 ×3']];
@@ -243,7 +331,7 @@
     function closeTable(why) {
       if (!T) return;
       if (T.mine && !T.mine.done) refund(T.mine.b);
-      T.timers.forEach(clearTimeout); clearInterval(T.tick); cancelAnimationFrame(T.raf);
+      T.timers.forEach(clearTimeout); clearInterval(T.tick); cancelAnimationFrame(T.raf); if (T.run) T.run.stop();
       T.ov.remove(); T = null; api.dragging(false); render();
       if (why) api.toast(why, 2200);
     }
@@ -276,7 +364,7 @@
       const lock = T.phase !== 'bet' || !!T.mine || left() <= 0;
       if (g === 'crace') {
         if (!B.querySelector('.track2')) {
-          B.innerHTML = '<div class="track2">' + RACERS.map((r, i) => '<div class="ln"><span class="rn">' + r[1] + ' ×' + RODDS[i] + '</span><div class="lane"><span class="rr">' + r[0] + '</span><i class="fin"></i></div></div>').join('') + '</div><div class="cact"></div>';
+          B.innerHTML = raceTrack() + '<div class="cact"></div>';
         }
         B.querySelector('.cact').innerHTML = RACERS.map((r, i) => '<button type="button" class="btn" data-p="' + i + '"' + (lock ? ' disabled' : '') + '>' + r[0] + ' 걸기</button>').join('');
       } else if (g === 'croul') {
@@ -315,9 +403,8 @@
       }
       T.empty = 0; T.phase = 'wait';
       if (T.g === 'crace') {
-        let r = Math.random(), win = 0; for (let i = 0; i < RACERS.length; i++) { if (r < RACERS[i][2]) { win = i; break; } r -= RACERS[i][2]; }
-        const spd = RACERS.map((_, i) => (i === win ? 1.06 : +(0.84 + Math.random() * 0.14).toFixed(3)));
-        tsend({ a: 'go', win, spd }); T.timers.push(setTimeout(newRound, 9000));
+        const seed = (Math.random() * 4294967295) >>> 0;
+        tsend({ a: 'go', seed }); T.timers.push(setTimeout(newRound, 14000));
       } else if (T.g === 'croul') {
         tsend({ a: 'go', n: rnd(37) }); T.timers.push(setTimeout(newRound, 5500));
       } else {
@@ -380,16 +467,12 @@
           const spin = () => { if (!T) return; const x = rnd(37); out.textContent = x; out.className = 'rnum ' + rcol(x); snd('spin'); k++; delay += 12; if (k < 22) T.timers.push(setTimeout(spin, delay)); else { out.textContent = n; out.className = 'rnum ' + rcol(n) + ' land'; Object.keys(T.bets).forEach((id) => settle(id, roulMult(T.bets[id].p, n))); afterSettle(); } };
           spin();
         } else {
-          const win = Math.max(0, Math.min(4, +ev.win || 0)), spd = Array.isArray(ev.spd) ? ev.spd : [1, 1, 1, 1, 1];
-          const els = T.body.querySelectorAll('.rr'), pos = RACERS.map(() => 0); let last = performance.now(); const t0 = last; say2('출발!');
-          const step = (n) => {
-            if (!T) return; const dt = Math.min(0.05, (n - last) / 1000); last = n;
-            RACERS.forEach((_, i) => { pos[i] = Math.min(i === win ? 100 : 97, pos[i] + (+spd[i] || 1) * (18 + Math.sin((n - t0) / 300 + i) * 8) * dt); els[i].style.left = pos[i] + '%'; });
-            if (Math.random() < 0.1) snd('spin');
-            if (pos[win] >= 100) { Object.keys(T.bets).forEach((id) => settle(id, +T.bets[id].p === win ? RODDS[win] : 0)); afterSettle(); say2(RACERS[win][1] + ' 우승! ' + T.msg.textContent, T.msg.className.replace('cmsg', '').trim()); return; }
-            T.raf = requestAnimationFrame(step);
-          };
-          T.raf = requestAnimationFrame(step);
+          T.body.querySelectorAll('.rr').forEach((e) => { e.style.left = '0%'; }); say2('출발!');
+          T.run = playRace(T.body, (+ev.seed) >>> 0, (m) => say2(m), (win) => {
+            if (!T) return;
+            Object.keys(T.bets).forEach((id) => settle(id, +T.bets[id].p === win ? RODDS[win] : 0)); afterSettle();
+            say2(RACERS[win][1] + ' 우승! ' + T.msg.textContent, T.msg.className.replace('cmsg', '').trim());
+          });
         }
         return;
       }

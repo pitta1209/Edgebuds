@@ -172,7 +172,10 @@
       give: (key, n) => { if (!ck(key)) return; st.inv[key] = (st.inv[key] || 0) + n; save(); render(); },
       price: (key) => { const x = ck(key); return x ? sellPrice(x.k, x.g) : 0; }
     };
-    return { ...api2, render, overlay, onEvent, waterFriend, onTab: (n) => { if (n === 'market') render(); }, readyCount: () => plotIds().filter((id) => ready(plot(id))).length };
+    // 1.16 홈 화면용: 상태 한눈에 + 한 번에 처리하기
+    function status() { tick(); const ids = plotIds(); return { plots: ids.length, ready: ids.filter((id) => ready(plot(id))).length, wet: wet(), growing: ids.filter((id) => plot(id).c && !ready(plot(id))).length, inv: Object.values(st.inv).reduce((a, b) => a + b, 0), invValue: Object.keys(st.inv).reduce((a, k) => a + sellPrice(k.startsWith('g:') ? k.slice(2) : k, k.startsWith('g:')) * st.inv[k], 0) }; }
+    function sellAllCrops() { Object.keys(st.inv).forEach((k) => sell(k, st.inv[k])); }
+    return { ...api2, status, waterNow: () => water(), harvestAll, sellAllCrops, render, overlay, onEvent, waterFriend, onTab: (n) => { if (n === 'market') render(); }, readyCount: () => plotIds().filter((id) => ready(plot(id))).length };
   }
   root.EB_FARM = { init, CROPS, plotPrice };
 })(typeof window !== 'undefined' ? window : globalThis);

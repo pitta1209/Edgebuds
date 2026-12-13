@@ -151,7 +151,13 @@
       if (tier >= 3) Object.entries(S().SKINS).forEach(([k, s]) => { if (s.box && (!s.mythOnly || tier === 5)) for (let n = 1; n--;) out.push(['skin', k, s.label + ' 스킨']); });
       return out;
     }
-    const owns = ([kind, k]) => kind === 'acc' ? (load('eb_owned', []) || []).includes(k) : kind === 'aura' ? (load('eb_auras', []) || []).includes(k) : kind === 'skin' ? api.hasSkin(k) : false;
+    const owns = ([kind, k]) => kind === 'acc' ? (load('eb_owned', []) || []).includes(k) : kind === 'aura' ? (load('eb_auras', []) || []).includes(k) : kind === 'skin' ? api.hasSkin(k) : kind === 'furni' ? Object.keys(load('eb_furni', {}) || {}).some((id) => id.split('~')[0] === k) : false;
+    // 상자 도감: 상자에서 나올 수 있는 물건 전부 (등급별, 중복 없이)
+    function boxDex() {
+      const seen = new Set(), out = [];
+      for (let t = 5; t >= 0; t--) pool(t).forEach((it) => { const id = it[0] + ':' + it[1]; if (seen.has(id)) return; seen.add(id); out.push({ it, t }); });
+      return out;
+    }
     function openBox(kind) {
       const B = BOXES[kind];
       if (!api.spendHearts(B.price)) { api.toast('하트가 ' + B.price + '개 필요해요', 1600); return; }
@@ -160,6 +166,7 @@
       let P = pool(t); while (!P.length && t > 0) { t--; P = pool(t); }
       const item = P[Math.floor(Math.random() * P.length)];
       const dup = owns(item);
+      { const L = load('eb_boxlog', []) || []; L.unshift({ k: item[0], i: item[1], n: item[2], t, d: dup ? 1 : 0, b: B.label, at: Date.now() }); store('eb_boxlog', L.slice(0, 8)); }
       if (!dup) {
         if (item[0] === 'acc') api.grantAcc(item[1]);
         if (item[0] === 'aura') api.grantAura(item[1]);
@@ -234,7 +241,8 @@
 
     // =============== 화면 ===============
     let sellFilter = 'all';
-    let sub = 'farm', openFish = -1;
+    let sub = 'farm', openFish = -1, group = 'sea';
+    const GROUPS = { sea: ['farm', 'bag', 'aqua'], shop: ['trade', 'box'] };
     const shapeOf = (i) => S().FISH_SHAPES[S().FISH[i][2]] || S().FISH_ROWS;
     const palOf = (i) => ({ f: S().FISH[i][1], g: S().FISH[i][4] || S().FISH[i][1], '3': '#2b2622' });
     const RAR = ['', '흔함', '보통', '드묾', '아주 드묾', '전설'];
@@ -245,8 +253,8 @@
       const T = TIERC();
       const offers = []; peers.forEach((p) => { const mk = p.extra && Array.isArray(p.extra.mk) ? p.extra.mk : []; mk.forEach(([i, n, pr]) => { if (itemOk(i) && n > 0 && pr > 0) offers.push([p, normI(i), +n, +pr]); }); });
       const fishN = ids.reduce((a, i) => a + bag[i], 0);
-      let h = '<div class="subtabs" role="tablist">' + [['farm', '텃밭', api.farm ? api.farm.readyCount() : 0], ['bag', '물고기', fishN], ['aqua', '어항', api.aqua ? api.aqua.pouchCount() : 0], ['trade', '장터', offers.length], ['box', '상자', 0]].map(([k, l, n]) => '<button type="button" role="tab" data-msub="' + k + '" aria-selected="' + (sub === k) + '">' + l + (n ? ' <i class="cnt">' + n + '</i>' : '') + '</button>').join('') + '</div>';
-      { const td = today(); const cn = api.farm && api.farm.cropName ? api.farm.cropName(td.crop) : td.crop;
+      let h = '<div class="subtabs" role="tablist"' + (group === 'shop' ? ' hidden' : '') + '>' + [['farm', '텃밭', api.farm ? api.farm.readyCount() : 0], ['bag', '물고기', fishN], ['aqua', '어항', api.aqua ? api.aqua.pouchCount() : 0], ['trade', '장터', offers.length], ['box', '상자', 0]].filter(([k]) => GROUPS[group].includes(k)).map(([k, l, n]) => '<button type="button" role="tab" data-msub="' + k + '" aria-selected="' + (sub === k) + '">' + l + (n ? ' <i class="cnt">' + n + '</i>' : '') + '</button>').join('') + '</div>';
+      if (group === 'sea') { const td = today(); const cn = api.farm && api.farm.cropName ? api.farm.cropName(td.crop) : td.crop;
         h += '<div class="todaybar"><b>오늘의 특가</b><span><span class="ic">' + S().fishSprite(td.fish, 2) + '</span>' + esc(fishName(td.fish)) + '</span><span>' + esc(cn) + '</span><em>오늘 팔면 값이 2배!</em></div>'; }
       if (sub === 'farm') {
         h += '<div id="farmBox" class="mkbox"></div>';
@@ -265,10 +273,21 @@
         h += '</section><section class="card"><header class="ch"><b>내가 올린 물건</b><span class="sub">내 앱이 켜져 있을 때 팔려요</span></header>';
         h += listings.length ? '<ul class="lst">' + listings.map((l, k) => '<li><span class="ic">' + (itemOk(l.i) ? iSvg(l.i) : '') + '</span><span>' + (itemOk(l.i) ? iName(l.i) : '?') + ' ×' + l.n + '</span><b>' + l.p + '♥</b><button type="button" class="btn sm ghost" data-unlist="' + k + '">내리기</button></li>').join('') + '</ul>' : '<p class="empty">물고기 가방이나 텃밭 창고에서 "장터"를 눌러 올려요.</p>';
         h += '</section>';
+        { const fishN2 = Object.values(bag).reduce((a, b) => a + b, 0), F2 = api.farm && api.farm.status ? api.farm.status() : null, cropN = F2 ? F2.inv : 0;
+          h += '<section class="card"><header class="ch"><b>팔 물건 올리기</b><span class="sub">친구가 접속해 있으면 바로 사 갈 수 있어요</span></header><div class="tquick">' +
+            '<button type="button" class="tq" data-tgo="bag"><span class="ic">🐟</span><b>물고기 가방</b><em>' + fishN2 + '마리</em></button>' +
+            '<button type="button" class="tq" data-tgo="farm"><span class="ic">🧺</span><b>텃밭 창고</b><em>' + cropN + '개</em></button></div>' +
+            '<p class="hint">팔 물건 옆의 "장터"를 누르면 값을 정해 올릴 수 있어요. 시세보다 싸게 올리면 "싸요" 표시가 붙어요.</p></section>'; }
       } else {
         h += '<section class="card"><header class="ch"><b>랜덤 상자</b><span class="sub">상자에서만 나오는 소품·오라·가구·스킨</span></header><div class="boxes">' +
           Object.entries(BOXES).map(([k, B]) => '<button type="button" class="boxb" data-box="' + k + '" style="--bc:' + B.color + '"><span class="bx"></span><b>' + B.label + '</b><em>' + B.price + '♥</em><span class="odds">' + B.odds.map((o, t) => (o ? T[t][0] + ' ' + o + '%' : '')).filter(Boolean).join('<br>') + '</span></button>').join('') +
           '</div><p class="hint">이미 가진 게 나오면 하트로 돌려줘요 (일반 10 ~ 신화 1200).</p></section>';
+        const LOG = load('eb_boxlog', []) || [];
+        h += '<section class="card"><header class="ch"><b>최근에 연 상자</b><span class="sub">' + (LOG.length ? '최근 ' + LOG.length + '번' : '') + '</span></header>' +
+          (LOG.length ? '<ul class="boxlog">' + LOG.map((r) => '<li><span class="pv">' + preview([r.k, r.i]) + '</span><span class="nm">' + esc(r.n) + '<em>' + esc(r.b) + (r.d ? ' · 하트로 환급' : '') + '</em></span><b class="tc t' + r.t + '">' + T[r.t][0] + '</b></li>').join('') + '</ul>' : '<p class="empty">아직 연 상자가 없어요. 위에서 하나 열어 보세요.</p>') + '</section>';
+        const DX = boxDex(), got = DX.filter((x) => owns(x.it)).length;
+        h += '<section class="card"><header class="ch"><b>상자 도감</b><span class="sub">' + got + ' / ' + DX.length + ' 모음</span></header><div class="bprog"><i style="width:' + (DX.length ? Math.round(got / DX.length * 100) : 0) + '%"></i></div>' +
+          '<div class="bdex">' + DX.map((x) => { const o = owns(x.it); return '<div class="bd' + (o ? ' own' : '') + '" style="--tc:' + T[x.t][1] + '" title="' + esc(T[x.t][0] + ' · ' + x.it[2]) + (o ? '' : ' (아직 없음)') + '"><span class="pv">' + preview(x.it) + '</span><em>' + esc(x.it[2]) + '</em></div>'; }).join('') + '</div><p class="hint">흐린 건 아직 없는 물건이에요. 테두리 색이 등급이에요.</p></section>';
       }
       box.innerHTML = h;
       box.querySelectorAll('[data-msub]').forEach((b) => b.addEventListener('click', () => { sub = b.dataset.msub; render(); }));
@@ -288,6 +307,7 @@
       box.querySelectorAll('[data-unlist]').forEach((b) => b.addEventListener('click', () => removeListing(+b.dataset.unlist)));
       box.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { const [p, i, , pr] = offers[+b.dataset.buy]; buy(p.id, i, 1, pr); }));
       box.querySelectorAll('[data-box]').forEach((b) => b.addEventListener('click', () => openBox(b.dataset.box)));
+      box.querySelectorAll('[data-tgo]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.tgo; if (api.showTab) api.showTab('sea'); if (api.marketSub) api.marketSub(k); }));
     }
     // 친구 탭의 프로필 줄
     function renderProfiles() {
@@ -335,7 +355,9 @@
     }
     publish();
     setTimeout(publish, 4000);
-    return { openSub: (k) => { sub = k; render(); }, onEvent, onPresence, addFish, takeFish, bag: () => bag, addListing, listedOf: (i) => listings.filter((l) => l.i === i).reduce((a, l) => a + l.n, 0), render, showProfile, onTab: (n) => { if (n === 'market') render(); if (n === 'friends') renderProfiles(); }, price };
+    // 1.16: 농장·바다(텃밭·물고기·어항)와 상점(장터·상자)으로 나눠 보여줘요
+    function setGroup(g, s2) { group = GROUPS[g] ? g : 'sea'; if (s2 && GROUPS[group].includes(s2)) sub = s2; if (!GROUPS[group].includes(sub)) sub = GROUPS[group][0]; }
+    return { setGroup, openSub: (k) => { sub = k; render(); }, onEvent, onPresence, addFish, takeFish, bag: () => bag, addListing, listedOf: (i) => listings.filter((l) => l.i === i).reduce((a, l) => a + l.n, 0), render, showProfile, onTab: (n) => { if (n === 'market') render(); if (n === 'friends') renderProfiles(); }, price };
   }
   root.EB_MARKET = { init, RANGE, BOXES };
 })(typeof window !== 'undefined' ? window : globalThis);
