@@ -161,8 +161,33 @@
         else { panel.style.width = ''; panel.style.height = ''; panel.style.maxHeight = ''; }
         const wide = (sz ? sz.w : panel.offsetWidth) >= 640;
         panel.classList.toggle('wide', wide);
+        panel.classList.toggle('two', (sz ? sz.w : panel.offsetWidth) >= 860);
+        requestAnimationFrame(mason);
         requestAnimationFrame(() => pills(true));
       }
+      // ---------- 두 줄일 때 벽돌 쌓기: 짧은 카드 아래에 빈칸이 안 생기게 ----------
+      const GAP = 12, ROW = 4;
+      function masonBox(box) {
+        if (!box || box.hidden) return;
+        const on = panel.classList.contains('two') && getComputedStyle(box).display === 'grid' && getComputedStyle(box).gridAutoRows === ROW + 'px';
+        box.classList.toggle('mason', on);
+        Array.from(box.children).forEach((c) => {
+          if (!on) { c.style.gridRowEnd = ''; return; }
+          if (c.hidden || getComputedStyle(c).display === 'none') return;
+          const h = c.getBoundingClientRect().height;
+          c.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((h + GAP) / ROW));
+        });
+      }
+      let mRaf = 0;
+      function mason() {
+        cancelAnimationFrame(mRaf);
+        mRaf = requestAnimationFrame(() => { const t = document.querySelector('.tabp:not([hidden])'); masonBox(t); masonBox(t && t.querySelector('.homebox')); });
+      }
+      // 카드 내용이 바뀌거나 접기 카드가 열릴 때도 다시 쌓아요
+      const ro = new ResizeObserver(() => { if (panel.classList.contains('two')) mason(); });
+      const watch = () => { ro.disconnect(); if (!panel.classList.contains('two')) return; const t = document.querySelector('.tabp:not([hidden])'); if (!t) return; Array.from(t.children).forEach((c) => ro.observe(c)); const hb = t.querySelector('.homebox'); if (hb) Array.from(hb.children).forEach((c) => ro.observe(c)); };
+      new MutationObserver(() => { if (panel.classList.contains('two')) { watch(); mason(); } }).observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+      api.mason = mason;
       const rz = $('pResize');
       if (rz) {
         let d = null;
