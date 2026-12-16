@@ -160,6 +160,13 @@
       this.spin = this.vx * 1.6;
       this.poke(-6);
     }
+    // 1.21: 정해진 자리(창 윗변 등)로 폴짝
+    jumpTo(x1, y1, ledge) {
+      if (this.mode !== 'ground' || this.still) return false;
+      const H = Math.max(40, Math.abs(y1 - this.y) * 0.35 + 50);
+      this.jmp = { t: 0, T: Math.min(1.1, 0.5 + Math.abs(y1 - this.y) / 900), x0: this.x, y0: this.y, x1, y1, H, ledge: !!ledge };
+      this.dir = x1 >= this.x ? 1 : -1; this.mode = 'jump'; this.onLedge = false; this.poke(4); return true;
+    }
     hop(v) { if (this.mode === 'ground') { this.mode = 'air'; this.vy = v || rnd(380, 500); this.spin = 0; this.poke(3); } }
     toWall(side) {
       const b = this.bounds;
@@ -183,6 +190,7 @@
       const f = this.f;
       const mad = this.angryT > 0 && f.angry;
       if (this.mode === 'held') return f.held[Math.floor(this.ft * (f.emo ? 12 : 8)) % 2];
+      if (this.mode === 'jump') return (f.held || [f.idle])[Math.floor(this.ft * 10) % 2] || f.idle;
       if (this.mode === 'air') return (mad ? f.angryHeld : f.held)[Math.floor(this.ft * (f.emo ? 14 : 10)) % 2];
       if (mad && this.mode === 'ground') return f.angry;
       if (this.mode === 'ride') return this.act === 'eat' ? (Math.floor(this.ft * 7) % 2 ? f.held[0] : f.idle) : (this.blinkT > 0 ? f.blink : f.idle);
@@ -299,7 +307,7 @@
     }
 
     step(dt) {
-      const b = this.bounds, minX = b.minX, maxX = b.maxX;
+      const b = this.bounds; let minX = b.minX, maxX = b.maxX;
       this.ft += dt;
       if (this.landT > 0) this.landT -= dt;
       if (this.angryT > 0 && !this.charging) this.angryT -= dt;
@@ -333,6 +341,15 @@
         return;
       }
 
+      if (this.mode === 'jump') {
+        // 1.21: 창 위로 폴짝 (정해진 포물선으로 뛰어올라요)
+        const J = this.jmp; J.t += dt; const p = Math.min(1, J.t / J.T);
+        this.x = J.x0 + (J.x1 - J.x0) * p;
+        this.y = J.y0 + (J.y1 - J.y0) * p + Math.sin(Math.PI * p) * J.H;
+        this.rot = 0;
+        if (p >= 1) { this.mode = 'ground'; this.y = J.y1; this.onLedge = !!J.ledge; this.landT = 0.18; this.poke(-4); this.start('idle', rnd(1, 2)); this.jmp = null; }
+        return;
+      }
       if (this.mode === 'air') {
         // 노말 순무 계열은 던지면 팔을 파닥이며 날아요: 내려올 때 천천히, 몸은 똑바로
         if (this.f && this.f.emo) { this.vy -= G * (this.vy < 0 ? 0.22 : 0.8) * dt; if (this.vy < -140) this.vy = -140; this.spin *= Math.pow(0.05, dt); this.rot *= Math.pow(0.02, dt); }
@@ -356,6 +373,12 @@
         }
         // 천장
         if (this.y > b.maxY) { this.y = b.maxY; this.vy = -Math.abs(this.vy) * 0.4; }
+        // 1.21: 창 윗변에 착지
+        const L = this.ledge;
+        if (L && this.vy < 0 && this.y < L.y && this.y - this.vy * dt >= L.y - 2) {
+          const cx = this.x + this.width() / 2;
+          if (cx >= L.x0 && cx <= L.x1) { this.y = L.y; this.vy = 0; this.vx *= 0.3; this.mode = 'ground'; this.onLedge = true; this.landT = 0.2; this.poke(-5); if (this.act !== 'nap') this.start('idle', rnd(1.2, 2.5)); return; }
+        }
         // 바닥
         if (this.y <= 0) {
           this.y = 0;
@@ -400,6 +423,18 @@
       }
 
       // ---------- 바닥 ----------
+      if (this.onLedge) {
+        const L = this.ledge, cx = this.x + this.width() / 2;
+        if (!L || cx < L.x0 - 6 || cx > L.x1 + 6) { this.onLedge = false; this.mode = 'air'; this.vy = 0; this.vx = this.dir * 60; this.spin = 0; return; }
+        this.y = L.y;   // 창을 옮기면 같이 따라가요
+        const hw = this.width() / 2;
+        minX = Math.max(minX, L.x0 - hw + 4); maxX = Math.min(maxX, L.x1 - hw - 4);
+        if (maxX < minX) maxX = minX;
+        // 가끔은 가장자리에서 폴짝 뛰어내려요
+        if (!this.hold && !this.hover && this.act === 'walk' && (this.x <= minX + 1 || this.x >= maxX - 1) && Math.random() < dt * 0.25) {
+          this.onLedge = false; this.mode = 'air'; this.vy = 160; this.vx = (this.x <= minX + 1 ? -1 : 1) * 120; this.spin = 0; return;
+        }
+      } else if (this.y !== 0 && this.mode === 'ground') this.y = 0;
       // 착지 뒤 남은 속도는 마찰로 부드럽게 줄어들며 미끄러짐
       if (Math.abs(this.vx) > 1) {
         this.x += this.vx * dt;

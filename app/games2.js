@@ -492,7 +492,7 @@
       g.order = (Array.isArray(ev.order) ? ev.order : g.ids).filter((id) => g.ids.includes(id));
       g.alive = {}; g.order.forEach((id) => { g.alive[id] = true; });
       loadDict(); g.vote = null;
-      g.words = [String(ev.first || '사과')]; g.turn = 0; g.deadline = Date.now() + WORD_SEC * 1000 + 1500;
+      g.words = [String(ev.first || '사과')]; g.by = [null]; g.turn = 0; g.deadline = Date.now() + WORD_SEC * 1000 + 1500;
       open(NAMES[g.g]);
       renderWord(true);
       tick = setInterval(() => {
@@ -528,7 +528,12 @@
     function renderWord(focus) {
       const cur = g.order[g.turn], mine = cur === me.id;
       const last = g.words[g.words.length - 1];
-      $b.innerHTML = '<div class="wchain">' + g.words.slice(-6).map((w, i, a) => '<span class="' + (i === a.length - 1 ? 'now' : '') + '">' + esc(w) + '</span>').join('<i>→</i>') + '</div>' +
+      // 1.20: 단어 기차 · 큰 다음 글자 · 누가 냈는지 얼굴
+      const need = g.g === 'rev' ? last[0] : headAlts(lastChar(last)).join('/');
+      const by = g.by || [], n0 = Math.max(0, g.words.length - 5);
+      $b.innerHTML = '<div class="wtrain">' + g.words.slice(-5).map((w, i, a) => { const k = n0 + i, who = by[k]; const lastC = g.g === 'rev' ? 0 : w.length - 1;
+          return '<span class="wcar' + (i === a.length - 1 ? ' now' : '') + '">' + (who ? '<span class="wav">' + api.avatar(animalOf(who)) + '</span>' : '<span class="wav st">🚩</span>') + '<b>' + esc(w.slice(0, lastC)) + (i === a.length - 1 ? '<em>' + esc(w[lastC]) + '</em>' : esc(w[lastC])) + esc(w.slice(lastC + 1)) + '</b></span>'; }).join('<i class="wlink"></i>') + '</div>' +
+        '<div class="wnext"><span class="wcount">🔗 ' + g.words.length + '개째</span><span class="wneed">' + (g.g === 'rev' ? '이 글자로 끝나는 말' : '다음 글자') + ' <b>' + esc(need) + '</b>' + (g.g === 'kung' ? ' <small>세 글자</small>' : '') + '</span></div>' +
         '<div class="wbar"><i></i></div>' +
         '<p class="g2note">' + (mine ? '<b>내 차례!</b> ' + (g.g === 'rev' ? '"' + esc(last[0]) + '"(으)로 끝나는 말' : '"' + esc(headAlts(lastChar(last)).join('/')) + '"(으)로 시작하는 ' + (g.g === 'kung' ? '세 글자' : '말')) : esc(nameOf(cur)) + ' 생각하는 중…') + '</p>' +
         '<form class="row wform"><input maxlength="8" autocomplete="off" aria-label="단어" placeholder="' + (mine ? '단어 입력' : '기다리는 중') + '"' + (mine ? '' : ' disabled') + '><button class="btn primary" type="submit"' + (mine ? '' : ' disabled') + '>내기</button></form>' +
@@ -549,7 +554,8 @@
       if (mine && focus && !g.vote) { api.focus(); setTimeout(() => inp.focus(), 40); }
     }
     function acceptWord(w, by) {
-      g.words.push(w);
+      g.words.push(w); (g.by = g.by || []).push(by);
+      setTimeout(() => { const c = $b && $b.querySelector('.wcar.now'); if (c && root.EB_THROWS) { const r = c.getBoundingClientRect(); root.EB_THROWS.burst(r.left + r.width / 2, r.top + r.height / 2, { n: 10, s: 4, c: ['#ffd23f', '#ff8ab0', '#5aa0e8', '#8fd18f'], v: 70, g: 120, t: 700 }); } }, 30);
       const r = recOf(by); if (r) api.bubble(r, g.g === 'kung' ? esc(w) + ' 쿵쿵따!' : esc(w), 2200);
       nextTurn(); renderWord(true);
     }

@@ -94,30 +94,88 @@
 
     const RACE = [['🐢', '거북'], ['🐇', '토끼'], ['🦊', '여우'], ['🦌', '순무'], ['🐉', '꼬마용']];
     const RACE_ODDS = 4.6;  // 모두 20% → 0.92 / 0.2
-    function raceTrack() {
-      return '<div class="track2">' + RACE.map((r, i) => '<div class="ln"><span class="rn">' + r[1] + '<em>' + ULT[i][0] + '</em></span><div class="lane"><span class="rr">' + r[0] + '</span><span class="rfx"></span><i class="fin"></i></div></div>').join('') + '</div>';
+    // ---------- 1.20 진짜 경마처럼: 카메라가 선두를 따라가는 픽셀 경주로 ----------
+    // 경주 결과(시뮬레이터)는 그대로, 그리는 것만 바뀌었어요.
+    const RCOL = ['#3f9a56', '#e5484d', '#f6a04a', '#3b82f6', '#a855f7'];
+    const RSPR = { 1: 'bunny', 2: 'fox', 3: 'sunmu', 4: 'dragon' };
+    const TURTLE = [['......gg....', '.....gGGg...', '..ssggGGggs.', '.sGGgGGgGGs.', 'ssGGgGGgGGss', '.ssssssssss.', '..f..f..f.f.'], ['......gg....', '.....gGGg...', '..ssggGGggs.', '.sGGgGGgGGs.', 'ssGGgGGgGGss', '.ssssssssss.', '.f..f..f..f.']];
+    const TPAL = { g: '#5aa860', G: '#3f7a46', s: '#8fd18f', f: '#4f8a52' };
+    const imgCache = {};
+    function racerImgs(i) {
+      if (imgCache[i]) return imgCache[i];
+      const S = root.EB_SPRITES, toImg = (svg) => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); return im; };
+      let fr;
+      if (i === 0) fr = TURTLE.map((r) => toImg(S.sprite(r, TPAL, 3)));
+      else { const F = S.frames(RSPR[i], 3, '', i === 3 ? 'fawn' : ''); fr = (F.walk || [F.idle]).map(toImg); }
+      return (imgCache[i] = fr);
     }
+    function raceTrack() {
+      return '<div class="track2 track3"><canvas class="rcv" width="720" height="330"></canvas><div class="rcom" aria-live="polite">🏇 출발선에 섰어요</div></div>';
+    }
+    function drawRace(cv, A, t, fxs, win, camX) {
+      const x = cv.getContext('2d'), W = 360, H = 165; x.setTransform(2, 0, 0, 2, 0, 0); x.imageSmoothingEnabled = false;
+      const U = 9.5, toX = (v) => (v - camX) * U + 40;   // 경주 거리 1 = 9.5px
+      // 하늘 · 관중석
+      const g = x.createLinearGradient(0, 0, 0, 40); g.addColorStop(0, '#8fd0f5'); g.addColorStop(1, '#dff4fb'); x.fillStyle = g; x.fillRect(0, 0, W, 40);
+      for (let i = -1; i < 14; i++) { const sx = Math.floor((i * 30 - camX * U * 0.5) % 420 + 420) % 420 - 30; x.fillStyle = '#c9a070'; x.fillRect(sx, 14, 30, 22); x.fillStyle = '#e5484d'; x.fillRect(sx, 10, 30, 4); x.fillStyle = '#fff'; for (let q = 0; q < 30; q += 6) x.fillRect(sx + q, 10, 3, 4);
+        for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) { const bob = Math.sin(t * 8 + i + q + r) > 0.6 ? 1 : 0; x.fillStyle = ['#ffd23f', '#ff8ab0', '#5aa0e8', '#8fd18f', '#f6a04a', '#c9b6ff'][(i + q + r) % 6]; x.fillRect(sx + 2 + q * 5, 17 + r * 6 - bob, 3, 3); } }
+      // 바깥 울타리
+      x.fillStyle = '#fff'; x.fillRect(0, 38, W, 3); for (let q = 0; q < 40; q++) x.fillRect(Math.floor((q * 12 - camX * U) % 480 + 480) % 480 - 60, 38, 2, 8);
+      // 잔디 · 흙길(레인 5개)
+      x.fillStyle = '#7cc277'; x.fillRect(0, 44, W, 6);
+      const LT = 50, LH = 20;
+      for (let i = 0; i < 5; i++) { x.fillStyle = i % 2 ? '#c98a52' : '#d29a5c'; x.fillRect(0, LT + i * LH, W, LH); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(0, LT + i * LH, W, 1); }
+      for (let q = 0; q < 60; q++) { x.fillStyle = 'rgba(120,70,30,.35)'; x.fillRect(Math.floor((q * 23 - camX * U) % 520 + 520) % 520 - 80, LT + (q * 37) % (LH * 5), 3, 1); }
+      x.fillStyle = '#7cc277'; x.fillRect(0, LT + LH * 5, W, H - LT - LH * 5); x.fillStyle = '#fff'; x.fillRect(0, LT + LH * 5, W, 2);
+      // 거리 표지와 결승선
+      x.font = 'bold 7px sans-serif'; x.textAlign = 'center';
+      for (let d = 10; d < 100; d += 10) { const px = toX(d); if (px < -10 || px > W + 10) continue; x.fillStyle = '#fff'; x.fillRect(px, 40, 2, 10); x.fillStyle = '#2b2622'; x.fillText((100 - d) + 'm', px + 1, 158); }
+      const fx0 = toX(100); if (fx0 < W + 10) { for (let r = 0; r < 25; r++) for (let c2 = 0; c2 < 2; c2++) { x.fillStyle = (r + c2) % 2 ? '#2b2622' : '#fff'; x.fillRect(fx0 + c2 * 3, LT + r * 4, 3, 4); } x.fillStyle = '#e5484d'; x.fillRect(fx0 - 1, 24, 2, 26); x.fillRect(fx0 - 12, 24, 13, 7); x.fillStyle = '#fff'; x.font = 'bold 6px sans-serif'; x.fillText('GOAL', fx0 - 5, 30); }
+      const st0 = toX(0); if (st0 > -10) { x.fillStyle = '#fff'; x.fillRect(st0, LT, 2, LH * 5); }
+      // 달리는 동물들
+      A.forEach((a, i) => {
+        const fr = racerImgs(i), px = toX(a.x), ly = LT + i * LH;
+        const moving = !(a.st === 'sulk' || a.st === 'trip') && win < 0;
+        const k = moving ? Math.floor(t * (a.st === 'dash' || a.st === 'sprint' || a.st === 'rocket' ? 16 : 9) + i) % fr.length : 0;
+        const im = fr[k], bob = moving && k % 2 ? -1 : 0;
+        // 번호표 · 그림자 · 먼지
+        x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(px - 9, ly + 15, 18, 2);
+        if (a.st === 'dash' || a.st === 'sprint' || a.st === 'rocket') for (let q = 0; q < 3; q++) { x.fillStyle = 'rgba(255,240,210,' + (0.7 - q * 0.2) + ')'; x.fillRect(px - 14 - q * 6 - (t * 40 % 6), ly + 12 - q, 4, 3); }
+        x.save(); x.translate(px, ly + 17 + bob);
+        if (a.st === 'trip') x.rotate(-0.6);
+        if (im && im.complete && im.naturalWidth) { const h = i === 0 ? 13 : 18, w = im.naturalWidth / im.naturalHeight * h; x.drawImage(im, -w / 2, -h + (i === 0 ? 1 : 0), w, h); }
+        x.restore();
+        x.fillStyle = RCOL[i]; x.fillRect(4, ly + 4, 12, 12); x.fillStyle = '#fff'; x.font = 'bold 8px sans-serif'; x.fillText(String(i + 1), 10, ly + 13);
+        if (a.st === 'sulk') { x.font = '10px sans-serif'; x.fillText('😤', px + 4, ly + 2); }
+      });
+      // 위쪽 미니맵 (전체 거리)
+      x.fillStyle = 'rgba(43,38,34,.75)'; x.fillRect(90, 3, 180, 6); A.forEach((a, i) => { x.fillStyle = RCOL[i]; x.fillRect(90 + a.x * 1.76, 2, 3, 8); });
+      x.textAlign = 'left';
+      if (win >= 0) { x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(0, 0, W, H); x.fillStyle = '#2b2622'; x.font = 'bold 18px sans-serif'; x.textAlign = 'center'; x.fillText('🏆 ' + RACE[win][1] + ' 우승!', W / 2, 92); x.textAlign = 'left'; }
+    }
+    function idleRace(root_) { const cv = root_.querySelector('.rcv'); if (!cv) return; const A = RACE.map(() => ({ x: 0, st: null })); racerImgs(0); [1, 2, 3, 4].forEach(racerImgs); drawRace(cv, A, 0, [], -1, 0); setTimeout(() => { if (cv.isConnected) drawRace(cv, A, 0, [], -1, 0); }, 300); const c = root_.querySelector('.rcom'); if (c) c.textContent = '🏇 출발선에 섰어요 · 1등 할 동물에 걸어요'; }
     // 경주 재생: 고정 간격으로 시뮬레이션을 돌리며 그려요. 끝나면 done(우승 번호)
     function playRace(root_, seed, onMsg, done) {
-      const race = newRace(seed), els = root_.querySelectorAll('.rr'), fxs = root_.querySelectorAll('.rfx');
-      let last = performance.now(), acc = 0, raf = 0, stopped = false;
+      const race = newRace(seed), cv = root_.querySelector('.rcv'), com = root_.querySelector('.rcom');
+      let last = performance.now(), acc = 0, raf = 0, stopped = false, cam = 0, endT = 0;
       const step = (n) => {
         if (stopped) return;
         acc += Math.min(0.1, (n - last) / 1000); last = n;
         while (acc >= 1 / 30 && race.win < 0) {
           acc -= 1 / 30; race.step();
           race.fx.forEach((f) => {
-            const e = fxs[f.i]; if (!e) return;
-            e.textContent = f.ico + ' ' + f.txt; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+            if (com) { com.textContent = '📣 ' + (f.i + 1) + '번 ' + RACE[f.i][1] + ': ' + f.ico + ' ' + f.txt; com.classList.remove('on'); void com.offsetWidth; com.classList.add('on'); }
             if (onMsg) onMsg(RACE[f.i][1] + ': ' + f.ico + ' ' + f.txt);
             snd(f.ico === '😤' || f.ico === '💫' ? 'bad' : 'jump');
           });
         }
-        race.A.forEach((a, i) => {
-          els[i].style.left = a.x + '%'; if (fxs[i]) fxs[i].style.left = Math.min(74, a.x + 6) + '%';
-          els[i].classList.toggle('sulk', a.st === 'sulk' || a.st === 'trip'); els[i].classList.toggle('fast', a.st === 'sprint' || a.st === 'dash' || a.st === 'rocket');
-        });
-        if (race.win >= 0) { done(race.win); return; }
+        const lead = Math.max(...race.A.map((a) => a.x)), want = Math.max(0, Math.min(100 - 29, lead - 24));
+        cam += (want - cam) * 0.12;
+        if (cv) drawRace(cv, race.A, race.t, race.fx, race.win, cam);
+        if (race.win >= 0) {
+          if (!endT) { endT = n; if (com) com.textContent = '🏁 ' + (race.win + 1) + '번 ' + RACE[race.win][1] + ' 결승선 통과!'; }
+          if (n - endT > 700) { done(race.win); return; }
+        }
         raf = requestAnimationFrame(step);
       };
       raf = requestAnimationFrame(step);
@@ -148,7 +206,7 @@
     function openGame(k) {
       if (cur || T) return;
       const ov = document.createElement('div'); ov.className = 'casino';
-      ov.innerHTML = '<div class="cpanel"><header><b>' + GAMES[k][1] + ' ' + GAMES[k][0] + '</b><span class="cbal"></span><button type="button" class="icon-btn" data-x aria-label="닫기">✕</button></header>' +
+      ov.innerHTML = '<div class="cpanel' + (k === 'race' ? ' wide' : '') + '"><header><b>' + GAMES[k][1] + ' ' + GAMES[k][0] + '</b><span class="cbal"></span><button type="button" class="icon-btn" data-x aria-label="닫기">✕</button></header>' +
         '<div class="cbets">걸 하트 ' + BETS.map((b) => '<button type="button" data-bet="' + b + '" aria-pressed="' + (b === bet) + '">' + b + '</button>').join('') + '</div><div class="cbody"></div><p class="cmsg" role="status"></p></div>';
       document.body.appendChild(ov); api.dragging(true);
       const body = ov.querySelector('.cbody'), msg = ov.querySelector('.cmsg'), bal = ov.querySelector('.cbal');
@@ -267,10 +325,10 @@
         let busy = false, run = null;
         body.innerHTML = raceTrack() + '<div class="cact">' + RACE.map((r, i) => '<button type="button" class="btn" data-a="' + i + '">' + r[0] + ' 걸기 ×' + RACE_ODDS + '</button>').join('') + '</div>' +
           '<p class="hint">궁극기: 🐢 등껍질 로켓 · 🐇 달까지 대점프 · 🦊 둔갑술(앞 동물과 자리 바꾸기) · 🦌 메테오(1등을 뒤로) · 🐉 불꽃 숨결(앞 동물 겁주기)</p>';
+        idleRace(body);
         body.querySelectorAll('.cact [data-a]').forEach((b) => b.addEventListener('click', () => {
           if (busy || !canBet(bet)) return; busy = true; say('출발!');
           const pick = +b.dataset.a;
-          body.querySelectorAll('.rr').forEach((e) => { e.style.left = '0%'; });
           run = playRace(body, (Math.random() * 4294967295) >>> 0, (m) => say(m), (win) => {
             busy = false;
             if (pick === win) { const w = Math.round(bet * RACE_ODDS); pay(w, '동물 경주'); say(RACE[win][1] + ' 우승! 맞혔어요 +' + w, 'win'); snd('jackpot'); }
@@ -316,7 +374,7 @@
     function openTable(ev) {
       T = { tid: ev.tid, g: ev.g, host: ev.host, ids: ev.ids.slice(), names: ev.names || {}, n: 0, phase: 'wait', bets: {}, res: {}, mine: null, hands: {}, dl: [], done: {}, empty: 0, timers: [], until: 0 };
       const ov = document.createElement('div'); ov.className = 'casino'; T.ov = ov;
-      ov.innerHTML = '<div class="cpanel table"><header><b>' + MULTI[T.g] + '</b><span class="cbal"></span><button type="button" class="icon-btn" data-x aria-label="나가기">✕</button></header>' +
+      ov.innerHTML = '<div class="cpanel table' + (T.g === 'crace' ? ' wide' : '') + '"><header><b>' + MULTI[T.g] + '</b><span class="cbal"></span><button type="button" class="icon-btn" data-x aria-label="나가기">✕</button></header>' +
         '<div class="cbets">걸 하트 ' + BETS.map((b) => '<button type="button" data-bet="' + b + '" aria-pressed="' + (b === bet) + '">' + b + '</button>').join('') + '</div>' +
         '<div class="tseat"></div><div class="cbody"></div><p class="cmsg" role="status"></p><p class="ttime"></p></div>';
       document.body.appendChild(ov); api.dragging(true);
@@ -364,7 +422,7 @@
       const lock = T.phase !== 'bet' || !!T.mine || left() <= 0;
       if (g === 'crace') {
         if (!B.querySelector('.track2')) {
-          B.innerHTML = raceTrack() + '<div class="cact"></div>';
+          B.innerHTML = raceTrack() + '<div class="cact"></div>'; idleRace(B);
         }
         B.querySelector('.cact').innerHTML = RACERS.map((r, i) => '<button type="button" class="btn" data-p="' + i + '"' + (lock ? ' disabled' : '') + '>' + r[0] + ' 걸기</button>').join('');
       } else if (g === 'croul') {
@@ -453,7 +511,7 @@
       }
       if (ev.a === 'round' && from === T.host) {
         T.n = +ev.n || T.n + 1; T.phase = 'bet'; T.until = Date.now() + BET_SEC * 1000; T.bets = {}; T.res = {}; T.mine = null; T.hands = {}; T.dl = []; T.done = {};
-        if (T.g === 'crace') T.body.querySelectorAll('.rr').forEach((e) => { e.style.left = '0%'; });
+        if (T.g === 'crace') idleRace(T.body);
         say2(T.n + '번째 판 · ' + (left() > 0 ? (T.g === 'cbj' ? '참가할 사람은 하트를 고르고 "참가"!' : '하트를 고르고 걸어요!') : '티켓이 없어서 구경만 할 수 있어요'));
         drawBody(); drawSeats(); return;
       }

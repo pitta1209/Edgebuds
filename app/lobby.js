@@ -20,6 +20,8 @@
     function draw() {
       if (!L) return;
       if (!L.el) { L.el = document.createElement('div'); L.el.className = 'lobby'; document.body.appendChild(L.el); }
+      // 1.20: 내 캐릭터 바로 위에 띄워요 (눈에 잘 띄게)
+      try { const r = me.el && me.el.getBoundingClientRect(); if (r && r.width) { const w = 320; L.el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; L.el.style.right = 'auto'; L.el.style.top = Math.max(8, r.top - 110) + 'px'; L.el.style.bottom = 'auto'; } } catch (e) { /* 무시 */ }
       const left = Math.max(0, Math.ceil((L.until - Date.now()) / 1000)), host = L.host === me.id, ids = Array.from(L.ids), need = minOf(L.g);
       L.el.innerHTML = '<div class="lring" style="--p:' + (left / 10) + '"><b>' + left + '</b></div>' +
         '<div class="linfo"><span class="sub">' + esc(nameOf(L.host)) + '님이 열었어요</span><b>' + NAMES[L.g] + '</b>' +

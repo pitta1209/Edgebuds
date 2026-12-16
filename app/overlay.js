@@ -276,6 +276,7 @@
     if (dnd || load('eb_chatnote', true) === false) return;
     if (panelOpen && curTab === 'chat') return;
     const now = Date.now(); if (now - lastNote < 4000) return; lastNote = now;
+    if (eb.notify) { eb.notify({ title: n > 1 ? '안 읽은 채팅 ' + n + '개' : 'Edgebuds · ' + name, body: String(text).slice(0, 80), reply: true, tab: 'chat' }); return; }
     try {
       if (typeof Notification === 'undefined' || Notification.permission === 'denied') return;
       const nt = new Notification(n > 1 ? '안 읽은 채팅 ' + n + '개' : 'Edgebuds · ' + name, { body: String(text).slice(0, 80), silent: true, tag: 'eb-chat' });
@@ -642,8 +643,8 @@
       box.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { const m = ms.find((x) => x.id === b.dataset.w); setWhisper(m); box.hidden = true; }));
       return;
     }
-    box.innerHTML = '<button type="button" class="mrow" data-m="poll">📊 투표 만들기</button><button type="button" class="mrow" data-m="whisper">🤫 귓속말 보내기</button>';
-    box.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); renderMore(b.dataset.m); }));
+    box.innerHTML = '<button type="button" class="mrow" data-m="poll">📊 투표 만들기</button><button type="button" class="mrow" data-m="whisper">🤫 귓속말 보내기</button><button type="button" class="mrow" data-m="share">📺 화면 공유하기</button>';
+    box.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); if (b.dataset.m === 'share') { box.hidden = true; if (api.desk) api.desk.startShare(); return; } renderMore(b.dataset.m); }));
   }
   $('moreBtn').addEventListener('click', () => { const b = $('moreBox'); closePops('moreBox'); b.hidden = !b.hidden; if (!b.hidden) renderMore(); });
   if ($('whisperX')) $('whisperX').addEventListener('click', () => setWhisper(null));
@@ -815,7 +816,7 @@
   function presenceText(id) {
     if (id === me.id) return dnd ? '🔕 방해금지 중' : '🟢 지금 온라인';
     const p = peers.get(id);
-    if (p) return p.dnd ? '🔕 방해금지 중' : p.status === 'away' ? '💤 자리 비움' : '🟢 지금 온라인';
+    if (p) return (p.dnd ? '🔕 방해금지 중' : p.status === 'away' ? '💤 자리 비움' : '🟢 지금 온라인') + (p.np ? ' · 🎵 ' + p.np : p.yt ? ' · 📺 유튜브 보는 중' : '');
     const c = cards[id]; if (!c) return '';
     return '⚪ ' + agoText(c.last) + ' 온라인' + (c.dnd ? ' (방해금지였어요)' : '');
   }
@@ -843,6 +844,7 @@
     rec.seen = Date.now();
     if (p.pk) setPk(p.id, p.pk);
     rec.dnd = !!p.dnd;
+    rec.np = typeof p.np === 'string' ? p.np.slice(0, 60) : ''; rec.yt = !!p.yt;
     if (!cards[p.id] || Date.now() - cards[p.id].last > 60000 || cards[p.id].dnd !== rec.dnd) { cards[p.id] = { name: rec.name, animal: rec.animal, last: Date.now(), dnd: rec.dnd, away: rec.status === 'away', p: slimP(p) }; saveCards(); }
     peers.set(p.id, rec);
     renderDock();
@@ -853,6 +855,7 @@
     if (extras3) extras3.onPresence(rec, p);
     if (grow) grow.onPresence(rec, p);
     if (deco) deco.onPresence(rec, p);
+    if (api.desk) api.desk.onPresence(rec, p);
     if (isNew && Date.now() - joinedAt > 4000) {
       // 잠깐 끊겼다 다시 들어온 거면(1분 안) 알리지 않아요
       if (leaveT[p.id]) { clearTimeout(leaveT[p.id]); delete leaveT[p.id]; }
@@ -960,6 +963,9 @@
         break;
       case 'water': case 'goldcrop':
         if (api.farm) api.farm.onEvent(ev);
+        break;
+      case 'scr':
+        if (api.desk) api.desk.onEvent(ev, from);
         break;
       case 'xgift':
         if (api.xmas) api.xmas.onEvent(ev);
@@ -1400,7 +1406,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes, .mathpick, .lboard, .casino')) || !!(window.EB_DRAGON_HIT && window.EB_DRAGON_HIT(e));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes, .mathpick, .lboard, .casino, .scrview, .scrchip, .scrhost, .scrpick')) || !!(window.EB_DRAGON_HIT && window.EB_DRAGON_HIT(e));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); if (!ui) giveBackFocus(); else clearTimeout(gbT); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); giveBackFocus(); } });
@@ -1421,6 +1427,13 @@
   eb.on('idle', (sec) => { const a = sec >= 300; if (a !== autoAway) { autoAway = a; updateMyStatus(); } });
   eb.on('quiet', (v) => setQuiet(v));
   eb.on('toggle-panel', (force) => togglePanel(force === true ? true : undefined));
+  // 1.21: 전역 단축키 · 알림에서 답장
+  eb.on('hotkey', () => {
+    if (panelOpen && curTab === 'chat') { togglePanel(false); if (eb.unfocus) eb.unfocus(); return; }
+    togglePanel(true); showTab('chat'); setTimeout(() => { const m = $('msg'); if (m) m.focus(); }, 80);
+  });
+  eb.on('notify-click', (tab) => { try { api.openTab(tab === 'chat' ? 'chat' : 'home'); } catch (e) { /* 무시 */ } });
+  eb.on('notify-reply', (t) => { if (typeof t === 'string' && t.trim()) sendChat(t.trim().slice(0, MAXLEN)); });
 
   // 오래 소식 없는 친구 정리
   setInterval(() => {
@@ -1458,10 +1471,26 @@
     if (!connected || !room) { game.toast('연결된 뒤에 게임을 열 수 있어요'); return; }
     if (game.active || (games2 && games2.active)) { game.toast('이미 게임이 진행 중이에요'); return; }
     if (me.extra && +me.extra.study > Date.now()) { game.toast('공부 중엔 게임을 열 수 없어요. 공부를 마치고 놀아요!', 2400); return; }
+    // 1.20: 묶은 카드는 규칙을 먼저 골라요
+    if (b.dataset.g === 'wordset' || b.dataset.g === 'numset') { pickMode(b.dataset.g, b); return; }
+    const n = 1 + peers.size, need = +b.dataset.min || 1;
+    if (n < need) { game.toast('이 게임은 ' + need + '명부터 할 수 있어요. 지금 ' + n + '명 접속 중', 2200); return; }
     togglePanel(false);
     if (b.dataset.g === 'math') { pickMathLevel(() => lobby.open('math')); return; }
     lobby.open(b.dataset.g);
   });
+  function pickMode(set, anchor) {
+    document.querySelectorAll('.modepick').forEach((e) => e.remove());
+    const M = set === 'wordset' ? [['word', '🚂', '끝말잇기', '끝 글자로 시작하는 말', 2], ['kung', '🥁', '쿵쿵따', '세 글자만, 리듬 타며', 2], ['rev', '🔁', '앞말잇기', '앞 글자로 끝나는 말', 2]] : [['updown', '⬆️', '업다운', '1~100 숫자, 업? 다운?', 1], ['base', '⚾', '숫자 야구', '세 자리 숫자 스트라이크·볼', 1]];
+    const ov = document.createElement('div'); ov.className = 'modepick';
+    ov.innerHTML = '<b>' + (set === 'wordset' ? '🚂 말잇기 규칙 고르기' : '🔢 숫자 맞히기 방식 고르기') + '</b>' + M.map((m) => '<button type="button" data-m="' + m[0] + '" data-min="' + m[4] + '"><span class="gi">' + m[1] + '</span><span><b>' + m[2] + '</b><small>' + m[3] + '</small></span></button>').join('');
+    anchor.after(ov);
+    ov.addEventListener('click', (e) => { const x = e.target.closest('[data-m]'); if (!x) return; ov.remove(); const hb = gameMenu.querySelector('.ghidden [data-g="' + x.dataset.m + '"]'); if (hb) { hb.dataset.min = x.dataset.min; hb.click(); } });
+    setTimeout(() => document.addEventListener('click', function off(ev) { if (!ov.contains(ev.target) && ev.target !== anchor) { ov.remove(); document.removeEventListener('click', off); } }), 0);
+  }
+  // 지금 인원으로 할 수 있는 게임만 또렷하게
+  function paintGames() { const n = 1 + peers.size; gameMenu.querySelectorAll('.gcard[data-min]').forEach((b) => { const ok = n >= +b.dataset.min; b.classList.toggle('need', !ok); const em = b.querySelector('.gmin'); if (em) em.textContent = ok ? (+b.dataset.min > 1 ? b.dataset.min + '명부터 · 지금 가능' : '혼자도 OK') : b.dataset.min + '명부터 · ' + (+b.dataset.min - n) + '명 더 필요'; }); }
+  setInterval(paintGames, 3000); setTimeout(paintGames, 1500);
   // 암산 대결 단계 고르기 (1~6)
   function pickMathLevel(go) {
     document.querySelectorAll('.mathpick').forEach((e) => e.remove());
@@ -1576,6 +1605,7 @@
     placeFurni: (k) => extras2 && extras2.placeFurni(k),
     studying: () => !!(extras && extras.studying),
     profile: (r) => market && market.showProfile(r),
+    sendChat: (t) => sendChat(t),
     presenceText, cardRec, offlineRecs, groupCode: () => (group ? N.fmtCode(group.code) : ''), sendPhotoFile: (f) => sendPhoto(f), cardsRaw: () => cards, syncAcc: () => extras && extras.syncExtra(), equippedAcc: () => (extras ? extras.equipped() : []),
     grantTrial: (k, ms) => !!(grow && grow.grantTrial(k, ms)),
     listItem: (i, n, p) => market && market.addListing(i, n, p),
@@ -1616,6 +1646,7 @@
   api.xmas = window.EB_XMAS.init(api);
   api.casino = window.EB_CASINO.init(api);
   if (window.EB_UI16) api.ui16 = window.EB_UI16.init(api);
+  if (window.EB_DESK) api.desk = window.EB_DESK.init(api, eb, { tempQuiet: (v) => { if (v) { if (!quiet) { api._tq = true; setQuiet(true); } } else if (api._tq) { api._tq = false; setQuiet(false); } } });
   window.EB_DEBUG = { throwAt: (item) => { const o = Array.from(peers.values())[0] || me; animateThrow(o, me, item); }, meteor: () => playMeteor(me, me) };
   if (window.EB_AMB && $('eAmb')) { $('eAmb').checked = window.EB_AMB.isOn(); $('eAmb').addEventListener('change', (e) => { window.EB_AMB.set(e.target.checked); const bt = $('bgmToggle'); if (bt) { bt.textContent = e.target.checked ? '🔊 켜짐' : '🔇 꺼짐'; bt.classList.toggle('on', e.target.checked); bt.setAttribute('aria-pressed', String(e.target.checked)); } }); }
   if (window.EB_BIGDRAGON) {
