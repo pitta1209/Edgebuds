@@ -183,6 +183,7 @@ function trayWithNumber(n) {
 }
 
 // ---------- 맨 앞 창 읽기 (창 위 캐릭터 · 유튜브 · 발표 · 전체화면 · 음악) ----------
+const dbg = { started: 0, err: '', lines: 0, last: null, reason: '', exit: null };
 let front = null, poller = null, pollBuf = '', lastFrontAt = 0, userHidden = false, autoHidden = false;
 const needFront = () => desk.ledge || desk.ytQuiet || desk.ytShow || desk.present || !desk.fullTop || desk.music;
 function accessOK() { return !MAC || systemPreferences.isTrustedAccessibilityClient(false); }
@@ -233,25 +234,27 @@ function startPoller() {
   if (!needFront() || (!MAC && !WIN)) return;
   if (MAC && !accessOK()) { send('desk-perm', 'need'); return; }
   try {
-    if (MAC) poller = spawn('/usr/bin/osascript', ['-l', 'JavaScript', '-e', MAC_JXA.replace(/MUSIC/g, desk.music ? 'true' : 'false')], { stdio: ['ignore', 'pipe', 'ignore'] });
-    else poller = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', WIN_PS.replace(/MUSIC/g, desk.music ? '$true' : '$false')], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+    if (MAC) poller = spawn('/usr/bin/osascript', ['-l', 'JavaScript', '-e', MAC_JXA.replace(/MUSIC/g, desk.music ? 'true' : 'false')], { stdio: ['ignore', 'pipe', 'pipe'] });
+    else poller = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', WIN_PS.replace(/MUSIC/g, desk.music ? '$true' : '$false')], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   } catch (e) { poller = null; return; }
   const me = poller;
-  pollBuf = '';
+  pollBuf = ''; dbg.started = Date.now(); dbg.err = ''; dbg.lines = 0;
+  if (me.stderr) { me.stderr.setEncoding('utf8'); me.stderr.on('data', (d) => { dbg.err = (dbg.err + d).slice(-400); }); }
   me.stdout.setEncoding('utf8');
   me.stdout.on('data', (d) => {
     pollBuf += d; let i;
     while ((i = pollBuf.indexOf('\n')) >= 0) { const line = pollBuf.slice(0, i).trim(); pollBuf = pollBuf.slice(i + 1); if (line) onFront(line); }
     if (pollBuf.length > 20000) pollBuf = '';
   });
-  me.on('exit', () => { if (poller === me) { poller = null; setTimeout(() => { if (!poller && needFront()) startPoller(); }, 15000); } });
+  me.on('exit', (code) => { dbg.exit = code; if (poller === me) { poller = null; setTimeout(() => { if (!poller && needFront()) startPoller(); }, 15000); } });
 }
 const SELF = /^(edgebuds|electron)$/i;
 const BROWSER = /chrome|safari|edge|msedge|firefox|arc|whale|brave|opera|vivaldi/i;
 const PRESENT = /keynote|powerpnt|powerpoint/i;
 let lastMusic = '';
 function onFront(line) {
-  let o; try { o = JSON.parse(line); } catch (e) { return; }
+  let o; try { o = JSON.parse(line); } catch (e) { dbg.err = ('JSON? ' + line).slice(0, 200); return; }
+  dbg.lines++; dbg.last = { app: o.app, title: String(o.title || '').slice(0, 40), x: o.x, y: o.y, w: o.w, h: o.h, at: Date.now() };
   if (o.err && /not allowed|1002|-1719|assistive/i.test(o.err)) { send('desk-perm', 'need'); stopPoller(); return; }
   if (typeof o.music === 'string' && o.music !== lastMusic) { lastMusic = o.music.slice(0, 80); send('desk-music', desk.music ? lastMusic : ''); }
   if (!o.app || SELF.test(o.app)) return;   // 우리 창이 앞이면 직전 값 유지
@@ -264,10 +267,11 @@ function onFront(line) {
   const present = full && (PRESENT.test(o.app) || /slide ?show|슬라이드 ?쇼|프레젠테이션 재생/i.test(title));
   const yt = BROWSER.test(o.app) && /youtube/i.test(title);
   // 창 윗변: 이 모니터 안에 있고, 위쪽이 너무 붙어있지 않은 보통 창만
-  let ledge = null;
+  let ledge = null; dbg.reason = !desk.ledge ? '설정이 꺼져 있어요' : !r ? '창 위치를 못 읽었어요' : full ? '전체화면 창이에요' : r.width <= 220 || r.height <= 120 ? '창이 너무 작아요' : '';
   if (desk.ledge && r && !full && r.width > 220 && r.height > 120) {
     const top = r.y, left = Math.max(r.x, wa.x), right = Math.min(r.x + r.width, wa.x + wa.width);
     if (top > wa.y + 70 && top < wa.y + wa.height - 120 && right - left > 160) ledge = { x0: left - wa.x, x1: right - wa.x, top: top - wa.y };
+    else dbg.reason = top <= wa.y + 70 ? '창이 화면 맨 위에 붙어 있어요 (최대화된 창은 위에 올라설 자리가 없어요)' : top >= wa.y + wa.height - 120 ? '창이 너무 아래에 있어요' : right - left <= 160 ? '이 모니터에 보이는 부분이 좁아요' : '창이 다른 모니터에 있어요';
   }
   // 전체화면 / 발표: 숨기기
   const wantHide = (present && desk.present) || (full && !desk.fullTop);
@@ -407,6 +411,7 @@ ipcMain.on('notify', (_e, o) => {
 });
 
 // ---------- 컴퓨터 연동 설정 ----------
+ipcMain.handle('desk-dbg', () => ({ running: !!poller, platform: process.platform, perm: MAC ? (accessOK() ? 'ok' : 'need') : 'ok', need: needFront(), started: dbg.started, lines: dbg.lines, last: dbg.last, err: dbg.err, exit: dbg.exit, reason: dbg.reason, ledge: front && front.ledge, area: curDisplay().workArea }));
 ipcMain.handle('desk-get', () => Object.assign({}, desk, {
   login: (() => { try { return !!app.getLoginItemSettings().openAtLogin; } catch (e) { return false; } })(),
   perm: MAC ? (accessOK() ? 'ok' : 'need') : 'ok',

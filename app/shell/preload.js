@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('eb', {
   notify: (o) => ipcRenderer.send('notify', { title: String(o && o.title || ''), body: String(o && o.body || ''), reply: !!(o && o.reply), tab: String(o && o.tab || 'chat') }),
   desk: {
     get: () => ipcRenderer.invoke('desk-get'),
+    dbg: () => ipcRenderer.invoke('desk-dbg'),
     set: (k, v) => ipcRenderer.invoke('desk-set', String(k), !!v),
     openPerm: () => ipcRenderer.send('desk-perm-open'),
     moveDisplay: (dir) => ipcRenderer.send('move-display', dir > 0 ? 1 : -1),

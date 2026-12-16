@@ -8,6 +8,7 @@
     const { $, esc, me, peers } = api;
     const ok = !!(eb && eb.desk && eb.shell >= 3);
     root.EB_DESK.dbg = { api };
+    let G_dbgT = 0;
     let st = {}, front = null, disp = { left: false, right: false, count: 1 };
 
     // ---------- 설정 화면 ----------
@@ -41,6 +42,7 @@
           return '<label class="switch"><input type="checkbox" role="switch" data-dk="' + k + '"' + (st[k] ? ' checked' : '') + (off ? ' disabled' : '') + '><span class="track" aria-hidden="true"></span>' + t + (d(pf) || off ? ' <span class="sub">(' + (off ? 'Windows 10 2004 이상에서만 돼요' : d(pf)) + ')</span>' : '') + '</label>';
         }).join('') +
         (st.hotkey && !st.hotkeyOK ? '<p class="sub warn">⚠️ 다른 앱이 같은 단축키를 쓰고 있어서 등록하지 못했어요.</p>' : '') +
+        '<details class="deskdbg"><summary>🔧 창 위 캐릭터가 안 될 때: 상태 보기</summary><pre data-dbg>불러오는 중…</pre><button type="button" class="btn sm ghost" data-copydbg>복사</button></details>' +
         '<div class="deskmon"><span class="sub">🖥 모니터 ' + disp.count + '개' + (disp.count > 1 ? ' · 내 캐릭터가 화면 끝으로 가면 옆 모니터로 넘어가요' : '') + '</span>' + (disp.count > 1 ? '<button type="button" class="btn sm ghost" data-mon>다른 모니터로 보내기</button>' : '') + '</div>';
       box.querySelectorAll('[data-dk]').forEach((c) => c.addEventListener('change', async () => {
         const r = await eb.desk.set(c.dataset.dk, c.checked);
@@ -52,6 +54,19 @@
         setTimeout(renderSettings, 300);
       }));
       const pb = box.querySelector('[data-perm]'); if (pb) pb.addEventListener('click', () => { eb.desk.openPerm(); api.toast('시스템 설정에서 Edgebuds를 켜 주세요. 켜면 10초 안에 알아서 시작해요', 3200); });
+      const dd = box.querySelector('.deskdbg');
+      if (dd && eb.desk.dbg) {
+        const fill = async () => { const pre = dd.querySelector('[data-dbg]'); if (!pre || !dd.open) return; let d; try { d = await eb.desk.dbg(); } catch (e) { pre.textContent = '상태를 못 가져왔어요 (설치 파일이 예전 버전일 수 있어요)'; return; }
+          const L = d.last, ago = L ? Math.round((Date.now() - L.at) / 1000) + '초 전' : '없음';
+          pre.textContent = ['감지 프로그램: ' + (d.running ? '실행 중' : '멈춤') + (d.exit != null ? ' (종료 코드 ' + d.exit + ')' : '') + (d.perm === 'need' ? ' · 맥 권한 필요' : ''),
+            '받은 줄 수: ' + d.lines + ' · 마지막: ' + ago,
+            '앞 창: ' + (L ? (L.app || '?') + ' "' + (L.title || '') + '" ' + [L.x, L.y, L.w, L.h].join(',') : '없음'),
+            '화면 영역: ' + [d.area.x, d.area.y, d.area.width, d.area.height].join(','),
+            '창 위 자리: ' + (d.ledge ? '있음 (' + Math.round(d.ledge.x0) + '~' + Math.round(d.ledge.x1) + ', 높이 ' + Math.round(d.ledge.top) + ')' : '없음' + (d.reason ? ' — ' + d.reason : '')),
+            d.err ? '오류: ' + d.err.replace(/\s+/g, ' ').slice(0, 300) : ''].filter(Boolean).join('\n'); };
+        dd.addEventListener('toggle', fill); clearInterval(G_dbgT); G_dbgT = setInterval(fill, 1500);
+        dd.querySelector('[data-copydbg]').addEventListener('click', () => { eb.copyText(dd.querySelector('[data-dbg]').textContent); api.toast('복사했어요. 채팅에 붙여넣어 보내 주세요', 2000); });
+      }
       const mb = box.querySelector('[data-mon]'); if (mb) mb.addEventListener('click', () => eb.desk.nextDisplay());
     }
     setTimeout(mountSettings, 500);
