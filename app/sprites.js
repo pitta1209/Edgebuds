@@ -412,6 +412,24 @@
     const band = ('.'.repeat(Math.max(0, c - 1)) + '666').padEnd(W, '.').slice(0, W);
     return [crown, band].concat(r);
   }
+  // 녹는 모양: 위는 아래로 눌리고, 바닥은 옆으로 퍼져서 웅덩이가 돼요 (같은 색 그대로)
+  function meltRows(rows, k, maxK) {
+    const H = rows.length, W0 = rows[0].length, pad = maxK * 2, W = W0 + pad * 2;
+    let B = H - 1; while (B > 0 && !/[^.]/.test(rows[B])) B--;
+    const out = Array.from({ length: H }, () => Array(W).fill('.'));
+    const s = 1 - 0.15 * k;
+    for (let y = B; y >= 0; y--) { const src = B - Math.round((B - y) / s); if (src < 0) break; const r = rows[src]; for (let x = 0; x < W0; x++) if (r[x] !== '.') out[y][x + pad] = r[x]; }
+    if (k > 0) {
+      // 바닥 줄에서 몸 색(가장 많이 쓴 색)과 테두리 색을 골라 웅덩이를 그려요
+      const cnt = {}; for (let y = Math.max(0, B - 4); y <= B; y++) for (const c of rows[y]) if (c !== '.') cnt[c] = (cnt[c] || 0) + 1;
+      const edge = (rows[B].match(/[^.]/) || ['o'])[0]; delete cnt[edge];
+      const body = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || edge;
+      let x0 = W, x1 = -1; for (let x = 0; x < W; x++) if (out[B][x] !== '.') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+      for (let d = 0; d < Math.min(3, k); d++) { const y = B - d, a = x0 - k * 2 + d * 2, b = x1 + k * 2 - d * 2; for (let x = Math.max(0, a); x <= Math.min(W - 1, b); x++) { if (out[y][x] === '.' || d === 0) out[y][x] = (x === a || x === b) ? edge : body; } }
+      for (let x = Math.max(0, x0 - k * 2); x <= Math.min(W - 1, x1 + k * 2); x++) if (B + 1 < H && k >= 2) out[B][x] = out[B][x] === '.' ? edge : out[B][x];
+    }
+    return out.map((r) => r.join(''));
+  }
   function frames(k, px, acc, skin) {
     if (!(k === 'sunmu' || k === 'sunmu_baby') || !SKINS[skin]) skin = '';
     if (!A[k] && k !== 'sunmu' && k !== 'sunmu_baby') k = 'deer';
@@ -545,7 +563,18 @@
         angry: [mv('hop+droop+out'), mv('droop+up'), mv('hop+droop+out'), mv('droop+up')],
         eat: [mv('wave1'), mv('hop+wave2'), mv('wave1'), mv('wave2')],
         hug: [mv('heart'), mv('heart+hop'), mv('heart+tilt'), mv('heart+hop'), mv('heart+tiltR')],
-        melt: [mv('heart+tilt'), mv('heart+hop'), mv('heart+tiltR'), mv('heart+hop')]
+        // 1.23.2 새 이모티콘용
+        shock: [mv('hop+out'), mv('out'), mv('hop+out'), mv('out')],
+        shy: [mv('cover'), mv('cover+tilt'), mv('cover'), mv('cover+tiltR')],
+        sleepy: [mv('droop', true), mv('droop+tilt', true), mv('droop', true), mv('', true)],
+        bow: [mv(''), mv('droop', true), mv('droop', true), mv('')],
+        hmm: [mv('tilt'), mv('tilt'), mv('tiltR'), mv('tiltR')],
+        ears: [mv('earL'), mv('earR'), mv('earL'), mv('earR')],
+        best: [mv('up'), mv('hop+up'), mv('up'), mv('hop+up')],
+        spin: [mv('tilt+out'), mv('hop+up'), mv('tiltR+out'), mv('hop+up')],
+        stomp: [mv('footL+droop+out'), mv('footR+droop+out'), mv('footL+droop+out'), mv('footR+droop+out')],
+        // 1.23.2: 진짜로 녹아요 (흘러내려 웅덩이가 됐다가 다시 뿅)
+        melt: (() => { const base = { rows: fawnFrame('idle', 1, true, ''), pal: FAWN_PAL, off: 1 }; const R = decorate(base, 'idle'); const P = Object.assign({}, FAWN_PAL, SKINS[skin].pal, ACC_PAL, SKIN_PAL); const k = [0, 1, 2, 3, 4, 4, 4, 2]; return k.map((n) => sprite(meltRows(R, n, 4), P, spx)); })()
       };
     }
     if ((isS || isB) && !fawnB) {

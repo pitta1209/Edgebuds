@@ -19,12 +19,28 @@
       love: ['사랑해', () => fr('sunmu', 'fawn').emo.hug], sad: ['흑흑', () => fr('sunmu', 'fawn').emo.sad], mad: ['화났어', () => fr('sunmu', 'fawn').emo.angry],
       yum: ['냠냠', () => fr('sunmu', 'fawn').emo.eat], melt: ['녹는다', () => fr('sunmu', 'fawn').emo.melt], hi: ['안녕', () => fr('sunmu', 'fawn').idleSeq.slice(10, 15)]
     }],
+    fawn2: ['노말 순무 감정 2', 600, {
+      shock: ['깜짝!', () => fr('sunmu', 'fawn').emo.shock], shy: ['부끄', () => fr('sunmu', 'fawn').emo.shy], sleepy: ['졸려…', () => fr('sunmu', 'fawn').emo.sleepy],
+      bow: ['꾸벅', () => fr('sunmu', 'fawn').emo.bow], hmm: ['갸웃?', () => fr('sunmu', 'fawn').emo.hmm], ears: ['쫑긋', () => fr('sunmu', 'fawn').emo.ears],
+      best: ['최고!', () => fr('sunmu', 'fawn').emo.best], spin: ['신난다', () => fr('sunmu', 'fawn').emo.spin], stomp: ['쿵쿵 짜증', () => fr('sunmu', 'fawn').emo.stomp]
+    }],
+    pals2: ['더 많은 친구들', 200, {
+      hamster: ['햄스터', () => fr('hamster').walk], otter: ['수달', () => fr('otter').walk], panda: ['판다', () => fr('panda').walk], fox: ['여우', () => fr('fox').walk],
+      pig: ['돼지', () => fr('pig').walk], chick: ['병아리', () => fr('chick').walk], koala: ['코알라', () => fr('koala').walk], hedgehog: ['고슴도치', () => fr('hedgehog').walk],
+      dino: ['공룡', () => fr('dino').walk], octopus: ['문어', () => fr('octopus').walk], ghost: ['유령', () => fr('ghost').walk], tiger: ['호랑이', () => fr('tiger').walk]
+    }],
+    poses: ['친구들 표정', 300, {
+      catup: ['고양이 번쩍', () => fr('cat').held], dogsit: ['강아지 앉아', () => [fr('dog').idle, fr('dog').sit, fr('dog').sit, fr('dog').blink]], pengnap: ['펭귄 졸음', () => [fr('penguin').idle, fr('penguin').blink, fr('penguin').sit, fr('penguin').sit]],
+      frogup: ['개구리 폴짝', () => fr('frog').held], bunnymad: ['토끼 부글', () => [fr('bunny').angry, fr('bunny').idle, fr('bunny').angry, fr('bunny').angry].filter(Boolean)], pandasit: ['판다 털썩', () => [fr('panda').idle, fr('panda').sit, fr('panda').sit, fr('panda').sit]]
+    }],
     baby: ['아기 순무', 400, {
       walk: ['아장아장', () => fr('sunmu_baby').walk], up: ['안아줘', () => fr('sunmu_baby').held], nap: ['쿨쿨', () => [fr('sunmu_baby').sit, fr('sunmu_baby').sit, fr('sunmu_baby').blink, fr('sunmu_baby').sit]]
     }],
     wizard: ['마법사 순무', 1200, {
-      walk: ['출동', () => S.frames('sunmu', 4, '', 'fawnwizard').walk], cheer: ['얍!', () => S.frames('sunmu', 4, '', 'fawnwizard').emo.cheer],
-      dance: ['마법 춤', () => S.frames('sunmu', 4, '', 'fawnwizard').emo.dance], love: ['하트 마법', () => S.frames('sunmu', 4, '', 'fawnwizard').emo.hug]
+      // 1.23.2: 예전엔 없는 스킨 이름을 써서 4개 중 3개가 안 보였어요 → 마법사 스킨 그림으로 고침
+      walk: ['출동', () => S.frames('sunmu', 4, '', 'wizard').walk], cheer: ['얍!', () => S.frames('sunmu', 4, '', 'wizard').held],
+      dance: ['마법 춤', () => { const F = S.frames('sunmu', 4, '', 'wizard'); return [F.walk[0], F.held[0], F.walk[2] || F.walk[1], F.held[1] || F.held[0]]; }],
+      love: ['하트 마법', () => { const F = S.frames('sunmu', 4, '', 'wizard'); return [F.idle, F.blink, F.idle, F.sit]; }]
     }]
   };
   const valid = (key) => { const [p, k] = String(key || '').split(':'); return !!(PACKS[p] && PACKS[p][2][k]); };
