@@ -15,7 +15,7 @@
       ['hotkey', '⌨️ 단축키로 채팅 열기', (p) => (p === 'darwin' ? '⌘' : 'Ctrl') + '+Shift+E · 다른 앱을 쓰다가 바로 답장'],
       ['login', '🚀 컴퓨터 켜면 자동으로 실행', () => ''],
       ['fullTop', '🖥 전체화면 앱 위에도 보이기', () => '끄면 게임·영상이 전체화면일 때 숨어요'],
-      ['hideShare', '🙈 화면 공유·녹화에 안 보이게', () => 'Zoom·디스코드로 공유할 때 친구 화면엔 캐릭터가 안 보여요 (내 스크린샷에도 안 찍혀요)'],
+      ['hideShare', '🙈 화면 공유·녹화에 안 보이게', () => '켜면 Zoom·디스코드 공유와 스크린샷에 캐릭터가 안 찍혀요'],
       ['present', '📽 발표할 때 숨기기', () => '키노트·파워포인트 슬라이드 쇼 중엔 캐릭터와 알림을 숨겨요'],
       ['ledge', '🪟 창 위에 올라가기', () => '캐릭터가 앞에 있는 창 윗변에 올라가서 놀아요 (끌어서 올려도 돼요)'],
       ['ytQuiet', '📺 유튜브 볼 때 조용히', () => '유튜브 창이 앞에 있으면 말풍선과 소리를 줄여요'],
@@ -126,9 +126,12 @@
     async function startShare() {
       if (host) { stopShare(); return; }
       if (!api.peers.size) { api.toast('같이 볼 친구가 접속해 있어야 해요', 2000); return; }
-      try { const p = await eb.share.perm(); if (p === 'denied' || p === 'restricted') { api.toast('맥 설정 > 개인정보 보호 > 화면 기록에서 Edgebuds를 켜 주세요', 3600); eb.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'); return; } } catch (e) { /* 무시 */ }
+      // 맥은 권한을 한 번도 안 물어봤어도 'denied'로 나올 때가 있어서, 먼저 목록을 불러 권한 창을 띄워요
       const srcs = await eb.share.sources();
-      if (!Array.isArray(srcs)) { api.toast('화면 목록을 못 가져왔어요. 화면 기록 권한을 확인해 주세요', 3000); return; }
+      const noPerm = () => { api.toast('맥 시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 기록에서 Edgebuds를 켜고, 앱을 껐다 켜 주세요', 5000); eb.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'); };
+      if (!Array.isArray(srcs) || !srcs.length) { if (eb.platform === 'darwin') noPerm(); else api.toast('화면 목록을 못 가져왔어요', 2400); return; }
+      // 권한이 없으면 맥은 미리보기가 비어 있거나 바탕화면만 와요
+      if (eb.platform === 'darwin') { let p = ''; try { p = await eb.share.perm(); } catch (e) { /* 무시 */ } if (p !== 'granted' && !srcs.some((x) => x.thumb && !x.screen)) { noPerm(); return; } }
       pickSource(srcs);
     }
     function pickSource(srcs) {
@@ -146,7 +149,7 @@
     async function goShare(id, name) {
       eb.share.pick(id);
       let stream;
-      try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false }); } catch (e) { api.toast('화면을 가져오지 못했어요: ' + (e && e.message || '권한을 확인해 주세요'), 3000); return; }
+      try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false }); } catch (e) { api.toast('화면을 가져오지 못했어요 (' + (e && e.name || '') + '). ' + (eb.platform === 'darwin' ? '화면 기록 권한을 켜고 앱을 껐다 켜 주세요' : '다시 시도해 주세요'), 4000); return; }
       eb.share.sharing(true);
       host = { stream, pcs: {}, sid: Math.random().toString(36).slice(2, 9), name: String(name || '').slice(0, 30) };
       stream.getVideoTracks()[0].addEventListener('ended', stopShare);

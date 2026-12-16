@@ -29,9 +29,11 @@ let pendingVersion = null;
 
 // ---------- 설정 (컴퓨터 연동) ----------
 const DESK_FILE = () => path.join(app.getPath('userData'), 'desk.json');
-const DESK_DEF = { hotkey: true, fullTop: true, hideShare: true, present: true, ledge: true, ytQuiet: true, ytShow: false, music: false, displayId: null };
+const DESK_DEF = { hotkey: true, fullTop: true, hideShare: false, present: true, ledge: true, ytQuiet: true, ytShow: false, music: false, displayId: null };
 let desk = Object.assign({}, DESK_DEF);
 try { Object.assign(desk, JSON.parse(fs.readFileSync(DESK_FILE(), 'utf8'))); } catch (e) { /* 처음 */ }
+// 1.21.1: '화면 공유에 안 보이게'가 스크린샷까지 막아서 기본값을 꺼요 (직접 켠 사람만 유지)
+if (!desk.v2) { if (!desk.hideShareSetByUser) desk.hideShare = false; desk.v2 = true; try { fs.writeFileSync(DESK_FILE(), JSON.stringify(desk)); } catch (e) { /* 무시 */ } }
 function saveDesk() { try { fs.writeFileSync(DESK_FILE(), JSON.stringify(desk)); } catch (e) { /* 무시 */ } }
 
 // ---------- 모니터 ----------
@@ -415,7 +417,7 @@ ipcMain.handle('desk-get', () => Object.assign({}, desk, {
 ipcMain.handle('desk-set', (_e, k, v) => {
   if (k === 'login') { try { app.setLoginItemSettings({ openAtLogin: !!v }); } catch (e) { return false; } return true; }
   if (!(k in DESK_DEF) || k === 'displayId') return false;
-  desk[k] = !!v; saveDesk();
+  desk[k] = !!v; if (k === 'hideShare') desk.hideShareSetByUser = true; saveDesk();
   if (k === 'hotkey') return applyHotkey();
   if (k === 'hideShare') contentProtect();
   if (k === 'fullTop' && v && autoHidden) { autoHidden = false; if (win) win.showInactive(); }

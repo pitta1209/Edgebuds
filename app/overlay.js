@@ -1232,7 +1232,19 @@
   // 채팅
   $('photoIn').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendPhoto(f); });
   $('msg').addEventListener('paste', (e) => { const it = Array.from((e.clipboardData || {}).items || []).find((x) => /^image\//.test(x.type)); if (it) { e.preventDefault(); sendPhoto(it.getAsFile()); } });
-  logEl.addEventListener('click', (e) => { const im = e.target.closest('.pimg'); if (im) im.classList.toggle('big'); });
+  // 1.21.1: 사진을 누르면 화면 가운데에 크게 (Esc · 바깥 클릭 · 다시 클릭으로 닫기)
+  logEl.addEventListener('click', (e) => {
+    const im = e.target.closest('img.pimg'); if (!im) return;
+    document.querySelectorAll('.lbox').forEach((x) => x.remove());
+    const li = im.closest('li[data-mid]'), m = li && hist.find((h) => h.mid === li.dataset.mid);
+    const ov = document.createElement('div'); ov.className = 'lbox'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '사진 크게 보기');
+    ov.innerHTML = '<figure><img alt="사진" src="' + im.getAttribute('src') + '"><figcaption>' + (m ? esc(m.name || '') + ' · ' + new Date(m.ts).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') + '<a class="btn sm" download="edgebuds-사진.png" href="' + im.getAttribute('src') + '">저장</a><button type="button" class="btn sm" data-x>닫기 (Esc)</button></figcaption></figure>';
+    document.body.appendChild(ov); draggingAny = true; eb.setIgnore(false);
+    const close = () => { ov.remove(); document.removeEventListener('keydown', key, true); draggingAny = false; };
+    const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
+    document.addEventListener('keydown', key, true);
+    ov.addEventListener('click', (ev) => { if (ev.target.closest('a')) return; close(); });
+  });
   $('send').addEventListener('submit', (e) => {
     e.preventDefault();
     const inp = $('msg');
