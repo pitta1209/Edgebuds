@@ -203,6 +203,8 @@
         showDoodle(me, d);
         api.pushDoodle(me, d);
         api.toast('그림 쪽지를 보냈어요', 1500);
+        cells.fill(0); pad.querySelectorAll('i').forEach((x) => { x.style.background = ''; });
+        if (api.closeDoodle) api.closeDoodle();
       });
     }
     function renderDoodleTo() {
@@ -364,7 +366,7 @@
       if (rar >= 4) { api.heartsBurst(me, 10); sysLog((rar >= 5 ? '전설의 물고기' : '아주 드문 물고기') + ' "' + name + '"을(를) 낚았어요!', true); api.addHearts(rar >= 5 ? 15 : 6, '희귀 물고기'); }
       api.bubble(me, name + ' 잡았다!', 2000);
       if (window.EB_ACH) { EB_ACH.bump('fish'); EB_ACH.setMax('dex', dex.includes(i) ? dex.length : dex.length + 1); }
-      if (!dex.includes(i)) { dex.push(i); store('eb_dex', dex); sysLog('도감에 새 물고기: ' + name + ' (' + dex.length + '/' + S().FISH.length + ')', true); api.addHearts(2, '새 물고기'); }
+      if (!dex.includes(i)) { dex.push(i); store('eb_dex', dex); sysLog('도감에 새 물고기: ' + name + ' (' + dex.length + '/' + S().FISH.length + ')', true); api.addHearts(2, '새 물고기'); if (root.EB_CELEB) root.EB_CELEB('🐟 새 물고기! ' + name, '도감 ' + dex.length + ' / ' + S().FISH.length, 'blue', S().fishSprite(i, 4)); }
       const variant = api.aqua ? api.aqua.onCatch(i) : false;
       if (!variant && api.addFish) api.addFish(i);
       renderDex();

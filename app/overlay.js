@@ -52,7 +52,7 @@
     setTimeout(close, 10000);
   }
   function setDnd(v) {
-    dnd = !!v; store('eb_dnd', dnd);
+    dnd = !!v; store('eb_dnd', dnd); setTimeout(() => { try { paintMode(); } catch (e) { /* 시작 전 */ } }, 0);
     document.body.classList.toggle('dnd', dnd);
     const b = $('dndBtn'); if (b) b.setAttribute('aria-pressed', String(dnd));
     if (api && api.setExtra) api.setExtra({ dnd: dnd ? 1 : 0 });
@@ -490,12 +490,12 @@
       let k = -1; for (let i = items.length - 1; i >= 0; i--) if (!items[i].sys && items[i].ts <= reads[id]) { k = i; break; }
       if (k >= 0) { const p = peers.get(id); (readAt[k] = readAt[k] || []).push({ id, name: p ? p.name : (nameOf(id) || '친구'), animal: p ? p.animal : (animalOf(id) || 'deer') }); }
     });
-    let out = '', lastDay = '', newShown = false;
+    let out = '', lastDay = '', newShown = false, prev = null;
     items.forEach((m, i) => {
       const dl = dayLabel(m.ts);
-      if (dl !== lastDay) { out += '<li class="dsep"><span>' + dl + '</span></li>'; lastDay = dl; }
-      if (!newShown && !ql && divTs && !m.sys && m.from !== me.id && m.ts > divTs) { out += '<li class="newsep"><span>여기부터 새 메시지</span></li>'; newShown = true; }
-      if (m.sys) { out += '<li class="sys">' + esc(m.text) + ' · <time>' + hhmm(m.ts) + '</time></li>'; return; }
+      if (dl !== lastDay) { out += '<li class="dsep"><span>' + dl + '</span></li>'; lastDay = dl; prev = null; }
+      if (!newShown && !ql && divTs && !m.sys && m.from !== me.id && m.ts > divTs) { out += '<li class="newsep"><span>여기부터 새 메시지</span></li>'; newShown = true; prev = null; }
+      if (m.sys) { prev = null; out += '<li class="sys">' + esc(m.text) + ' · <time>' + hhmm(m.ts) + '</time></li>'; return; }
       const body = m.del ? '<i class="deleted">삭제된 메시지예요</i>' : m.st && window.EB_STK ? window.EB_STK.html(m.st) : m.poll ? pollHtml(m) : m.img && validImg(m.img) ? '<img class="pimg" alt="사진" src="' + m.img + '">' : m.doodle && extras2 && extras2.validDoodle(m.doodle) ? '<span class="dlog">' + extras2.doodleSvg(m.doodle, 6) + '</span>' : richText(m.text, ql) + (m.edited ? ' <small class="edited">(수정됨)</small>' : '');
       const q = m.rt ? '<button type="button" class="rq" data-go="' + esc(m.rt.mid) + '"><b>' + esc(m.rt.name) + '</b> ' + esc(m.rt.text) + '</button>' : '';
       const rx = reacts[m.mid] ? Object.keys(reacts[m.mid]).filter((e) => reacts[m.mid][e].length).map((e) => '<button type="button" class="rx' + (reacts[m.mid][e].includes(me.id) ? ' on' : '') + '" data-rx="' + e + '" title="' + esc(reacts[m.mid][e].map((id) => (id === me.id ? me.name : nameOf(id) || '친구')).join(', ')) + '">' + e + ' ' + reacts[m.mid][e].length + '</button>').join('') : '';
@@ -503,7 +503,8 @@
       const mine = m.from === me.id;
       const acts = m.mid && !m.del ? '<span class="acts"><button type="button" data-act="reply" title="답장">↩</button><button type="button" data-act="react" title="반응">☺</button>' + (m.to ? '' : '<button type="button" data-act="pin" title="고정">📌</button>') + (mine ? (m.st || m.poll || m.img || m.doodle || m.to ? '' : '<button type="button" data-act="edit" title="수정">✎</button>') + '<button type="button" data-act="del" title="삭제">🗑</button>' : '<button type="button" data-act="whisper" title="귓속말">🤫</button>') + '</span>' : '';
       const wt = m.to ? '<span class="wtag">' + (m.enc ? '🔒' : '🤫') + ' ' + (mine ? esc(memberName(m.to)) + '에게' : '나에게만') + '</span>' : '';
-      out += '<li class="' + (m.from === me.id ? 'mine' : '') + (m.to ? ' whisper' : '') + (m.st ? ' stkmsg' : '') + '" data-mid="' + esc(m.mid || '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time>' + wt + acts + '</span><span class="txt">' + q + body + '</span>' + (rx ? '<span class="rxs">' + rx + '</span>' : '') + rd + '</li>';
+      const cont = prev && prev.from === m.from && m.ts - prev.ts < 180000 && !m.rt && !prev.to === !m.to; prev = m;
+      out += '<li class="' + (m.from === me.id ? 'mine' : '') + (cont ? ' cont' : '') + (m.to ? ' whisper' : '') + (m.st ? ' stkmsg' : '') + '" data-mid="' + esc(m.mid || '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time>' + wt + acts + '</span><span class="txt">' + q + body + '</span>' + (rx ? '<span class="rxs">' + rx + '</span>' : '') + rd + '</li>';
     });
     const st = logEl.scrollTop;
     logEl.innerHTML = out;
@@ -786,7 +787,7 @@
   const cardsKey = () => 'eb_cards_' + (group ? group.code : 'none');
   let cardsT = 0;
   const saveCards = () => { clearTimeout(cardsT); cardsT = setTimeout(() => store(cardsKey(), cards), 800); };
-  const slimP = (p) => { const o = {}; ['sb', 'wk', 'pf', 'aq', 'stg', 'co'].forEach((k) => { if (p[k] != null) o[k] = p[k]; }); return o; };
+  const slimP = (p) => { const o = {}; ['sb', 'wk', 'pf', 'aq', 'stg', 'co', 'aqd'].forEach((k) => { if (p[k] != null) o[k] = p[k]; }); return o; };
   function cardRec(id) {
     const c = cards[id]; if (!c) return null;
     const r = recCache[id] || (recCache[id] = { id, extra: {} });
@@ -1053,7 +1054,7 @@
         presence: onPresence,
         leave: onLeave,
         event: onEvent,
-        mail: (m) => { if (extras3) extras3.onMail(m); },
+        mail: (m) => { if (api.aqua && api.aqua.onMail(m)) return; if (extras3) extras3.onMail(m); },
         card: onCard,
         hist: onSaved
       }
@@ -1162,7 +1163,7 @@
     if (!ANIMALS[state.value] || isLocked(state.value)) state.value = 'deer';
     box.innerHTML = Object.entries(ANIMALS).map(([k, a]) => {
       const lk = isLocked(k);
-      const lab = lk ? '잠김: ' + ACH.hint(k) : a.label;
+      const lab = lk ? '🔒 ' + a.label + ' · ' + (ACH.hint(k) || '이벤트에서 얻을 수 있어요') : a.label;
       return '<button type="button" role="radio" class="' + (lk ? 'locked' : '') + '" aria-disabled="' + lk + '" aria-checked="' + (state.value === k) + '" tabindex="' + (state.value === k ? 0 : -1) + '" data-k="' + k + '" aria-label="' + lab + '" title="' + lab + '">' + (lk ? window.EB_SPRITES.frames(k, 2).shadow : window.EB_SPRITES.frames(k, 2).idle) + '</button>';
     }).join('');
     if (nameEl) nameEl.textContent = state.hint || ANIMALS[state.value].label;
@@ -1205,8 +1206,8 @@
     store('eb_group', group);
     $('sErr').textContent = '';
     joinGroup();
-    showView('chat');
-    sysLog('새 그룹을 만들었어요. 초대 코드 ' + N.fmtCode(group.code) + '를 친구에게 보내주세요. (설정에서 복사)', true);
+    showView('chat'); showTab('home');
+    sysLog('새 그룹을 만들었어요. 초대 코드 ' + N.fmtCode(group.code) + '를 친구에게 보내주세요. (홈의 "시작 가이드"에서 복사)', true);
   });
 
   $('sJoin').addEventListener('submit', (e) => {
@@ -1219,7 +1220,7 @@
     store('eb_group', group);
     $('sErr').textContent = '';
     joinGroup();
-    showView('chat');
+    showView('chat'); showTab('home');
   });
 
   // 채팅
@@ -1273,15 +1274,23 @@
   });
 
   const itemsBox = $('items');
+  let throwAll = false;
   function renderItems() {
     const list = myItems();
     if (!list.includes(curItem)) curItem = curItem === 'rock' ? 'snow' : curItem === 'snow' ? 'rock' : 'heart';
-    const all = allThrows().filter((k) => ITEMS[k]);
+    const all0 = allThrows().filter((k) => ITEMS[k]);
+    // 1.20: 평소엔 자주 쓰는 5개만, 더보기를 누르면 전부
+    const recent = (load('eb_throwrecent', []) || []).filter((k) => list.includes(k));
+    const fav = [...new Set([curItem].concat(recent, list))].slice(0, 5);
+    const all = throwAll ? all0 : fav;
     itemsBox.innerHTML = all.map((k) => {
       const lock = !list.includes(k), pr = TH && TH.PRICE[k];
       return '<button type="button" role="radio" data-k="' + k + '" aria-checked="' + (curItem === k) + '"' + (lock ? ' class="locked" title="' + pr + '하트로 열기"' : '') + '>' + sprite(ITEMS[k].rows, ITEM_PAL, 2.5) + ITEMS[k].label + (lock ? ' <small>🔒' + pr + '</small>' : '') + '</button>';
     }).join('');
-    itemsBox.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    itemsBox.innerHTML += '<button type="button" class="tmore" data-more>' + (throwAll ? '접기' : '더보기 ' + (all0.length - fav.length)) + '</button>';
+    itemsBox.classList.toggle('all', throwAll);
+    itemsBox.querySelector('[data-more]').addEventListener('click', (e) => { e.stopPropagation(); throwAll = !throwAll; renderItems(); });
+    itemsBox.querySelectorAll('button[data-k]').forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.k;
       if (!list.includes(k)) {
         const pr = TH.PRICE[k];
@@ -1290,7 +1299,7 @@
         store('eb_throws', ownedThrows().concat([k]));
         game.toast(ITEMS[k].label + '을(를) 던질 수 있게 됐어요!', 2000);
       }
-      curItem = k; renderItems(); peers.forEach(renderPal);
+      curItem = k; store('eb_throwrecent', [k].concat((load('eb_throwrecent', []) || []).filter((x) => x !== k)).slice(0, 8)); throwAll = false; renderItems(); peers.forEach(renderPal);
       const sel = itemsBox.querySelector('[aria-checked=true]'); if (sel) sel.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     }));
   }
@@ -1333,6 +1342,27 @@
   setInterval(tripBar, 5000); setTimeout(tripBar, 1500);
   window.EB_TRIPBAR = tripBar;
   $('quiet').addEventListener('change', (e) => { setQuiet(e.target.checked); eb.setQuiet(quiet); });
+  // 1.20: 조용 모드 + 방해금지를 버튼 하나로 (켜짐 · 조용 · 방해금지)
+  const MODES = [['on', '🔔', '켜짐', '말풍선 · 소리 · 알림 모두'], ['quiet', '🔉', '조용', '말풍선과 소리만 줄여요'], ['dnd', '🌙', '방해금지', '친구를 숨기고 나를 @부른 것만 받아요']];
+  const curMode = () => (dnd ? 'dnd' : quiet ? 'quiet' : 'on');
+  function paintMode() { const m = MODES.find((x) => x[0] === curMode()); const b = $('modeBtn'); if (b) { b.querySelector('.mi').textContent = m[1]; b.title = '알림 모드: ' + m[2]; b.dataset.m = m[0]; } }
+  function setMode(k) {
+    if (k === 'dnd') { if (quiet) { $('quiet').checked = false; setQuiet(false); eb.setQuiet(false); } if (!dnd) setDnd(true); }
+    else { if (dnd) setDnd(false); const q = k === 'quiet'; if (quiet !== q) { $('quiet').checked = q; setQuiet(q); eb.setQuiet(q); } }
+    paintMode();
+  }
+  $('modeBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    let m = document.querySelector('.modemenu'); if (m) { m.remove(); return; }
+    m = document.createElement('div'); m.className = 'modemenu'; m.setAttribute('role', 'menu');
+    m.innerHTML = MODES.map((x) => '<button type="button" role="menuitemradio" aria-checked="' + (x[0] === curMode()) + '" data-mode="' + x[0] + '"><span class="mi">' + x[1] + '</span><span><b>' + x[2] + '</b><small>' + x[3] + '</small></span></button>').join('');
+    $('panel').appendChild(m);
+    const r = $('modeBtn').getBoundingClientRect(), pr = $('panel').getBoundingClientRect();
+    m.style.top = (r.bottom - pr.top + 6) + 'px'; m.style.right = Math.max(8, pr.right - r.right - 40) + 'px';
+    m.addEventListener('click', (ev) => { const b = ev.target.closest('[data-mode]'); if (b) { setMode(b.dataset.mode); m.remove(); } });
+    setTimeout(() => document.addEventListener('click', function off(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('click', off); } }), 0);
+  });
+  setTimeout(paintMode, 400);
 
   // 설정
   $('toSettings').addEventListener('click', () => showView('settings'));
@@ -1546,7 +1576,7 @@
     placeFurni: (k) => extras2 && extras2.placeFurni(k),
     studying: () => !!(extras && extras.studying),
     profile: (r) => market && market.showProfile(r),
-    presenceText, cardRec, offlineRecs, cardsRaw: () => cards, syncAcc: () => extras && extras.syncExtra(), equippedAcc: () => (extras ? extras.equipped() : []),
+    presenceText, cardRec, offlineRecs, groupCode: () => (group ? N.fmtCode(group.code) : ''), sendPhotoFile: (f) => sendPhoto(f), cardsRaw: () => cards, syncAcc: () => extras && extras.syncExtra(), equippedAcc: () => (extras ? extras.equipped() : []),
     grantTrial: (k, ms) => !!(grow && grow.grantTrial(k, ms)),
     listItem: (i, n, p) => market && market.addListing(i, n, p),
     listedOf: (i) => (market ? market.listedOf(i) : 0),
@@ -1600,7 +1630,13 @@
   setTimeout(() => setDnd(dnd), 300);
   lobby = window.EB_LOBBY.init(api, (g, ids) => { if (g === 'star') game.start(ids); else if (/^c(bj|roul|race)$/.test(g)) api.casino.hostTable(g, ids); else games2.start(g, ids); });
   api.lobbyOpen = (k) => lobby.open(k);
-  $('doodToggle').addEventListener('click', () => { const w = $('doodWrap'); w.hidden = !w.hidden; $('doodToggle').setAttribute('aria-expanded', String(!w.hidden)); $('doodToggle').setAttribute('aria-pressed', String(!w.hidden)); if (!w.hidden) extras2.onTab('doodle'); });
+  const setDood = (open) => { const w = $('doodWrap'); w.hidden = !open; $('doodToggle').setAttribute('aria-expanded', String(open)); $('doodToggle').setAttribute('aria-pressed', String(open)); if (open) { closePops(); extras2.onTab('doodle'); } else $('msg').focus(); };
+  api.closeDoodle = () => setDood(false);
+  $('doodToggle').addEventListener('click', () => setDood($('doodWrap').hidden));
+  $('doodClose').addEventListener('click', () => setDood(false));
+  $('doodWrap').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); setDood(false); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('doodWrap').hidden) { e.stopPropagation(); setDood(false); } }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.cpop:not([hidden])')) { e.stopPropagation(); closePops(); } }, true);
   games2 = window.EB_GAMES2.init(api);
   // 패널 탭
   const tabBtns = Array.from(document.querySelectorAll('.tabs [data-tab]'));

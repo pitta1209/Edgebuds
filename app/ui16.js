@@ -57,7 +57,12 @@
             if (F.inv) L.push({ ic: '🧺', t: '창고 작물 ' + F.inv + '개', s: '전부 팔면 ' + F.invValue.toLocaleString() + '하트', b: '다 팔기', act: () => { api.farm.sellAllCrops(); } });
           }
         }
-        if (api.aqua && api.aqua.feedReady && api.aqua.feedReady()) L.push({ ic: '🐠', t: '어항 먹이 줄 시간', s: '물고기 ' + api.aqua.tankList().length + '마리', b: '가기', go: () => go('sea', 'aqua') });
+        if (api.aqua && api.aqua.feedReady && api.aqua.feedReady()) L.push({ ic: '🐠', t: '어항 먹이 주기', s: '물고기 ' + api.aqua.tankList().length + '마리 · 하트 방울이 올라와요', b: '먹이 주기', act: () => { api.aqua.feed(); } });
+        const pcl = api.pass && api.pass.claimable ? api.pass.claimable() : 0;
+        if (pcl) L.push({ ic: '🎟', t: '시즌 패스 보상 ' + pcl + '개', s: '레벨이 올랐어요', b: '받기', act: () => { api.pass.claimAll(); } });
+        if (api.pass && api.pass.coClaimable && api.pass.coClaimable()) L.push({ ic: '🤝', t: '협동 퀘스트 성공!', s: '하트 150 + 패스 경험치', b: '받으러', go: () => go('friends') });
+        const pt = api.pass && api.pass.petTodo ? api.pass.petTodo() : 0;
+        if (pt) L.push({ ic: '🐾', t: '펫 쓰다듬기 ' + pt + '번 남음', s: '펫이 자라면 왕관 · 날개가 생겨요', b: '가기', go: () => go('shop', 'char'), soft: true });
         const pc = api.aqua && api.aqua.pouchCount ? api.aqua.pouchCount() : 0;
         if (pc) L.push({ ic: '✨', t: '변이 물고기 ' + pc + '마리 보관 중', s: '어항에 넣어 보세요', b: '가기', go: () => go('sea', 'aqua') });
         if (api.together && api.together.weekClaimable && api.together.weekClaimable()) L.push({ ic: '🏆', t: '주간 목표 보상 받기', s: '친구들과 함께 채웠어요', b: '받으러', go: () => go('friends', null, '#weekBox') });
@@ -93,7 +98,8 @@
         const peers = Array.from((api.peers || new Map()).values());
         let h = '<div class="hgreet"><div><b>' + esc(greet()) + ', ' + esc(me.name) + '</b><span>' + new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }) + '</span></div>' +
           '<button type="button" class="hsearch" data-search aria-label="기능 찾기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>찾기 <kbd>Ctrl K</kbd></button></div>';
-        h += '<section class="card hcard"><header class="ch"><b>오늘 할 일</b><span class="sub">' + (L.length ? L.length + '개' : '') + '</span></header>';
+        const nAct = L.filter((x) => x.act).length;
+        h += '<section class="card hcard"><header class="ch"><b>오늘 할 일</b><span class="sub">' + (L.length ? L.length + '개' : '') + '</span>' + (nAct >= 2 ? '<button type="button" class="btn sm primary" data-allact>바로 되는 ' + nAct + '개 한 번에</button>' : '') + '</header>';
         h += L.length ? '<ul class="hacts">' + L.map((a, i) => '<li class="' + (a.soft ? 'soft' : '') + '"><span class="hic">' + a.ic + '</span><span class="ht"><b>' + esc(a.t) + '</b><span>' + esc(a.s) + '</span></span><button type="button" class="btn sm' + (a.act ? ' primary' : '') + '" data-a="' + i + '">' + esc(a.b) + '</button></li>').join('') + '</ul>'
           : '<p class="hdone">오늘 할 일을 다 했어요 🎉</p>';
         h += '</section>';
@@ -102,6 +108,8 @@
           (peers.length ? '<div class="hpeers">' + peers.slice(0, 8).map((r) => '<button type="button" class="hpeer" data-peer="' + esc(r.id) + '"><span class="hav">' + (api.avatar ? api.avatar(r.animal) : '') + '</span><b>' + esc(r.name) + '</b><span>' + peerState(r) + '</span></button>').join('') + '</div>'
             : '<p class="hdone soft">아직 아무도 없어요. 초대 코드를 친구에게 알려주세요.</p>') + '</section>';
         box.innerHTML = h;
+        const allb = box.querySelector('[data-allact]');
+        if (allb) allb.addEventListener('click', () => { const n = L.filter((x) => x.act).map((x) => { try { x.act(); return 1; } catch (e) { return 0; } }).length; api.toast('할 일 ' + n + '개를 한 번에 했어요', 1800); setTimeout(renderHome, 400); });
         box.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
           const a = L[+b.dataset.a]; if (!a) return;
           if (a.act) { b.classList.add('done'); a.act(); setTimeout(() => { renderHome(); badge(); }, 380); } else if (a.go) a.go();
@@ -289,11 +297,11 @@
         if (!el) return;
         const from = parseInt(String(el.dataset.v != null ? el.dataset.v : el.textContent).replace(/\D/g, ''), 10);
         el.dataset.v = to;
-        if (reduce || isNaN(from) || from === to || el.offsetParent === null) { cancelAnimationFrame(el._raf); el.textContent = String(to); return; }
+        if (reduce || isNaN(from) || from === to || el.offsetParent === null) { cancelAnimationFrame(el._raf); el.textContent = to.toLocaleString(); return; }
         const p = el.closest('.hpill'); if (p) { p.classList.remove('bump', 'up', 'down'); void p.offsetWidth; p.classList.add('bump', to > from ? 'up' : 'down'); }
         const t0 = performance.now(), dur = Math.min(700, 260 + Math.abs(to - from) * 4);
         cancelAnimationFrame(el._raf);
-        const step = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = String(Math.round(from + (to - from) * e)); if (k < 1) el._raf = requestAnimationFrame(step); };
+        const step = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e).toLocaleString(); if (k < 1) el._raf = requestAnimationFrame(step); };
         el._raf = requestAnimationFrame(step);
       };
       if (hh) hh.dataset.v = parseInt(hh.textContent.replace(/\D/g, ''), 10) || 0;

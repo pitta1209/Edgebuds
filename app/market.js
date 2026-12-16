@@ -238,13 +238,14 @@
         '<div class="pgrid"><div><em>하트</em><b>' + (st.hrt != null ? Number(st.hrt).toLocaleString() : '?') + '</b></div><div><em>최고 등급</em><b' + (bt ? ' class="tc t' + st.best + '"' : '') + '>' + (bt ? bt[0] : '없음') + '</b></div>' +
         '<div><em>물고기 도감</em><b>' + (st.dex != null ? st.dex + '/' + S().FISH.length : '?') + '</b></div><div><em>모은 꾸미기</em><b>' + (st.items != null ? st.items + '개' : '?') + '</b></div>' +
         '<div><em>연속 출석</em><b>' + (st.att != null ? st.att + '일' : '?') + '</b></div><div><em>물고기 가방</em><b>' + (st.fish != null ? st.fish + '마리' : '?') + '</b></div></div>' +
-        (api.aqua ? '<div class="paq"><em>' + (isMe ? '내' : esc(nm) + '님의') + ' 어항</em>' + api.aqua.mini(isMe ? api.aqua.tankList() : rec.extra && rec.extra.aq) + '</div>' : '') +
+        (api.aqua ? '<div class="paq"><em>' + (isMe ? '내' : esc(nm) + '님의') + ' 어항</em>' + api.aqua.mini(isMe ? api.aqua.tankList() : rec.extra && rec.extra.aq, isMe ? 'me' : rec.extra && rec.extra.aqd) + (isMe ? '' : '<button type="button" class="btn sm wide" id="pvisit">🐠 어항 구경하고 ♥ 남기기</button>') + '</div>' : '') +
         (isMe ? '<button type="button" class="btn wide" id="brag">친구들한테 자랑하기</button>' : (rec.offline ? '<button type="button" class="btn wide" disabled>친구가 켜면 물을 줄 수 있어요</button>' : '<button type="button" class="btn wide" id="pwater">텃밭에 물 주기 💧</button>')) + '</div>';
       document.body.appendChild(ov); api.dragging(true);
       if (api.aqua) api.aqua.animateIn(ov);
       const close = () => { ov.remove(); api.dragging(false); };
       ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
       ov.querySelector('.px').addEventListener('click', close);
+      const pvb = ov.querySelector('#pvisit'); if (pvb) pvb.addEventListener('click', () => { ov.remove(); api.dragging(false); api.aqua.visit(rec); });
       const pw = ov.querySelector('#pwater'); if (pw) pw.addEventListener('click', () => { if (api.farm) api.farm.waterFriend(rec.id); close(); });
       const b = ov.querySelector('#brag'); if (b) b.addEventListener('click', () => { api.emit({ t: 'brag', pf: myStats() }); api.toast('자랑했어요!', 1400); close(); });
     }
@@ -278,11 +279,12 @@
           : '<p class="empty">아직 낚은 물고기가 없어요.<br>꾸미기 → 방 꾸미기에서 연못을 놓으면 캐릭터가 낚시를 해요.</p>';
         h += '<p class="hint">물고기를 누르면 자랑하기·팔기 버튼이 나와요. 시세는 매일 최대 ±10% 바뀌어요.</p></section>';
       } else if (sub === 'trade') {
-        h += '<section class="card"><header class="ch"><b>친구 장터</b><span class="sub">물고기와 작물은 친구한테서만 살 수 있어요</span></header>';
-        h += offers.length ? '<ul class="lst">' + offers.map(([p, i, n, pr], k) => '<li><span class="ic">' + iSvg(i) + '</span><span>' + esc(p.name) + ' · ' + iName(i) + ' ×' + n + '</span><b>' + pr + '♥' + (pr < iPrice(i) ? ' <em class="up">싸요</em>' : '') + '</b><button type="button" class="btn sm primary" data-buy="' + k + '">사기</button></li>').join('') + '</ul>' : '<p class="empty">접속한 친구가 올린 물고기나 작물이 없어요.</p>';
-        h += '</section><section class="card"><header class="ch"><b>내가 올린 물건</b><span class="sub">내 앱이 켜져 있을 때 팔려요</span></header>';
-        h += listings.length ? '<ul class="lst">' + listings.map((l, k) => '<li><span class="ic">' + (itemOk(l.i) ? iSvg(l.i) : '') + '</span><span>' + (itemOk(l.i) ? iName(l.i) : '?') + ' ×' + l.n + '</span><b>' + l.p + '♥</b><button type="button" class="btn sm ghost" data-unlist="' + k + '">내리기</button></li>').join('') + '</ul>' : '<p class="empty">물고기 가방이나 텃밭 창고에서 "장터"를 눌러 올려요.</p>';
-        h += '</section>';
+        if (!offers.length && !listings.length) h += '<div class="emptyx big"><b>🏪 장터가 아직 조용해요</b><span>1. 아래에서 물고기 가방이나 텃밭 창고를 열어요<br>2. 팔 물건 옆 "장터"를 눌러 값을 정해요<br>3. 친구가 접속해 있으면 바로 사 가요</span></div>';
+        if (offers.length || listings.length) h += '<section class="card"><header class="ch"><b>친구 장터</b><span class="sub">물고기와 작물은 친구한테서만 살 수 있어요</span></header>';
+        if (offers.length || listings.length) h += offers.length ? '<ul class="lst">' + offers.map(([p, i, n, pr], k) => '<li><span class="ic">' + iSvg(i) + '</span><span>' + esc(p.name) + ' · ' + iName(i) + ' ×' + n + '</span><b>' + pr + '♥' + (pr < iPrice(i) ? ' <em class="up">싸요</em>' : '') + '</b><button type="button" class="btn sm primary" data-buy="' + k + '">사기</button></li>').join('') + '</ul>' : '<p class="empty">접속한 친구가 올린 물고기나 작물이 없어요.</p>';
+        if (offers.length || listings.length) h += '</section><section class="card"><header class="ch"><b>내가 올린 물건</b><span class="sub">내 앱이 켜져 있을 때 팔려요</span></header>';
+        if (offers.length || listings.length) h += listings.length ? '<ul class="lst">' + listings.map((l, k) => '<li><span class="ic">' + (itemOk(l.i) ? iSvg(l.i) : '') + '</span><span>' + (itemOk(l.i) ? iName(l.i) : '?') + ' ×' + l.n + '</span><b>' + l.p + '♥</b><button type="button" class="btn sm ghost" data-unlist="' + k + '">내리기</button></li>').join('') + '</ul>' : '<p class="empty">물고기 가방이나 텃밭 창고에서 "장터"를 눌러 올려요.</p>';
+        if (offers.length || listings.length) h += '</section>';
         { const fishN2 = Object.values(bag).reduce((a, b) => a + b, 0), F2 = api.farm && api.farm.status ? api.farm.status() : null, cropN = F2 ? F2.inv : 0;
           h += '<section class="card"><header class="ch"><b>팔 물건 올리기</b><span class="sub">친구가 접속해 있으면 바로 사 갈 수 있어요</span></header><div class="tquick">' +
             '<button type="button" class="tq" data-tgo="bag"><span class="ic">🐟</span><b>물고기 가방</b><em>' + fishN2 + '마리</em></button>' +
@@ -290,14 +292,14 @@
             '<p class="hint">팔 물건 옆의 "장터"를 누르면 값을 정해 올릴 수 있어요. 시세보다 싸게 올리면 "싸요" 표시가 붙어요.</p></section>'; }
       } else {
         h += '<section class="card"><header class="ch"><b>랜덤 상자</b><span class="sub">상자에서만 나오는 소품·오라·가구·스킨</span></header><div class="boxes">' +
-          Object.entries(BOXES).map(([k, B]) => '<button type="button" class="boxb" data-box="' + k + '" style="--bc:' + B.color + '"><span class="bx"></span><b>' + B.label + '</b><em>' + B.price + '♥</em><span class="odds">' + B.odds.map((o, t) => (o ? T[t][0] + ' ' + o + '%' : '')).filter(Boolean).join('<br>') + '</span></button>').join('') +
-          '</div><p class="hint">이미 가진 게 나오면 하트로 돌려줘요 (일반 10 ~ 신화 1200).</p></section>';
+          Object.entries(BOXES).map(([k, B]) => '<button type="button" class="boxb" data-box="' + k + '" style="--bc:' + B.color + '"><span class="bx"></span><b>' + B.label + '</b><em>' + B.price + '♥</em><span class="odds">' + B.odds.map((o, t) => (o ? '<span class="orow">' + S().TIERS_INFO.badge(t, true) + '<b>' + o + '%</b></span>' : '')).filter(Boolean).join('') + '</span></button>').join('') +
+          '</div><p class="hint">이미 가진 게 나오면 하트로 돌려줘요 (' + T.map((x, t) => x[0] + ' ' + REFUND[t].toLocaleString()).join(' · ') + ').</p></section>';
         const LOG = load('eb_boxlog', []) || [];
         h += '<section class="card"><header class="ch"><b>최근에 연 상자</b><span class="sub">' + (LOG.length ? '최근 ' + LOG.length + '번' : '') + '</span></header>' +
           (LOG.length ? '<ul class="boxlog">' + LOG.map((r) => '<li><span class="pv">' + preview([r.k, r.i]) + '</span><span class="nm">' + esc(r.n) + '<em>' + esc(r.b) + (r.d ? ' · 하트로 환급' : '') + '</em></span><b class="tc t' + r.t + '">' + T[r.t][0] + '</b></li>').join('') + '</ul>' : '<p class="empty">아직 연 상자가 없어요. 위에서 하나 열어 보세요.</p>') + '</section>';
         const DX = boxDex(), got = DX.filter((x) => owns(x.it)).length;
         h += '<section class="card"><header class="ch"><b>상자 도감</b><span class="sub">' + got + ' / ' + DX.length + ' 모음</span></header><div class="bprog"><i style="width:' + (DX.length ? Math.round(got / DX.length * 100) : 0) + '%"></i></div>' +
-          '<div class="bdex">' + DX.map((x) => { const o = owns(x.it); return '<div class="bd' + (o ? ' own' : '') + '" style="--tc:' + T[x.t][1] + '" title="' + esc(T[x.t][0] + ' · ' + x.it[2]) + (o ? '' : ' (아직 없음)') + '"><span class="pv">' + preview(x.it) + '</span><em>' + esc(x.it[2]) + '</em></div>'; }).join('') + '</div><p class="hint">흐린 건 아직 없는 물건이에요. 테두리 색이 등급이에요.</p></section>';
+          '<div class="bdex">' + DX.map((x) => { const o = owns(x.it); return '<div class="bd' + (o ? ' own' : '') + '" style="--tc:' + T[x.t][1] + '" title="' + esc(T[x.t][0] + ' · ' + x.it[2]) + (o ? ' · 보유' : ' · 아직 없음') + '"><span class="pv">' + preview(x.it) + '</span><em>' + esc(x.it[2]) + '</em>' + (o ? '<i class="ok">✓</i>' : '') + '</div>'; }).join('') + '</div><p class="hint">흐린 건 아직 없는 물건이에요. 테두리 색이 등급이에요.</p></section>';
       }
       box.innerHTML = h;
       box.querySelectorAll('[data-msub]').forEach((b) => b.addEventListener('click', () => { sub = b.dataset.msub; render(); }));
@@ -352,6 +354,7 @@
     }
     function onPresence(rec, p) {
       const ex = rec.extra || (rec.extra = {});
+      ex.aqd = p.aqd && typeof p.aqd === 'object' ? p.aqd : null;
       ex.aq = Array.isArray(p.aq) ? p.aq.slice(0, 12).filter((a) => Array.isArray(a) && S().FISH[+a[0]]).map((a) => [+a[0], Math.min(2, Math.max(0, +a[1] || 0))]) : [];
       if (p.ds && typeof p.ds === 'object') Object.entries(p.ds).slice(0, 6).forEach(([k, v]) => {
         if (!isDes(k) || !Array.isArray(v) || !Array.isArray(v[1]) || v[1].length < 1 || v[1].length > 16) return;

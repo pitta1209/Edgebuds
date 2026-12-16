@@ -19,6 +19,7 @@
     <span class="logo" id="logo" aria-hidden="true"></span>
     <div class="ttl"><b id="pTitle">Edgebuds</b><span class="gl"><span id="conn" class="conn" role="status"></span><span id="gline" class="sub"></span></span></div>
     <span class="hpill" title="내 하트"><svg viewBox="0 0 10 9" width="12" height="11" aria-hidden="true"><path d="M1 1h3v1h2V1h3v4H8v1H7v1H6v1H4V7H3V6H2V5H1z" fill="#e5484d"/></svg><b id="hdrHearts">0</b></span>
+    <button type="button" class="icon-btn modebtn" id="modeBtn" aria-haspopup="true" aria-label="알림 모드" title="알림 모드"><span class="mi">🔔</span></button>
     <label class="icon-btn qt" title="조용 모드: 친구 말풍선과 소리를 줄여요"><input type="checkbox" id="quiet" role="switch" aria-label="조용 모드"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6h2l3-3v10L5 10H3z" fill="currentColor"/><path class="on" d="M10.5 5.5l4 4M14.5 5.5l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="off" d="M10.5 5.5c1 .8 1 4.2 0 5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></label>
     <button type="button" class="icon-btn" id="dndBtn" aria-pressed="false" title="방해금지: 친구 캐릭터를 숨기고, 나를 @부른 메시지만 받아요"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10.5 2.5a5.5 5.5 0 1 0 3 9.5 6 6 0 0 1-3-9.5z" fill="currentColor"/></svg><span class="sr-only">방해금지</span></button>
     <button type="button" class="icon-btn" id="tierHelp" aria-label="등급과 확률 안내" title="등급과 확률 안내"><b style="font-size:13px">?</b></button>
@@ -67,7 +68,7 @@
         <div class="chips" id="items" role="radiogroup" aria-labelledby="itemsLab"></div>
       </div>
       <div class="doodwrap card" id="doodWrap" hidden>
-        <header class="ch"><b>그림 쪽지</b><span class="sub">캐릭터가 1분 동안 들고 다녀요</span></header>
+        <header class="ch"><b>🎨 그림 쪽지</b><span class="sub">보내면 캐릭터가 1분 동안 들고 다녀요</span><button type="button" class="icon-btn dclose" id="doodClose" aria-label="그림 쪽지 닫기" title="닫기 (Esc)">✕</button></header>
         <div class="dpad" id="doodlePad" aria-label="그림판 16×12"></div>
         <div class="row dtools">
           <div class="pens" id="doodlePens" role="group" aria-label="펜 색">
@@ -101,6 +102,7 @@
 
     <!-- 오늘 -->
     <div class="tabp" data-tab="todo" role="tabpanel" hidden>
+      <section class="card startcard" id="startBox" hidden></section>
       <div id="homeBox" class="homebox"></div>
       <div id="nowBar" class="nowbar" hidden></div>
       <section class="card focus hero">
@@ -128,16 +130,14 @@
         <ul class="todo" id="todoList"></ul>
         <p class="hint">적은 지 10분 넘은 할 일을 끝내면 하트 +1 (하루 5개까지, 할 일마다 한 번만)</p>
       </section>
-      <section class="card">
-        <header class="ch"><b>오늘의 미션</b><span class="sub">매일 새로 나와요</span></header>
-        <div id="missionBox"></div>
+      <section class="card passcard">
+        <div id="passBox"></div>
+        <div class="msub"><header class="ch"><b>오늘의 미션</b><span class="sub">깨면 패스 경험치도 쌓여요</span></header><div id="missionBox"></div></div>
+        <details class="fold in">
+          <summary><b>이달의 상점</b><span class="sub">시즌 이벤트 · 이번 달에만</span></summary>
+          <div id="seasonBox" class="season"></div>
+        </details>
       </section>
-      <section class="card passcard" id="passBox"></section>
-      <section class="card" id="petBox"></section>
-      <details class="card fold">
-        <summary><b>시즌 이벤트</b><span class="sub">이번 달에만</span></summary>
-        <div id="seasonBox" class="season"></div>
-      </details>
     </div>
 
     <!-- 놀이 -->
@@ -175,6 +175,7 @@
 
     <!-- 꾸미기: 캐릭터 · 방 · 컬렉션 -->
     <div class="tabp" data-tab="deco" role="tabpanel" hidden>
+      <section class="card" id="petBox"></section>
       <div class="subtabs inner" role="tablist" hidden>
         <button type="button" role="tab" data-sub="char" aria-selected="true">캐릭터</button>
         <button type="button" role="tab" data-sub="room" aria-selected="false">방 꾸미기</button>
@@ -253,8 +254,11 @@
 
     <!-- 친구 -->
     <div class="tabp" data-tab="friends" role="tabpanel" hidden>
-      <div id="weekBox"></div>
-      <section class="card cocard" id="coBox"></section>
+      <section class="card weekco">
+        <header class="ch"><b>🤝 이번 주 같이 할 일</b><span class="sub">월요일마다 새로 시작</span></header>
+        <div id="coBox"></div>
+        <div id="weekBox"></div>
+      </section>
       <section class="card">
         <header class="ch"><b>친구들</b><span class="sub">이름을 누르면 프로필</span></header>
         <div id="todayBox" class="todaybox"></div>
@@ -372,6 +376,7 @@
 <script src="throws.js"></script>
 <script src="stickers.js"></script>
 <script src="e2e.js"></script>
+<script src="redesign.js"></script>
 <script src="pass.js"></script>
 <script src="overlay.js"></script>
 </body>

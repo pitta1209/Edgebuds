@@ -71,7 +71,7 @@
         '<p class="sub">채팅 · 게임 · 낚시 · 수확 · 공부 · 할 일로 경험치가 쌓여요. 오늘 ' + (ps.day === dayKey() ? ps.dxp : 0) + ' / ' + DAY_CAP + '</p><div class="ptrack">';
       for (let i = 1; i <= MAX_LV; i++) {
         const r = REWARDS[i], got = ps.got.includes(i), open = i <= lv;
-        h += '<button type="button" class="pstep' + (r ? ' big' : '') + (got ? ' got' : open ? ' open' : '') + '" data-lv="' + i + '"' + (open && !got ? '' : ' disabled') + ' title="' + esc(r ? r[2] : '하트 15') + '"><small>' + i + '</small>' + (r ? passIcon(r) : '<span class="ph">♥</span>') + '</button>';
+        h += '<button type="button" class="pstep' + (r ? ' big' : '') + (got ? ' got' : open ? ' open' : '') + '" data-lv="' + i + '"' + (open && !got ? '' : ' disabled') + ' title="' + esc(r ? r[2] : '하트 15') + '"><small>' + i + '</small>' + (r ? passIcon(r) : '<span class="pheart">♥</span>') + '</button>';
       }
       h += '</div>' + (can.length ? '<button type="button" class="btn primary wide" data-all>보상 ' + can.length + '개 모두 받기</button>' : '');
       box.innerHTML = h;
@@ -234,12 +234,50 @@
     }
     renderBackup();
 
+    // ===== 처음 쓰는 사람을 위한 시작 가이드 (다 하거나 닫으면 사라져요) =====
+    function renderStart() {
+      const box = $('startBox'); if (!box) return;
+      if (load('eb_startdone', false)) { box.hidden = true; return; }
+      const cards = api.cardsRaw ? api.cardsRaw() : {};
+      const steps = [
+        ['invite', '친구 초대하기', '초대 코드를 보내면 친구 캐릭터가 내 화면 가장자리에 놀러 와요', Object.keys(cards).length > 0 || (api.peers && api.peers.size > 0)],
+        ['farm', '텃밭 첫 칸 만들기', '농장·바다 → 텃밭. 작물을 키워 하트를 벌어요', !!(api.farm && api.farm.status && api.farm.status().plots > 0)],
+        ['deco', '내 캐릭터 꾸미기', '꾸미기 → 캐릭터. 모자 하나 써 볼까요?', (api.equippedAcc ? api.equippedAcc() : []).length > 0],
+        ['chat', '첫 인사 보내기', '채팅 탭에서 메시지를 보내거나 친구 캐릭터를 눌러 하트를 던져요', ACH() && ACH().get('msg') > 0]
+      ];
+      const done = steps.filter((x) => x[3]).length;
+      if (done === steps.length) { store('eb_startdone', true); box.hidden = true; api.addHearts && api.addHearts(30, '시작 가이드 완료'); if (root.EB_CELEB) root.EB_CELEB('🎉 시작 가이드 완료!', '+30♥', 'pink'); return; }
+      box.hidden = false;
+      box.innerHTML = '<header class="ch"><b>👋 시작 가이드</b><span class="sub">' + done + ' / ' + steps.length + ' · 다 하면 30♥</span><button type="button" class="icon-btn sm" data-sx aria-label="시작 가이드 닫기" title="닫기">✕</button></header>' +
+        '<div class="pbar"><i style="width:' + Math.round(done / steps.length * 100) + '%"></i></div><ol class="steps">' +
+        steps.map(([k, t, d, ok]) => '<li class="' + (ok ? 'ok' : '') + '"><span class="dot">' + (ok ? '✓' : '') + '</span><span class="tx"><b>' + t + '</b><small>' + d + '</small></span>' +
+          (ok ? '' : k === 'invite' ? '<button type="button" class="btn sm primary" data-scopy>코드 복사 · ' + esc(api.groupCode ? api.groupCode() : '') + '</button>' : '<button type="button" class="btn sm" data-sgo="' + k + '">가기</button>') + '</li>').join('') + '</ol>';
+      box.querySelector('[data-sx]').addEventListener('click', () => { store('eb_startdone', true); box.hidden = true; });
+      const cp = box.querySelector('[data-scopy]');
+      if (cp) cp.addEventListener('click', () => {
+        const t = '엣지버즈에서 같이 놀자! 초대 코드: ' + (api.groupCode ? api.groupCode() : '');
+        try { if (window.eb && window.eb.copyText) window.eb.copyText(t); else navigator.clipboard.writeText(t); } catch (e) { /* 무시 */ }
+        toast('초대 문구를 복사했어요. 카톡이나 DM에 붙여넣어요', 2400);
+      });
+      box.querySelectorAll('[data-sgo]').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.sgo;
+        if (k === 'farm') api.openTab('sea'); else if (k === 'deco') api.openTab('shop', 'char'); else api.openTab('chat');
+      }));
+    }
+    setInterval(() => { const b = $('startBox'); if (b && b.offsetParent) renderStart(); }, 15000);
+
     function onTab(n) {
-      if (n === 'todo') { renderPass(); renderPet(); }
+      if (n === 'todo') renderStart();
+      if (n === 'todo') renderPass();
+      if (n === 'deco') renderPet();
       if (n === 'friends') renderCo();
     }
     setInterval(() => { renderCo(); }, 60000);
-    return { onTab, addPass, renderPass, renderCo, renderPet, petLv, exportBackup, get pass() { return ps; }, get co() { return co; } };
+    const claimable = () => { const lv = lvOf(ps.xp); let n = 0; for (let i = 1; i <= lv; i++) if (!ps.got.includes(i)) n++; return n; };
+    const claimAll = () => { const lv = lvOf(ps.xp); let n = 0; for (let i = 1; i <= lv; i++) if (claim(i)) n++; if (n) toast('시즌 패스 보상 ' + n + '개를 받았어요', 1800); renderPass(); return n; };
+    const coClaimable = () => { const q = quest(), ms = members(), goal = q[2] * Math.max(2, ms.length); return !co.claimed && ms.reduce((a, r) => a + r[3], 0) >= goal; };
+    const petTodo = () => { const k = curPet(); if (!k) return 0; const p = petDay(k); return Math.max(0, PAT_MAX - p.pat); };
+    return { claimable, claimAll, coClaimable, petTodo, renderStart, onTab, addPass, renderPass, renderCo, renderPet, petLv, exportBackup, get pass() { return ps; }, get co() { return co; } };
   }
   root.EB_PASS = { init, REWARDS, QUESTS };
 })(typeof window !== 'undefined' ? window : globalThis);

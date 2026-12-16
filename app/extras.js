@@ -354,7 +354,7 @@
     function renderShop() {
       const box = $('shop'); if (!box) return;
       $('heartCount').textContent = String(hearts);
-      if ($('hdrHearts')) { if (window.EB_COUNT) window.EB_COUNT($('hdrHearts'), hearts); else $('hdrHearts').textContent = String(hearts); }
+      if ($('hdrHearts')) { if (window.EB_COUNT) window.EB_COUNT($('hdrHearts'), hearts); else $('hdrHearts').textContent = hearts.toLocaleString(); }
       const keys = Object.keys(PRICES).filter((k) => k !== 'flowerpin' || me.animal === 'sunmu').concat(owned.filter((k) => !PRICES[k] && S().ACC[k] && SLOT[k] && !S().ACC[k].box)).concat(owned.filter((k) => S().ACC[k] && S().ACC[k].box));
       const T = S().TIERS;
       const item = (k) => {

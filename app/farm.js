@@ -92,6 +92,7 @@
       st.inv[key] = (st.inv[key] || 0) + 1; addQ(key, [q]); st.plots[id] = { c: null, prog: 0, last: Date.now(), gold: false, lastC: c[0] }; save();
       api.bubble(me, (gold ? '황금 ' + c[1] + '!!' : c[1] + ' 수확!') + ' ' + '⭐'.repeat(q), 2200);
       if (me.walker) me.walker.start('cheer', 1.2);
+      if (window.EB_CELEB) window.EB_CELEB((gold ? '✨ 황금 ' : '🌱 ') + c[1] + ' 수확!', '⭐'.repeat(q) + (gold ? ' · 값 2배' : ''), gold ? 'gold' : 'green');
       if (gold) { api.heartsBurst(me, 16); api.sfx('win'); sysLog('황금 ' + c[1] + '을(를) 수확했어요! 값이 두 배예요', true); api.emit({ t: 'goldcrop', k: c[0] }); }
       else api.sfx('pop');
       if (window.EB_ACH) EB_ACH.bump('harvest');
@@ -134,7 +135,12 @@
       const ids = plotIds(), next = plotPrice(ids.length), w = st.water ? Date.now() - st.water : Infinity, rd = ids.filter((id) => ready(plot(id))).length;
       let h = '<div class="subtabs mini" role="tablist">' + [['field', '밭'], ['barn', '창고'], ['seeds', '작물 도감']].map(([k, l]) => '<button type="button" role="tab" data-fv="' + k + '" aria-selected="' + (view === k) + '">' + l + (k === 'barn' && Object.keys(st.inv).length ? ' <i class="cnt">' + Object.values(st.inv).reduce((a, b) => a + b, 0) + '</i>' : '') + '</button>').join('') + '</div>';
       if (view === 'field') {
-        h += '<section class="card"><header class="ch"><b>내 텃밭</b><span class="sub">' + ids.length + ' / ' + PLOT_MAX + '칸</span></header>';
+        const growing = ids.filter((id) => plot(id).c && !ready(plot(id))), est = ids.reduce((a, id) => { const p = plot(id); return a + (p.c ? sellPrice(p.c, false) : 0); }, 0);
+        const soon = growing.map((id) => { const p = plot(id), c = crop(p.c); return (c[2] - p.prog) / speed(); }).sort((a, b) => a - b)[0];
+        h += '<section class="card farmcard"><header class="ch"><b>내 텃밭</b><span class="sub">' + ids.length + ' / ' + PLOT_MAX + '칸</span></header>';
+        h += '<div class="stat3"><div><em>수확 가능</em><b>' + rd + '칸</b><small>' + (growing.length ? growing.length + '칸 자라는 중' : '자라는 칸 없음') + '</small></div>' +
+          '<div><em>다 자라면</em><b>' + (est ? '약 ' + est.toLocaleString() + '♥' : '–') + '</b><small>보통 품질 기준</small></div>' +
+          '<div><em>다음 수확</em><b class="sm">' + (rd ? '지금!' : soon != null && wet() ? dur(soon) : soon != null ? '물이 필요해요' : '씨앗을 심어요') + '</b><small>' + (ids.length < PLOT_MAX ? '다음 칸 ' + next.toLocaleString() + '♥' : '텃밭 최대') + '</small></div></div>';
         h += '<div class="waterbar' + (wet() ? '' : ' dry') + '"><span class="wb"><b>' + (wet() ? '촉촉해요' : st.water ? '물이 말랐어요 · 자라지 않아요' : '아직 물을 안 줬어요') + '</b><span class="sub">' + (wet() ? Math.ceil((24 * H - w) / H) + '시간 더 자라요' : '하루에 한 번 물을 줘요') + (speed() > 1 ? ' · 공부 중이라 2배 빨라요' : '') + '</span></span><button type="button" class="btn sm' + (wet() ? '' : ' primary') + '" data-water>물 주기</button></div>';
         if (!ids.length) h += '<p class="empty">아직 텃밭이 없어요. 아래 버튼으로 첫 칸을 만들어요.</p>';
         h += '<div class="plots">' + ids.map((id, n) => { const p = plot(id), c = p.c && crop(p.c), r = c ? Math.min(1, p.prog / c[2]) : 0;

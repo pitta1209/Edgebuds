@@ -71,7 +71,7 @@
     function check() {
       if (day.d !== dayKey()) { newDay(); renderMissions(); }
       let ch = false;
-      day.ids.forEach((i) => { if (!day.done.includes(i) && prog(i) >= POOL[i][2]) { day.done.push(i); ch = true; api.toast('미션 완료: ' + POOL[i][0], 2000); addSp(5); api.sfx('pop'); } });
+      day.ids.forEach((i) => { if (!day.done.includes(i) && prog(i) >= POOL[i][2]) { day.done.push(i); ch = true; api.toast('미션 완료: ' + POOL[i][0] + ' · 패스 경험치 +40', 2000); addSp(5); if (api.pass) api.pass.addPass(40); api.sfx('pop'); } });
       if (ch) { store('eb_daily', day); renderMissions(); updateDot(); }
     }
     function openBox() {

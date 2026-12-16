@@ -9,12 +9,30 @@
   const BIG = /고래|상어|메갈로돈|만타|가오리|아귀|곰치/;
   const DEX_GOALS = [[10, 50], [20, 100], [30, 200], [40, 300], [50, 500]];
   const FEED_COOL = 2 * 3600000, DAY_CAP = 10;
+  // 1.20 수조 꾸미기: 배경 [이름, 가격, 위·가운데·아래 색, 밤 느낌]
+  const AQBG = {
+    ocean: ['맑은 바다', 0, ['#cdeffa', '#7cc8e0', '#5fb2cf']], lagoon: ['산호초 라군', 200, ['#d6fbf2', '#6fd8c8', '#3fb5b0']],
+    sunset: ['노을 바다', 300, ['#ffd8b8', '#f6a08a', '#7a8fd0']], candy: ['솜사탕 물', 400, ['#ffe6f3', '#e2c8ff', '#a8d8ff']],
+    night: ['밤바다', 500, ['#24336a', '#2c4a8a', '#2a5a96'], 1], deep: ['깊은 바다', 600, ['#3a7ab0', '#174a80', '#0a2448'], 1]
+  };
+  // 장식 [이름, 가격, 그림(가구 팔레트)]
+  const AQDECO = {
+    rock: ['바위', 20, ['..ddd..', '.ddddd.', 'ddd2ddd', 'ddddddd']], shell: ['조개', 30, ['.ppp.', 'p5p5p', 'ppppp']],
+    kelp: ['큰 해초', 40, ['.b.', 'bb.', '.bb', '.b.', 'bb.', '.bb', '.b.', 'bb.', '.bb']], star: ['불가사리', 40, ['..e..', 'eeeee', '.eee.', 'e...e']],
+    coral: ['분홍 산호', 60, ['.l..l.', 'll.ll.', '.llll.', '..ll..', '..ll..']], coral2: ['보라 산호', 80, ['n.n.n', 'nnnnn', '.nnn.', '..n..']],
+    anchor: ['닻', 120, ['..ddd..', '...d...', '.ddddd.', '...d...', 'd..d..d', '.d.d.d.', '..ddd..']], bubbler: ['거품 상자', 150, ['.i.', '.i.', 'ddd', 'd3d']],
+    chest: ['보물 상자', 250, ['.aaaaaa.', 'a666666a', 'aaaaaaaa', 'a6a33a6a', 'aaaaaaaa']], diver: ['잠수 헬멧', 300, ['.jjj.', 'jiiij', 'jiiij', 'jjjjj', '.k.k.']],
+    castle: ['작은 성', 400, ['d.d.d.d', 'ddddddd', 'dd2d2dd', 'ddd3ddd', 'ddd3ddd']], ship: ['난파선', 600, ['....a....', '...aa....', '..a.a....', 'aaaaaaaaa', '.aaauaaa.', '..aaaaa..']]
+  };
+  const bgCss = (k) => { const b = (AQBG[k] || AQBG.ocean)[2]; return 'linear-gradient(' + b[0] + ',' + b[1] + ' 72%,' + b[2] + ')'; };
 
   function init(api) {
     const { me, $, load, store, esc, sysLog } = api;
     let st = load('eb_aqua', null);
     if (!st || typeof st !== 'object') st = {};
-    st = Object.assign({ lv: 0, tank: [], pouch: [], fed: 0, hb: 0, hbDay: '', dexGot: 0 }, st);
+    st = Object.assign({ lv: 0, tank: [], pouch: [], fed: 0, hb: 0, hbDay: '', dexGot: 0, bg: 'ocean', bgOwn: ['ocean'], decoOwn: {}, deco: [], guest: [], likes: 0 }, st);
+    if (!Array.isArray(st.deco)) st.deco = []; if (!Array.isArray(st.guest)) st.guest = []; if (!Array.isArray(st.bgOwn)) st.bgOwn = ['ocean'];
+    let editing = false, sel = -1;
     if (!Array.isArray(st.tank)) st.tank = []; if (!Array.isArray(st.pouch)) st.pouch = [];
     const INCOME_WAIT = 3 * 3600000;
     st.tank.forEach((f) => { if (!f.at) f.at = Date.now(); });
@@ -30,7 +48,8 @@
       return S().sprite(S().FISH_SHAPES[S().FISH[f.i][2]] || S().FISH_ROWS, pal, px);
     };
     const priceOf = (f) => (api.fishPrice ? api.fishPrice(f.i) : 10) * VMUL[f.v || 0];
-    function syncExtra() { api.setExtra({ aq: st.tank.slice(0, 12).map((f) => [f.i, f.v || 0]) }); }
+    function syncExtra() { api.setExtra({ aq: st.tank.slice(0, 12).map((f) => [f.i, f.v || 0]), aqd: { b: st.bg, d: st.deco.slice(0, 16).map((d) => [d.k, Math.round(d.x), Math.round(d.y)]), l: st.likes || 0 } }); }
+    const cleanDeco = (o) => { const out = { b: 'ocean', d: [], l: 0 }; if (!o || typeof o !== 'object') return out; if (AQBG[o.b]) out.b = o.b; if (Array.isArray(o.d)) out.d = o.d.slice(0, 16).filter((d) => Array.isArray(d) && AQDECO[d[0]]).map((d) => ({ k: d[0], x: Math.max(0, Math.min(95, +d[1] || 0)), y: Math.max(0, Math.min(80, +d[2] || 0)) })); out.l = Math.max(0, Math.min(99999, +o.l || 0)); return out; };
 
     // ---------- 잡았을 때 ----------
     function roll(i) {
@@ -109,6 +128,7 @@
       const n = (load('eb_dex', []) || []).length, g = DEX_GOALS[st.dexGot];
       if (!g || n < g[0]) return;
       st.dexGot++; save(); api.addHearts(g[1], '도감 ' + g[0] + '종 달성'); if (api.sfx) api.sfx('win'); render();
+      if (window.EB_CELEB) window.EB_CELEB('📖 도감 ' + g[0] + '종 달성!', '+' + g[1] + '♥', 'gold');
     }
 
     // ---------- 매일 수입: 3시간 넘게 어항에 있던 물고기마다 그날 값의 50% ----------
@@ -128,9 +148,138 @@
 
     // ---------- 그리기 ----------
     let raf = 0, swim = [];
-    function tankHtml(list, mini) {
-      return '<div class="tank' + (mini ? ' mini' : '') + '"><i class="wv"></i><i class="sand"></i><i class="weed w1"></i><i class="weed w2"></i><i class="weed w3"></i>' +
+    function tankHtml(list, mini, deco) {
+      const D = deco || { b: st.bg, d: st.deco }, night = (AQBG[D.b] || AQBG.ocean)[3];
+      return '<div class="tank' + (mini ? ' mini' : '') + (night ? ' night' : '') + (editing && !deco && !mini ? ' edit' : '') + '" style="background:' + bgCss(D.b) + '"><i class="wv"></i><i class="sand"></i><i class="weed w1"></i><i class="weed w2"></i><i class="weed w3"></i>' +
+        (night ? '<i class="glow g1"></i><i class="glow g2"></i>' : '') +
+        D.d.map((d, k) => '<span class="aqdc' + (d.k === 'bubbler' ? ' bub' : '') + (editing && !deco && k === sel ? ' sel' : '') + '" data-d="' + k + '" style="left:' + d.x + '%;bottom:' + (d.y + (mini ? 6 : 8)) + '%">' + S().sprite(AQDECO[d.k][2], S().FURNI_PAL, mini ? 2 : 4) + (d.k === 'bubbler' ? '<i class="bb"></i><i class="bb b2"></i>' : '') + '</span>').join('') +
         list.map((f, k) => '<span class="tf' + (f.v ? ' v' + f.v : '') + '" data-k="' + k + '">' + svg(f, mini ? 2 : 4) + '</span>').join('') + '</div>';
+    }
+    // ---------- 꾸미기 모드 ----------
+    function decoPanel() {
+      const owned = (k) => (st.decoOwn[k] || 0) - st.deco.filter((d) => d.k === k).length;
+      return '<div class="aqedit"><div class="aqe-h"><b>🎨 수조 꾸미기</b><span class="sub">장식을 눌러 넣고, 수조 안에서 끌어서 옮겨요. 고른 장식은 ✕로 빼요.</span><button type="button" class="btn sm primary" data-edone>완료</button></div>' +
+        '<div class="aqe-l">배경</div><div class="aqbgs">' + Object.entries(AQBG).map(([k, b]) => { const has = st.bgOwn.includes(k); return '<button type="button" class="aqbg' + (st.bg === k ? ' on' : '') + '" data-bg="' + k + '"><i style="background:' + bgCss(k) + '"></i><span>' + b[0] + '</span><em>' + (has ? (st.bg === k ? '사용 중' : '보유') : b[1].toLocaleString() + '♥') + '</em></button>'; }).join('') + '</div>' +
+        '<div class="aqe-l">장식 <span class="sub">' + st.deco.length + ' / 16개 놓음</span></div><div class="aqdecos">' + Object.entries(AQDECO).map(([k, d]) => { const n = owned(k); return '<button type="button" class="aqd" data-dk="' + k + '"><span class="ic">' + S().sprite(d[2], S().FURNI_PAL, 3) + '</span><span>' + d[0] + '</span><em>' + (n > 0 ? '남은 ' + n + '개' : d[1].toLocaleString() + '♥') + '</em></button>'; }).join('') + '</div>' +
+        (sel >= 0 && st.deco[sel] ? '<button type="button" class="btn sm wide" data-drm>✕ 고른 장식 빼기 (' + AQDECO[st.deco[sel].k][0] + ')</button>' : '') + '</div>';
+    }
+    function bindEdit(box) {
+      box.querySelectorAll('[data-bg]').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.bg;
+        if (!st.bgOwn.includes(k)) { const pr = AQBG[k][1]; if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.querySelector('em').textContent = pr.toLocaleString() + '♥ 낼까요?'; return; } if (!api.spendHearts(pr)) { api.toast('하트가 ' + pr + '개 필요해요', 1600); return; } st.bgOwn.push(k); api.toast(AQBG[k][0] + ' 배경을 샀어요', 1600); }
+        st.bg = k; save(); render();
+      }));
+      box.querySelectorAll('[data-dk]').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.dk, left = (st.decoOwn[k] || 0) - st.deco.filter((d) => d.k === k).length;
+        if (st.deco.length >= 16) { api.toast('장식은 16개까지 놓을 수 있어요', 1600); return; }
+        if (left <= 0) { const pr = AQDECO[k][1]; if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.querySelector('em').textContent = pr.toLocaleString() + '♥ 낼까요?'; return; } if (!api.spendHearts(pr)) { api.toast('하트가 ' + pr + '개 필요해요', 1600); return; } st.decoOwn[k] = (st.decoOwn[k] || 0) + 1; }
+        st.deco.push({ k, x: 10 + Math.random() * 75, y: 0 }); sel = st.deco.length - 1; save(); render();
+      }));
+      const rm = box.querySelector('[data-drm]'); if (rm) rm.addEventListener('click', () => { st.deco.splice(sel, 1); sel = -1; save(); render(); });
+      const dn = box.querySelector('[data-edone]'); if (dn) dn.addEventListener('click', () => { editing = false; sel = -1; save(); render(); api.toast('수조를 저장했어요', 1400); });
+      const tank = box.querySelector('.tank.edit'); if (!tank) return;
+      tank.querySelectorAll('.aqdc').forEach((el) => {
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); const k = +el.dataset.d; sel = k; tank.querySelectorAll('.aqdc').forEach((x) => x.classList.toggle('sel', x === el));
+          const r = tank.getBoundingClientRect(); el.setPointerCapture(e.pointerId);
+          const mv = (ev) => { const x = Math.max(0, Math.min(95, (ev.clientX - r.left) / r.width * 100 - 3)), y = Math.max(0, Math.min(80, (r.bottom - ev.clientY) / r.height * 100 - 10)); st.deco[k].x = x; st.deco[k].y = y; el.style.left = x + '%'; el.style.bottom = (y + 8) + '%'; };
+          const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); save(); render(); };
+          el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+        });
+      });
+    }
+    // ---------- 수조 사진: 그림으로 저장 · 채팅에 공유 ----------
+    function drawRows(cx, rows, pal, x0, y0, px, flip) { const w = rows[0].length; rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const ch = r[x]; if (ch === '.') continue; const col = pal[ch]; if (!col) continue; cx.fillStyle = col; cx.fillRect(x0 + (flip ? w - 1 - x : x) * px, y0 + y * px, px, px); } }); }
+    function snapshot(owner, list, D) {
+      const W = 640, H = 340, c = document.createElement('canvas'); c.width = W; c.height = H; const cx = c.getContext('2d');
+      cx.imageSmoothingEnabled = false;
+      cx.fillStyle = '#fff8ec'; cx.fillRect(0, 0, W, H);
+      const tx = 16, ty = 16, tw = W - 32, th = H - 70, b = (AQBG[D.b] || AQBG.ocean)[2];
+      const g = cx.createLinearGradient(0, ty, 0, ty + th); g.addColorStop(0, b[0]); g.addColorStop(0.72, b[1]); g.addColorStop(1, b[2]);
+      cx.fillStyle = '#9fd6e8'; cx.fillRect(tx - 4, ty - 4, tw + 8, th + 8); cx.fillStyle = g; cx.fillRect(tx, ty, tw, th);
+      cx.fillStyle = 'rgba(255,255,255,.45)'; cx.fillRect(tx, ty, tw, 8);
+      cx.fillStyle = '#e9d7a8'; cx.fillRect(tx, ty + th - 22, tw, 22); cx.fillStyle = '#d9c08a'; cx.fillRect(tx, ty + th - 24, tw, 3);
+      [[0.12, 56], [0.56, 72], [0.84, 46]].forEach(([fx, h]) => { cx.fillStyle = '#4f9a55'; cx.fillRect(tx + tw * fx, ty + th - 20 - h, 7, h); });
+      const FP = S().FURNI_PAL;
+      D.d.forEach((d) => { const rows = AQDECO[d.k][2], px = 5; drawRows(cx, rows, FP, tx + tw * d.x / 100, ty + th - th * (d.y + 8) / 100 - rows.length * px, px); });
+      const F = S().FISH;
+      list.forEach((f, k) => {
+        const fd = F[f.i], rows = S().FISH_SHAPES[fd[2]] || S().FISH_ROWS;
+        const pal = f.v === 1 ? { f: '#ffd23f', g: '#e8a800', '3': '#2b2622' } : f.v === 2 ? { f: '#ff7ab0', g: '#7ad8ff', '3': '#2b2622' } : { f: fd[1], g: fd[4] || fd[1], '3': '#2b2622' };
+        const x = tx + 30 + ((k * 137) % (tw - 120)), y = ty + 24 + ((k * 61) % (th - 110));
+        drawRows(cx, rows, pal, x, y, 5, k % 2 === 0);
+      });
+      cx.fillStyle = '#2b2622'; cx.font = 'bold 20px system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+      try { const A = S().ANIMALS[me.animal]; if (A && owner === me.name) drawRows(cx, A.rows, A.pal, 20, H - 48, 2); } catch (e) { /* 무시 */ }
+      cx.fillStyle = '#2b2622'; cx.fillText(owner + '의 어항' + (owner === me.name && st.likes ? '  ♥' + st.likes : ''), owner === me.name ? 58 : 20, H - 22);
+      cx.font = '14px system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif'; cx.fillStyle = '#6a6158';
+      const inc = list.reduce((a, f) => a + (owner === me.name ? income(f) : 0), 0);
+      cx.fillText(list.length + '마리' + (inc ? ' · 하루 ' + inc + '♥' : '') + ' · Edgebuds', W - 230, H - 22);
+      return c;
+    }
+    function share() {
+      const c = snapshot(me.name, st.tank, { b: st.bg, d: st.deco });
+      const ov = document.createElement('div'); ov.className = 'aqshare';
+      ov.innerHTML = '<div class="aqs-card"><header><b>📸 내 어항 자랑하기</b><button type="button" class="icon-btn" data-x aria-label="닫기">✕</button></header><div class="aqs-img"></div><div class="row2"><button type="button" class="btn" data-save>💾 그림으로 저장</button><button type="button" class="btn primary" data-chat>💬 채팅에 공유</button></div></div>';
+      ov.querySelector('.aqs-img').appendChild(c);
+      document.body.appendChild(ov); api.dragging && api.dragging(true);
+      const close = () => { ov.remove(); api.dragging && api.dragging(false); };
+      ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); });
+      ov.querySelector('[data-save]').addEventListener('click', () => { const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'edgebuds-어항.png'; document.body.appendChild(a); a.click(); a.remove(); api.toast('그림을 저장했어요', 1600); });
+      ov.querySelector('[data-chat]').addEventListener('click', () => { c.toBlob((bl) => { if (bl && api.sendPhotoFile) api.sendPhotoFile(new File([bl], 'aqua.jpg', { type: 'image/jpeg' })); close(); }, 'image/jpeg', 0.85); });
+    }
+    function friendTanks() {
+      const recs = [...(api.peers ? api.peers.values() : [])].concat(api.offlineRecs ? api.offlineRecs() : []).filter((r) => r && r.extra && Array.isArray(r.extra.aq) && r.extra.aq.length).slice(0, 8);
+      if (!recs.length) return '';
+      return '<div class="aqfr"><span class="lab">친구 어항 구경</span>' + recs.map((r) => '<button type="button" class="aqfb' + (r.offline ? ' off' : '') + '" data-visit="' + esc(r.id) + '"><span class="av">' + (api.avatar ? api.avatar(r.animal) : '') + '</span>' + esc(r.name) + '<em>' + r.extra.aq.length + '마리' + (r.extra.aqd && r.extra.aqd.l ? ' · ♥' + r.extra.aqd.l : '') + '</em></button>').join('') + '</div>';
+    }
+    // ---------- 친구 수조 구경 · 좋아요 · 방명록 ----------
+    function visit(rec) {
+      const ex = rec.extra || {}, list = (Array.isArray(ex.aq) ? ex.aq : []).filter((a) => Array.isArray(a) && S().FISH[+a[0]]).slice(0, 12).map((a) => ({ i: +a[0], v: Math.min(2, Math.max(0, +a[1] || 0)) }));
+      const D = cleanDeco(ex.aqd);
+      const likedKey = 'eb_aqliked', liked = load(likedKey, {}) || {}, today2 = new Date().toDateString(), already = liked[rec.id] === today2;
+      document.querySelectorAll('.aqvisit').forEach((e) => e.remove());
+      const ov = document.createElement('div'); ov.className = 'aqvisit';
+      ov.innerHTML = '<div class="aqv-card"><header><b>🐠 ' + esc(rec.name) + '님의 어항</b><span class="sub">♥ ' + D.l + ' · ' + list.length + '마리</span><button type="button" class="icon-btn" data-x aria-label="닫기">✕</button></header>' +
+        (list.length || D.d.length ? tankHtml(list, false, D) : '<div class="emptyx"><b>아직 어항이 비어 있어요</b><span>친구가 물고기를 넣으면 여기서 볼 수 있어요.</span></div>') +
+        '<div class="aqv-act"><button type="button" class="btn' + (already ? '' : ' primary') + '" data-like' + (already ? ' disabled' : '') + '>' + (already ? '오늘 ♥ 눌렀어요' : '♥ 좋아요') + '</button></div>' +
+        '<div class="aqv-note"><input maxlength="40" placeholder="방명록 남기기 (40자)" aria-label="방명록"><button type="button" class="btn" data-note>남기기</button></div>' +
+        (rec.offline ? '<p class="sub">친구가 꺼져 있어도 남길 수 있어요. 다음에 켜면 전해져요.</p>' : '') + '</div>';
+      document.body.appendChild(ov); api.dragging && api.dragging(true);
+      animate(ov);
+      const close = () => { ov.remove(); api.dragging && api.dragging(false); };
+      ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); });
+      // 꺼진 친구에겐 쪽지함에 마지막 한 통만 남아서, 좋아요와 방명록을 늘 한 통에 같이 담아요
+      const send = (obj) => {
+        const ob = load('eb_aqout', {}) || {}, o = ob[rec.id] = ob[rec.id] || { like: '', notes: [] };
+        if (obj.like) o.like = today2;
+        if (obj.text) { o.notes.push({ text: obj.text, ts: Date.now() }); o.notes = o.notes.slice(-3); }
+        store('eb_aqout', ob);
+        return api.sendMail ? api.sendMail(rec.id, { t: 'aqv', name: me.name, animal: me.animal, like: o.like, notes: o.notes }) : Promise.resolve(false);
+      };
+      ov.querySelector('[data-like]').addEventListener('click', (e) => {
+        liked[rec.id] = today2; store(likedKey, liked); send({ like: 1 }).then((ok) => api.toast(ok ? '♥ 좋아요를 보냈어요' : '연결된 뒤에 다시 해 보세요', 1600));
+        e.target.disabled = true; e.target.textContent = '오늘 ♥ 눌렀어요'; e.target.classList.remove('primary');
+        if (root.EB_THROWS) { const r = e.target.getBoundingClientRect(); root.EB_THROWS.burst(r.left + r.width / 2, r.top, { n: 8, txt: '♥', c: ['#ff5d73', '#ff8ab0'], v: 50, g: -50, t: 900, spread: 1.6, a0: -Math.PI / 2 }); }
+      });
+      const inp = ov.querySelector('.aqv-note input');
+      const note = () => { const t = inp.value.trim().slice(0, 40); if (!t) { inp.focus(); return; } send({ text: t }).then((ok) => api.toast(ok ? '방명록을 남겼어요' : '연결된 뒤에 다시 해 보세요', 1600)); inp.value = ''; };
+      ov.querySelector('[data-note]').addEventListener('click', note);
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') note(); if (e.key === 'Escape') close(); });
+    }
+    function onMail(m) {
+      if (!m || m.t !== 'aqv') return false;
+      const name = String(m.name || '친구').slice(0, 12);
+      st.seenAq = st.seenAq || {}; const sn = st.seenAq[m.from] = st.seenAq[m.from] || { like: '', ts: 0 };
+      if (typeof m.like === 'string' && m.like && m.like !== sn.like) { sn.like = m.like; st.likes = (st.likes || 0) + 1; st.guest.unshift({ from: m.from, name, text: '♥ 좋아요를 눌렀어요', ts: Date.now(), like: 1 }); st.guest = st.guest.slice(0, 30); if (root.EB_CELEB) root.EB_CELEB('♥ ' + name + '님이 내 어항을 좋아해요', '좋아요 ' + st.likes + '개', 'pink'); }
+      (Array.isArray(m.notes) ? m.notes : []).slice(-3).forEach((n) => {
+        if (!n || typeof n.text !== 'string' || !(+n.ts > sn.ts)) return;
+        sn.ts = +n.ts; const t = n.text.trim().slice(0, 40); if (!t) return;
+        st.guest.unshift({ from: m.from, name, text: t, ts: +n.ts }); st.guest = st.guest.slice(0, 30);
+        api.toast('📝 ' + name + '님이 어항 방명록을 남겼어요', 2200); if (api.sysLog) api.sysLog('🐠 ' + name + '님 방명록: ' + t, true);
+      });
+      save(); render();
+      return true;
     }
     function animate(box) {
       cancelAnimationFrame(raf);
@@ -172,10 +321,20 @@
       const bag = api.fishBag ? api.fishBag() : {};
       const bagIds = Object.keys(bag).map(Number).filter((i) => bag[i] > 0 && S().FISH[i]).sort((a, b) => S().FISH[b][3] - S().FISH[a][3]);
       const dexN = (load('eb_dex', []) || []).length, g = DEX_GOALS[st.dexGot];
-      let h = '<section class="card"><header class="ch"><b>내 어항</b><span class="sub">' + st.tank.length + ' / ' + cap() + '칸 · 오늘 하트 방울 ' + st.hb + ' / ' + DAY_CAP + '</span></header>';
+      const inc = st.tank.reduce((a, f) => a + income(f), 0), drops = Math.min(DAY_CAP, st.tank.reduce((a, f) => a + (f.v ? 2 : 1), 0));
+      const nextUp = st.lv < CAP.length - 1 ? CAP[st.lv + 1] + '칸 · ' + UP[st.lv + 1].toLocaleString() + '♥' : '가장 큰 어항';
+      let h = '<section class="card aqcard"><header class="ch"><b>내 어항 Lv.' + (st.lv + 1) + '</b><span class="sub">' + st.tank.length + ' / ' + cap() + '칸</span></header>';
       h += tankHtml(st.tank, false);
+      h += '<div class="stat3"><div><em>하루 수입</em><b>' + (inc ? inc.toLocaleString() + '♥' : '–') + '</b><small>3시간 넘게 산 물고기</small></div>' +
+        '<div><em>오늘 하트 방울</em><b>' + st.hb + ' / ' + DAY_CAP + '</b><small>먹이 한 번에 ' + drops + '개</small></div>' +
+        '<div><em>다음 목표</em><b class="sm">' + nextUp + '</b><small>' + (g ? '도감 ' + g[0] + '종 · ' + g[1] + '♥' : '도감 보상 다 받음') + '</small></div></div>';
+      if (!st.tank.length) h += '<div class="emptyx"><b>🐟 어항이 비어 있어요</b><span>아래 "가방에서 넣기"에서 물고기를 넣으면 매일 하트를 벌어와요. 가방이 비었으면 연못 가구 옆에서 낚시해요.</span></div>';
+      if (editing) h += decoPanel();
       h += '<div class="aqacts"><button type="button" class="btn primary" data-feed>' + (left ? '먹이 ' + Math.ceil(left / 60000) + '분 뒤' : '먹이 주기') + '</button>' +
-        (st.lv < CAP.length - 1 ? '<button type="button" class="btn" data-up>어항 넓히기 · ' + UP[st.lv + 1] + '♥</button>' : '<span class="sub">가장 큰 어항이에요</span>') + '</div>';
+        (st.lv < CAP.length - 1 ? '<button type="button" class="btn" data-up>어항 넓히기 · ' + UP[st.lv + 1] + '♥</button>' : '<span class="sub">가장 큰 어항이에요</span>') + (editing ? '' : '<button type="button" class="btn" data-edit>🎨 꾸미기</button><button type="button" class="btn ghost" data-share>📸 자랑</button>') + '</div>';
+      h += '<div class="aqsocial"><span>♥ 좋아요 <b>' + (st.likes || 0) + '</b></span><span>📝 방명록 <b>' + st.guest.filter((g2) => !g2.like).length + '</b></span></div>' +
+        friendTanks() +
+        (st.guest.length ? '<ul class="aqguest">' + st.guest.slice(0, 5).map((g2) => '<li' + (g2.like ? ' class="lk"' : '') + '><b>' + esc(g2.name) + '</b> ' + esc(g2.text) + '</li>').join('') + '</ul>' : '');
       if (st.tank.length) h += '<ul class="aql">' + st.tank.map((f, k) => '<li><span class="ic">' + svg(f, 2) + '</span><span>' + esc(fullName(f)) + ' <em>' + f.sz + 'cm · ' + incomeText(f) + '</em></span><button type="button" class="btn sm" data-out="' + k + '">빼기</button></li>').join('') + '</ul>';
       h += '<p class="hint"><b>매일 수입:</b> 어항에 3시간 넘게 있던 물고기는 하루에 한 번 그날 시세의 절반을 벌어와요 (지금 하루 약 ' + st.tank.reduce((a, f) => a + income(f), 0) + '♥). 빼면 시간을 처음부터 다시 세요. 2시간마다 먹이를 줄 수 있어요. 물고기 한 마리당 하트 방울 1개(변이는 2개), 하루 ' + DAY_CAP + '개까지. 친구들이 프로필에서 내 어항을 구경할 수 있어요.</p></section>';
       if (st.pouch.length) {
@@ -195,17 +354,22 @@
       box.querySelectorAll('[data-psell]').forEach((b) => b.addEventListener('click', () => sellPouch(+b.dataset.psell)));
       box.querySelectorAll('[data-in]').forEach((b) => b.addEventListener('click', () => putFromBag(+b.dataset.in)));
       const dx = box.querySelector('[data-dex]'); if (dx) dx.addEventListener('click', dexClaim);
-      animate(box);
+      const ed = box.querySelector('[data-edit]'); if (ed) ed.addEventListener('click', () => { editing = true; sel = -1; render(); });
+      const sh = box.querySelector('[data-share]'); if (sh) sh.addEventListener('click', share);
+      box.querySelectorAll('[data-visit]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.visit; const r = (api.peers && api.peers.get(id)) || (api.cardRec && api.cardRec(id)); if (r) visit(r); }));
+      if (editing) bindEdit(box);
+      if (!editing) animate(box); else { cancelAnimationFrame(raf); box.querySelectorAll('.tank.edit .tf').forEach((el, k) => { el.style.transform = 'translate(' + (20 + k * 40) + 'px,' + (14 + (k % 3) * 22) + 'px)'; el.style.opacity = '.5'; }); }
     }
     // 친구 프로필에 넣는 작은 어항
-    function mini(list) {
+    function mini(list, aqd) {
       const l = (Array.isArray(list) ? list : []).filter((a) => Array.isArray(a) && S().FISH[+a[0]]).slice(0, 12).map((a) => ({ i: +a[0], v: Math.min(2, Math.max(0, +a[1] || 0)) }));
-      return l.length ? tankHtml(l, true) : '<p class="sub">아직 어항이 비어 있어요</p>';
+      const D = aqd === 'me' ? null : cleanDeco(aqd);
+      return l.length || (D && D.d.length) || aqd === 'me' ? tankHtml(l, true, D || undefined) : '<p class="sub">아직 어항이 비어 있어요</p>';
     }
     function animateIn(el) { animate(el); }
     setTimeout(syncExtra, 2500);
     const feedReady = () => st.tank.length > 0 && Date.now() >= st.fed + FEED_COOL && !(st.hbDay === today() && st.hb >= DAY_CAP);
-    return { feedReady, onCatch, render, mini, animateIn, record: (i) => rec[i] || 0, pouchCount: () => st.pouch.length, tankList: () => st.tank.map((f) => [f.i, f.v || 0]) };
+    return { feed, feedReady, onCatch, render, mini, animateIn, visit, onMail, share, cleanDeco, record: (i) => rec[i] || 0, pouchCount: () => st.pouch.length, tankList: () => st.tank.map((f) => [f.i, f.v || 0]) };
   }
   root.EB_AQUA = { init };
 })(window);
