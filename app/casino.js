@@ -190,8 +190,10 @@
       box.innerHTML = '<section class="card casino-card"><header class="ch"><b>🎰 도박장</b><span class="sub">🎟 티켓 ' + tl + '장 · 오늘 ' + (st.net >= 0 ? '+' : '') + st.net + '</span></header>' +
         '<div class="tbuy"><button type="button" class="btn sm" data-buy' + (canBuy ? '' : ' disabled') + '>🎟 티켓 사기 · ' + (canBuy ? ticketPrice() + '하트' : '오늘 다 샀어요') + '</button><span class="sub">무료 ' + TICKETS + '장 + 하루 ' + BUY_MAX + '장까지 살 수 있어요 (살수록 비싸져요)</span></div>' +
         '<div class="casg">' + Object.entries(GAMES).map(([k, [n, ic, d]]) => '<button type="button" class="gcard cg" data-cas="' + k + '"><span class="ci">' + ic + '</span><b>' + n + '</b><span>' + d + '</span></button>').join('') + '</div>' +
+        '<button type="button" class="chcta" data-champ><span class="ci">🏆</span><span><b>경마 챔피언십</b><small>2명부터 · 내 캐릭터로 출전 · 10~1000하트 · 판돈은 출전자끼리 나눠요 (티켓 필요 없어요)</small></span></button>' +
         '<div class="casmulti"><b>👥 친구랑 같이</b>' + Object.entries(MULTI).map(([k, n]) => '<button type="button" class="btn sm" data-mt="' + k + '">' + n + '</button>').join('') + '</div>' +
         '<p class="hint">한 판에 티켓 1장씩 써요 (모든 게임 같이). 티켓이 없으면 같이 하기에도 못 들어가요. 집이 아주 조금 유리해서 오래 하면 조금씩 잃어요.</p></section>';
+      const cb = box.querySelector('[data-champ]'); if (cb) cb.addEventListener('click', () => { if (api.hearts() < 10) { api.toast('하트가 10개 이상 있어야 출전할 수 있어요', 2000); return; } if (api.lobbyOpen) api.lobbyOpen('champ'); });
       const bb = box.querySelector('[data-buy]'); if (bb) bb.addEventListener('click', buyTicket);
       box.querySelectorAll('[data-cas]').forEach((b) => b.addEventListener('click', () => { if (left() <= 0) { api.toast('티켓이 없어요. 위의 "티켓 사기"로 살 수 있어요', 2200); return; } openGame(b.dataset.cas); }));
       box.querySelectorAll('[data-mt]').forEach((b) => b.addEventListener('click', () => {

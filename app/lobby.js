@@ -1,8 +1,8 @@
 // 게임 대기실: 10초 동안 "참여"를 누른 사람만 같이 해요. 인원이 모자라면 시작하지 않아요.
 (function (root) {
   const WAIT = 10000;
-  const NAMES = { star: '별 잡기', snow: '눈싸움 대전', dodge: '메테오 피하기', rps: '가위바위보', hide: '숨바꼭질', race: '달리기 경주', word: '끝말잇기', kung: '쿵쿵따', rev: '앞말잇기', quiz: '초성 퀴즈', base: '숫자 야구', bingo: '빙고', liar: '라이어 게임', react: '반응속도', updown: '업다운', type: '타자 경주', nunchi: '눈치게임', bomb: '폭탄 돌리기', math: '암산 대결', dice: '주사위 대결', cbj: '블랙잭 테이블', croul: '같이 룰렛', crace: '같이 동물 경주' };
-  const MIN = { cbj: 2, croul: 2, crace: 2, liar: 3, nunchi: 3, bomb: 2, snow: 2, rps: 2, hide: 2, word: 2, kung: 2, rev: 2 };
+  const NAMES = { champ: '경마 챔피언십', star: '별 잡기', snow: '눈싸움 대전', dodge: '메테오 피하기', rps: '가위바위보', hide: '숨바꼭질', race: '달리기 경주', word: '끝말잇기', kung: '쿵쿵따', rev: '앞말잇기', quiz: '초성 퀴즈', base: '숫자 야구', bingo: '빙고', liar: '라이어 게임', react: '반응속도', updown: '업다운', type: '타자 경주', nunchi: '눈치게임', bomb: '폭탄 돌리기', math: '암산 대결', dice: '주사위 대결', cbj: '블랙잭 테이블', croul: '같이 룰렛', crace: '같이 동물 경주' };
+  const MIN = { champ: 2, cbj: 2, croul: 2, crace: 2, liar: 3, nunchi: 3, bomb: 2, snow: 2, rps: 2, hide: 2, word: 2, kung: 2, rev: 2 };
   const minOf = (k) => MIN[k] || 1;
 
   function init(api, launch) {

@@ -37,6 +37,18 @@
     const INCOME_WAIT = 3 * 3600000;
     st.tank.forEach((f) => { if (!f.at) f.at = Date.now(); });
     let rec = load('eb_fishmax', {}); if (!rec || typeof rec !== 'object') rec = {};
+    // 1.23 종별 기록: 잡은 수 · 최대 · 최소 (최대는 예전 기록 그대로 이어받고, 최소는 가방에 있는 크기로 시작해요)
+    let fst = load('eb_fishstat', null);
+    if (!fst || typeof fst !== 'object') {
+      fst = {}; const fsz = load('eb_fishsz', {}) || {};
+      Object.keys(rec).forEach((i) => { fst[i] = { n: 0, max: +rec[i] || 0, min: 0 }; });
+      Object.keys(fsz).forEach((i) => { const L = (fsz[i] || []).map((e) => +e[0]).filter((v) => v > 0); if (!L.length) return; const o = fst[i] || (fst[i] = { n: 0, max: 0, min: 0 }); o.min = Math.min(...L); if (!o.max) o.max = Math.max(...L); });
+      store('eb_fishstat', fst);
+    }
+    // 그룹 기록 (친구들이 알려준 것 + 내 것): { i: { max:[cm, 이름, id], min:[cm, 이름, id] } }
+    let grp = load('eb_fishgrp', {}); if (!grp || typeof grp !== 'object') grp = {};
+    const grpSet = (i, kind, cm, name, id) => { cm = +cm; if (!(cm > 0)) return false; const g = grp[i] || (grp[i] = {}); const cur = g[kind]; if (!cur || (kind === 'max' ? cm > cur[0] : cm < cur[0]) || (cur[2] === id && cur[0] !== cm && (kind === 'max' ? cm > cur[0] : cm < cur[0]))) { g[kind] = [cm, String(name || '').slice(0, 12), String(id || '')]; store('eb_fishgrp', grp); return true; } return false; };
+    Object.keys(fst).forEach((i) => { if (fst[i].max) grpSet(i, 'max', fst[i].max, me.name, me.id); if (fst[i].min) grpSet(i, 'min', fst[i].min, me.name, me.id); });
     const save = () => { store('eb_aqua', st); syncExtra(); };
     const cap = () => CAP[Math.min(st.lv, CAP.length - 1)];
     const today = () => new Date().toDateString();
@@ -63,6 +75,8 @@
       const f = roll(i);
       let newRec = false;
       if (!rec[i] || f.sz > rec[i]) { newRec = !!rec[i]; rec[i] = f.sz; store('eb_fishmax', rec); }
+      { const o = fst[i] || (fst[i] = { n: 0, max: 0, min: 0 }); o.n = (o.n || 0) + 1; let ch = false; if (f.sz > (o.max || 0)) { o.max = f.sz; o.maxAt = Date.now(); ch = true; } if (!o.min || f.sz < o.min) { o.min = f.sz; o.minAt = Date.now(); ch = true; } store('eb_fishstat', fst);
+        if (ch) { grpSet(i, 'max', o.max, me.name, me.id); grpSet(i, 'min', o.min, me.name, me.id); api.emit({ t: 'fishrec', i, max: o.max, min: o.min, name: me.name }); } }
       if (!f.v && api.fishSize) { const r = S().FISH[i][3]; let [lo, hi] = SIZE[r] || SIZE[1]; if (BIG.test(S().FISH[i][0])) { lo *= 3; hi *= 5; } api.fishSize(i, f.sz, (f.sz - lo) / Math.max(1, hi - lo)); }
       if (f.v) { st.pouch.push(f); save(); sysLog((f.v === 2 ? '🌈 ' : '✨ ') + VAR[f.v] + ' ' + nm(i) + '을(를) 낚았어요! (' + f.sz + 'cm)', true); api.heartsBurst(me, f.v === 2 ? 20 : 10); }
       if (newRec) sysLog(nm(i) + ' 최대 크기 새 기록! ' + f.sz + 'cm', true);
@@ -367,9 +381,46 @@
       return l.length || (D && D.d.length) || aqd === 'me' ? tankHtml(l, true, D || undefined) : '<p class="sub">아직 어항이 비어 있어요</p>';
     }
     function animateIn(el) { animate(el); }
+    // ---------- 1.23 도감 상세: 크기 기록 · 그룹 기록 · 자랑 ----------
+    function onRec(ev, from) {
+      const i = +ev.i; if (!S().FISH[i] || !from) return;
+      const nm0 = String(ev.name || from.name || '친구').slice(0, 12);
+      grpSet(i, 'max', ev.max, nm0, from.id); grpSet(i, 'min', ev.min, nm0, from.id);
+      const card = document.querySelector('.fdex[data-i="' + i + '"]'); if (card) dexCard(i);
+    }
+    const ago = (t) => { if (!t) return ''; const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? '오늘' : d < 2 ? '어제' : d + '일 전'; };
+    function dexCard(i) {
+      document.querySelectorAll('.fdex').forEach((x) => x.remove());
+      const F = S().FISH[i], o = fst[i] || { n: 0, max: rec[i] || 0, min: 0 }, g = grp[i] || {}, TI = S().TIERS_INFO;
+      const odds = root.EB_TIERGUIDE && root.EB_TIERGUIDE.speciesOdds ? root.EB_TIERGUIDE.speciesOdds(/신화/.test(F[0]))[i] : null;
+      const price = api.fishPrice ? api.fishPrice(i) : 0, bag = (api.fishBag ? api.fishBag() : {})[i] || 0;
+      const mine = (k) => g[k] && g[k][2] === me.id;
+      const ov = document.createElement('div'); ov.className = 'fdex'; ov.dataset.i = i;
+      ov.innerHTML = '<div class="fdcard" role="dialog" aria-label="' + esc(nm(i)) + ' 도감"><header><b>' + esc(nm(i)) + '</b>' + TI.badge(TI.tierOfFish(F[3])) + '<button type="button" class="icon-btn" data-x aria-label="닫기">✕</button></header>' +
+        '<div class="fdpic">' + S().fishSprite(i, 8) + '</div>' +
+        '<div class="fdfacts"><span>잡은 수 <b>' + (o.n || (rec[i] ? '1+' : 0)) + '</b></span><span>가방 <b>' + bag + '</b></span><span>오늘 값 <b>' + price + '♥</b></span>' + (odds != null ? '<span>잡히면 이 종일 확률 <b>' + (odds >= 1 ? odds.toFixed(1) : odds.toFixed(2)) + '%</b></span>' : '') + '</div>' +
+        '<div class="fdrec"><div class="big"><em>🏆 내 최대</em><b>' + (o.max ? o.max + 'cm' : '—') + '</b><small>' + ago(o.maxAt) + '</small>' + (g.max ? '<span class="grp' + (mine('max') ? ' me' : '') + '">' + (mine('max') ? '👑 그룹 최고 기록!' : '그룹 최고: ' + esc(g.max[1]) + ' ' + g.max[0] + 'cm') + '</span>' : '') + '<button type="button" class="btn sm primary" data-brag="max"' + (o.max ? '' : ' disabled') + '>큰 거 자랑하기</button></div>' +
+          '<div class="small"><em>🐣 내 최소</em><b>' + (o.min ? o.min + 'cm' : '—') + '</b><small>' + ago(o.minAt) + '</small>' + (g.min ? '<span class="grp' + (mine('min') ? ' me' : '') + '">' + (mine('min') ? '🔍 그룹 최소 기록!' : '그룹 최소: ' + esc(g.min[1]) + ' ' + g.min[0] + 'cm') + '</span>' : '') + '<button type="button" class="btn sm" data-brag="min"' + (o.min ? '' : ' disabled') + '>작은 거 자랑하기</button></div></div>' +
+        (o.n ? '' : '<p class="sub">이번 업데이트 전에 잡은 건 최대 크기와 지금 가방에 있는 크기로 기록을 채웠어요.</p>') + '</div>';
+      document.body.appendChild(ov); api.dragging(true);
+      const close = () => { ov.remove(); api.dragging(false); document.removeEventListener('keydown', key, true); };
+      const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+      document.addEventListener('keydown', key, true);
+      ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); });
+      ov.querySelectorAll('[data-brag]').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.brag, cm = o[k]; if (!cm) return;
+        const top = mine(k), gr = g[k];
+        const txt = k === 'max'
+          ? '🏆 ' + nm(i) + ' ' + cm + 'cm 잡았어요! ' + (top ? '👑 우리 방 최고 기록!' : gr ? '(방 최고는 ' + gr[1] + ' ' + gr[0] + 'cm)' : '')
+          : '🐣 ' + nm(i) + ' 겨우 ' + cm + 'cm… ' + (top ? '🔍 우리 방에서 제일 작아요!' : gr ? '(방 최소는 ' + gr[1] + ' ' + gr[0] + 'cm)' : '');
+        if (api.sendChat) api.sendChat(txt.trim());
+        api.emit({ t: 'fishrec', i, max: o.max, min: o.min, name: me.name });
+        api.toast('채팅에 자랑했어요', 1600); if (root.EB_THROWS) { const r = b.getBoundingClientRect(); root.EB_THROWS.burst(r.left + r.width / 2, r.top, { n: 14, s: 4, c: ['#ffd23f', '#ff8ab0', '#5aa0e8'], v: 90, g: 160, t: 800 }); }
+      }));
+    }
     setTimeout(syncExtra, 2500);
     const feedReady = () => st.tank.length > 0 && Date.now() >= st.fed + FEED_COOL && !(st.hbDay === today() && st.hb >= DAY_CAP);
-    return { feed, feedReady, onCatch, render, mini, animateIn, visit, onMail, share, cleanDeco, record: (i) => rec[i] || 0, pouchCount: () => st.pouch.length, tankList: () => st.tank.map((f) => [f.i, f.v || 0]) };
+    return { dexCard, onRec, stat: (i) => fst[i], feed, feedReady, onCatch, render, mini, animateIn, visit, onMail, share, cleanDeco, record: (i) => rec[i] || 0, pouchCount: () => st.pouch.length, tankList: () => st.tank.map((f) => [f.i, f.v || 0]) };
   }
   root.EB_AQUA = { init };
 })(window);

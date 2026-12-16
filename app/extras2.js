@@ -357,10 +357,11 @@
       const atSpring = !!(lastSpot && lastSpot === 'spring');
       const W8 = [0, 50, 26, 15, 7, 2, 0.6];
       root.EB_FISHW8 = W8;
-      const pool = S().FISH.map((f, i) => [i, f]).filter(([, f]) => !/신화/.test(f[0]) || atSpring);
-      const tot = pool.reduce((a, [, f]) => a + W8[f[3]] * (atSpring && /신화/.test(f[0]) ? 4 : 1), 0);
+      // 1.23: 물고기가 200종이 돼도 등급별 확률 합계는 그대로 (sprites.fishWeight)
+      const pool = S().FISH.map((f, i) => [i, S().fishWeight(i, W8, atSpring)]).filter(([, w]) => w > 0);
+      const tot = pool.reduce((a, [, w]) => a + w, 0);
       let pick = Math.random() * tot, i = pool[0][0];
-      for (const [k, f] of pool) { pick -= W8[f[3]] * (atSpring && /신화/.test(f[0]) ? 4 : 1); if (pick <= 0) { i = k; break; } }
+      for (const [k, w] of pool) { pick -= w; if (pick <= 0) { i = k; break; } }
       const [name, , , rar] = S().FISH[i];
       api.showIcon(me, S().FISH_SHAPES[S().FISH[i][2]] || S().FISH_ROWS, { f: S().FISH[i][1], g: S().FISH[i][4] || S().FISH[i][1], '3': '#2b2622' }, 2400);
       if (rar >= 4) { api.heartsBurst(me, 10); sysLog((rar >= 5 ? '전설의 물고기' : '아주 드문 물고기') + ' "' + name + '"을(를) 낚았어요!', true); api.addHearts(rar >= 5 ? 15 : 6, '희귀 물고기'); }
@@ -376,6 +377,7 @@
       $('dexCount').textContent = dex.length + ' / ' + S().FISH.length;
       box.innerHTML = S().FISH.map(([n, c], i) => '<span class="dx' + (dex.includes(i) ? '' : ' no') + '" title="' + (dex.includes(i) ? n + (api.aqua && api.aqua.record(i) ? ' · 최대 ' + api.aqua.record(i) + 'cm' : '') : '???') + '">' +
         S().fishSprite(i, 3, !dex.includes(i)) + '<em>' + (dex.includes(i) ? n.replace(/ \(.*\)/, '') : '???') + '</em><i class="rar r' + S().FISH[i][3] + '"></i></span>').join('');
+      box.querySelectorAll('.dx').forEach((el, i) => { if (!dex.includes(i)) return; el.setAttribute('role', 'button'); el.tabIndex = 0; el.addEventListener('click', () => api.aqua && api.aqua.dexCard(i)); el.addEventListener('keydown', (e) => { if (e.key === 'Enter') api.aqua && api.aqua.dexCard(i); }); });
     }
     const thisMonth = () => new Date().getMonth() + 1;
     const fprice = (k) => (S().FURNI[k].grow && root.EB_FARM ? root.EB_FARM.plotPrice(countOf(k)) : S().FURNI[k].price);

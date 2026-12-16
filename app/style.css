@@ -2073,3 +2073,74 @@ input[type=checkbox]:active{scale:.85}
 .lbox img{max-width:92vw;max-height:82vh;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.45);background:#fff;image-rendering:auto;animation:celebIn .22s cubic-bezier(.2,1.2,.4,1)}
 .lbox figcaption{display:flex;gap:8px;align-items:center;color:#fff;font-size:13px}
 .lbox .btn{background:#fff;color:#2a2220;cursor:pointer}
+/* 1.22 경마 챔피언십 */
+.chcta{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-radius:14px;padding:12px 14px;margin:8px 0;cursor:pointer;font:inherit;color:#fff;background:linear-gradient(120deg,#2a2220,#5a3a22 60%,#b8862f);box-shadow:0 6px 18px rgba(90,58,34,.25)}
+.chcta .ci{font-size:26px}.chcta b{display:block;font-size:14px}.chcta small{display:block;font-size:11.5px;opacity:.85;line-height:1.35}
+.chcta:hover{filter:brightness(1.08)}
+.casino.champ .cpanel.chp{width:min(840px,96vw);max-height:92vh;overflow:auto}
+.chmap{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;border-radius:12px;padding:10px 12px;margin-bottom:10px;color:#2a2220;background:#e9f6ec}
+.chmap .big{font-weight:800;font-size:15px}.chmap .sub{flex:1;font-size:12px}
+.chmap .chtime{font-weight:800;font-variant-numeric:tabular-nums;background:#2a2220;color:#fff;border-radius:999px;padding:2px 10px}
+.chmap.m-rain{background:#dfe6ee}.chmap.m-desert{background:#fbe8c8}.chmap.m-snow{background:#eef4fb}.chmap.m-storm{background:#2e2f52;color:#fff}.chmap.m-storm .sub{color:#d5d3f0}
+.chpick{display:grid;grid-template-columns:1fr 280px;gap:12px}
+.chgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;max-height:380px;overflow:auto;padding:2px}
+.chc{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line,#e8e0d4);background:#fff;border-radius:12px;padding:6px 2px;cursor:pointer;font:inherit;font-size:11px}
+.chc svg{width:34px!important;height:34px!important}
+.chc:hover{border-color:#ff9f6b}.chc.on{border-color:#ff7a3c;box-shadow:0 0 0 3px #ffe0cc}
+.chc.tk{opacity:.45}.chc.mine{opacity:1;border-color:#2bb673;box-shadow:0 0 0 3px #d2f3e2}
+.chc em{position:absolute;top:2px;right:3px;font-style:normal;font-size:9px;background:#2a2220;color:#fff;border-radius:6px;padding:0 4px;max-width:60px;overflow:hidden;white-space:nowrap}
+.chside{display:flex;flex-direction:column;gap:10px}
+.chinfo{border:1px solid var(--line,#e8e0d4);border-radius:14px;padding:10px;background:#fffdf8}
+.chinfo.empty{text-align:center;color:var(--muted,#8a7f72);font-size:13px;padding:24px 10px}
+.chhead{display:flex;gap:10px;align-items:center}.chhead svg{width:46px!important;height:46px!important}
+.chhead b{font-size:15px;margin-right:6px}.chhead .tag{font-size:11px;background:#2a2220;color:#fff;border-radius:6px;padding:1px 6px}
+.chhead .sub{display:block;font-size:12px}
+.chst{display:grid;grid-template-columns:52px 1fr;gap:4px 8px;margin:10px 0 6px;font-size:12px;align-items:center}
+.chst dd{margin:0}.sb{display:block;height:7px;border-radius:9px;background:#f0e9df;overflow:hidden}.sb b{display:block;height:100%;background:linear-gradient(90deg,#ffb37a,#ff7a3c);border-radius:9px}
+.chult{margin:6px 0 0;font-size:12px;background:#fff4e0;border-radius:10px;padding:6px 8px}.chult b{display:block}
+.chbet label{display:flex;justify-content:space-between;font-size:13px}.chbet .bv{font-size:16px}
+.chbet input{width:100%;accent-color:#ff7a3c}
+.chbet .qb{display:flex;gap:6px}.chbet .qb .btn{flex:1}
+.chgo{width:100%;padding:10px}
+.chside .pot{margin:0;font-size:12px;text-align:center}
+.chseat{display:flex;flex-wrap:wrap;gap:6px}.chseat span{display:flex;gap:4px;align-items:center;font-size:12px;border-radius:999px;padding:2px 8px 2px 4px;background:#f3eee6}
+.chseat span.ok{background:#d2f3e2}.chseat svg{width:18px!important;height:18px!important}
+.chrace{position:relative}
+.chcv{width:100%;aspect-ratio:19/10;display:block;border-radius:12px;image-rendering:pixelated;background:#cfe8f5}
+.chcom{min-height:58px;margin-top:6px;font-size:13px}
+.chcom p{margin:2px 0;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.05)}.chcom p.new{background:#2a2220;color:#ffe9a8;font-weight:700;animation:rcomIn .3s}.chcom p.old{opacity:.6}
+.chlegend{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.chlegend span{display:grid;grid-template-columns:auto auto 1fr auto;grid-template-rows:auto auto;column-gap:6px;align-items:center;font-size:12px;border-radius:10px;padding:4px 8px;background:#f6f1ea}
+.chlegend span.mine{background:#fff1c2;box-shadow:0 0 0 2px #ffd23f}
+.chlegend i{grid-row:1/3;font-style:normal;color:#fff;font-weight:800;border-radius:5px;width:18px;height:18px;display:grid;place-items:center;font-size:11px}
+.chlegend svg{grid-row:1/3;width:24px!important;height:24px!important}
+.chlegend b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.chlegend em{font-style:normal;font-weight:700}.chlegend em.npc{color:#9a8f82;font-size:10px}
+.chlegend small{grid-column:3/5;font-size:10.5px;color:var(--muted,#8a7f72)}
+.chres{position:absolute;inset:0;display:grid;place-items:center;background:rgba(30,22,16,.45);border-radius:12px;animation:fadeIn .25s}
+.chrcard{background:#fffdf8;border-radius:18px;padding:14px 16px;width:min(380px,90%);box-shadow:0 18px 50px rgba(0,0,0,.3);animation:celebIn .35s cubic-bezier(.2,1.3,.4,1)}
+.chrcard .ttl{display:block;font-size:15px;margin-bottom:6px}
+.chrcard ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.chrcard li{display:grid;grid-template-columns:34px 26px 1fr auto auto;gap:6px;align-items:center;font-size:13px;padding:3px 6px;border-radius:8px}
+.chrcard li svg{width:24px!important;height:24px!important}
+.chrcard li.gold{background:#fff1c2}.chrcard li.mine{box-shadow:inset 0 0 0 2px #2bb673}
+.chrcard .pl{font-weight:800;text-align:center}.chrcard em{font-style:normal;font-weight:800}.chrcard em.up{color:#1f9d55}.chrcard em.dn{color:#d1432b}.chrcard em.npc{color:#9a8f82;font-size:11px}
+.chrcard .row{display:flex;gap:8px;margin-top:10px}.chrcard .row .btn{flex:1}
+@media (max-width:700px){.chpick{grid-template-columns:1fr}.chlegend{grid-template-columns:repeat(2,1fr)}}
+.casino.champ .chinfo,.casino.champ .chlegend span,.casino.champ .chseat span,.casino.champ .chrcard,.casino.champ .chc{color:#2a2220}.casino.champ .chinfo .sub,.casino.champ .chrcard .sub{color:#7a6f63}.casino.champ .chcom p.old{color:#e9e1d6}
+.casino.champ .chrcard .btn:not(.primary){background:#f3eee6;color:#2a2220;border:1px solid #e3d9cc}
+/* 1.23 물고기 도감 상세 */
+.dex .dx{cursor:pointer}.dex .dx.no{cursor:default}
+.dex .dx:not(.no):hover{transform:translateY(-2px);box-shadow:0 4px 10px rgba(0,0,0,.08)}
+.fdex{position:fixed;inset:0;z-index:9400;display:grid;place-items:center;background:rgba(30,22,16,.4);animation:fadeIn .15s}
+.fdcard{width:min(380px,92vw);background:var(--paper,#fffdf8);border-radius:20px;padding:14px 16px;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:celebIn .3s cubic-bezier(.2,1.3,.4,1)}
+.fdcard header{display:flex;gap:8px;align-items:center}.fdcard header b{font-size:17px}.fdcard header .icon-btn{margin-left:auto}
+.fdpic{display:grid;place-items:center;height:120px;margin:8px 0;border-radius:14px;background:linear-gradient(#d9f2fb,#8fd0e6);overflow:hidden}
+.fdpic svg{max-width:88%!important;height:auto!important;animation:swimBob 2.4s ease-in-out infinite}
+@keyframes swimBob{50%{transform:translate(4px,-4px)}}
+.fdfacts{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}.fdfacts span{background:#f3eee6;border-radius:999px;padding:3px 9px}
+.fdrec{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.fdrec>div{display:flex;flex-direction:column;gap:3px;border-radius:14px;padding:10px;background:#fff6e0}
+.fdrec>div.small{background:#eef6ff}
+.fdrec em{font-style:normal;font-size:12px;color:var(--muted,#7a6f63)}.fdrec b{font-size:22px}.fdrec small{font-size:11px;color:var(--muted,#7a6f63);min-height:14px}
+.fdrec .grp{font-size:11.5px;border-radius:8px;padding:3px 6px;background:rgba(0,0,0,.05)}.fdrec .grp.me{background:#ffd23f;font-weight:800}
+.fdrec .btn{margin-top:4px}

@@ -964,6 +964,12 @@
       case 'water': case 'goldcrop':
         if (api.farm) api.farm.onEvent(ev);
         break;
+      case 'fishrec':
+        if (api.aqua && api.aqua.onRec) api.aqua.onRec(ev, from);
+        break;
+      case 'champ':
+        if (api.champ) api.champ.onEvent(ev);
+        break;
       case 'scr':
         if (api.desk) api.desk.onEvent(ev, from);
         break;
@@ -1418,7 +1424,7 @@
   let overUI = false;
   document.addEventListener('mousemove', (e) => {
     if (draggingAny) return;
-    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes, .mathpick, .lboard, .casino, .scrview, .scrchip, .scrhost, .scrpick')) || !!(window.EB_DRAGON_HIT && window.EB_DRAGON_HIT(e));
+    const ui = !!(e.target && e.target.closest && e.target.closest('.pal, .panel, .g-board, .g-star, .upd, .emomenu, .furni, .bush, .g-pad, .visitbar, .reveal, .profile, .bragcard, .lobby, .dndcard, .reveal2, .catchcard, .solo, .breakcard, .xgift, .notes, .mathpick, .lboard, .casino, .scrview, .scrchip, .scrhost, .scrpick, .fdex')) || !!(window.EB_DRAGON_HIT && window.EB_DRAGON_HIT(e));
     if (ui !== overUI) { overUI = ui; eb.setIgnore(!ui); if (!ui) giveBackFocus(); else clearTimeout(gbT); }
   });
   document.addEventListener('mouseleave', () => { if (overUI && !draggingAny) { overUI = false; eb.setIgnore(true); giveBackFocus(); } });
@@ -1591,7 +1597,7 @@
     toast: (t, ms) => game.toast(t, ms),
     focus: () => eb.focus(),
     setStill: (v) => { gameStill = !!v; if (me.walker) me.walker.still = moveMode === 'still' || gameStill; },
-    busy: () => game.active || (games2 && games2.active),
+    busy: () => game.active || (games2 && games2.active) || !!(api.champ && api.champ.busy()),
     unlock: unlockChar,
     addHearts: (n, why) => extras && extras.addHearts(n, why),
     played: (ids, kind) => { ACH.bump('games'); if (kind) { ACH.bump('g_' + kind); if (['word', 'kung', 'rev'].includes(kind) && kind !== 'word') ACH.bump('g_word'); } if (daily) daily.onGame(); if (extras) extras.addHearts(1, '게임 참여'); if (grow && Array.isArray(ids)) ids.forEach((id) => grow.bond(id, 2)); },
@@ -1658,6 +1664,7 @@
   api.xmas = window.EB_XMAS.init(api);
   api.casino = window.EB_CASINO.init(api);
   if (window.EB_UI16) api.ui16 = window.EB_UI16.init(api);
+  if (window.EB_CHAMP) api.champ = window.EB_CHAMP.init(api);
   if (window.EB_DESK) api.desk = window.EB_DESK.init(api, eb, { tempQuiet: (v) => { if (v) { if (!quiet) { api._tq = true; setQuiet(true); } } else if (api._tq) { api._tq = false; setQuiet(false); } } });
   window.EB_DEBUG = { throwAt: (item) => { const o = Array.from(peers.values())[0] || me; animateThrow(o, me, item); }, meteor: () => playMeteor(me, me) };
   if (window.EB_AMB && $('eAmb')) { $('eAmb').checked = window.EB_AMB.isOn(); $('eAmb').addEventListener('change', (e) => { window.EB_AMB.set(e.target.checked); const bt = $('bgmToggle'); if (bt) { bt.textContent = e.target.checked ? '🔊 켜짐' : '🔇 꺼짐'; bt.classList.toggle('on', e.target.checked); bt.setAttribute('aria-pressed', String(e.target.checked)); } }); }
@@ -1671,7 +1678,7 @@
   const travel = window.EB_TRAVEL.init(api); api.trip = travel;
   const farm = window.EB_FARM.init(api); api.farm = farm; farm.overlay();
   setTimeout(() => setDnd(dnd), 300);
-  lobby = window.EB_LOBBY.init(api, (g, ids) => { if (g === 'star') game.start(ids); else if (/^c(bj|roul|race)$/.test(g)) api.casino.hostTable(g, ids); else games2.start(g, ids); });
+  lobby = window.EB_LOBBY.init(api, (g, ids) => { if (g === 'star') game.start(ids); else if (g === 'champ') api.champ && api.champ.host(ids); else if (/^c(bj|roul|race)$/.test(g)) api.casino.hostTable(g, ids); else games2.start(g, ids); });
   api.lobbyOpen = (k) => lobby.open(k);
   const setDood = (open) => { const w = $('doodWrap'); w.hidden = !open; $('doodToggle').setAttribute('aria-expanded', String(open)); $('doodToggle').setAttribute('aria-pressed', String(open)); if (open) { closePops(); extras2.onTab('doodle'); } else $('msg').focus(); };
   api.closeDoodle = () => setDood(false);

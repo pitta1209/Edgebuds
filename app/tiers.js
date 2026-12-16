@@ -11,9 +11,9 @@
   const W8f = () => root.EB_FISHW8 || [0, 50, 26, 15, 7, 2, 0.6];
   function speciesOdds(spring) {
     const W8 = W8f(), F = S().FISH, out = F.map(() => 0);
-    const w = (f) => (/신화/.test(f[0]) ? (spring ? W8[f[3]] * 4 : 0) : W8[f[3]]);
-    const tot = F.reduce((a, f) => a + w(f), 0);
-    F.forEach((f, i) => { out[i] = w(f) / tot * 100; });
+    const w = (f, i) => S().fishWeight(i, W8, spring);
+    const tot = F.reduce((a, f, i) => a + w(f, i), 0);
+    F.forEach((f, i) => { out[i] = w(f, i) / tot * 100; });
     return out;
   }
   function fishOdds(spring) {
@@ -74,5 +74,5 @@
     if (e.target.closest('#tierHelp') || (e.target.closest('.tb:not(.lim)') && !e.target.closest('.tierguide'))) { e.preventDefault(); e.stopPropagation(); open(); }
   }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-  root.EB_TIERGUIDE = { open, close };
+  root.EB_TIERGUIDE = { open, close, speciesOdds };
 })(window);
