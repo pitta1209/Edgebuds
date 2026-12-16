@@ -21,7 +21,10 @@
   const isLocked = (k) => !!(ANIMALS[k] && (ANIMALS[k].locked || ACH.needs(k)) && !unlocked.includes(k));
   // 업적 도입 전부터 쓰던 캐릭터는 그대로 쓸 수 있게
   { const pa = (load('eb_profile', null) || {}).animal; if (pa && ACH.REQ[pa] && !unlocked.includes(pa)) { unlocked.push(pa); store('eb_unlocked', unlocked); } }
-  const myItems = () => (me.animal === 'sunmu' ? ['heart', 'rock', 'cookie'] : ['heart', 'snow', 'cookie']);
+  const TH = window.EB_THROWS;
+  const ownedThrows = () => load('eb_throws', []);
+  const allThrows = () => (me.animal === 'sunmu' ? ['heart', 'rock', 'cookie'] : ['heart', 'snow', 'cookie']).concat(TH ? Object.keys(TH.NEW) : []);
+  const myItems = () => allThrows().filter((k) => !TH || !TH.PRICE[k] || ownedThrows().includes(k));
   const MAX_MEMBERS = 12;
 
   // ---------- 상태 ----------
@@ -59,6 +62,40 @@
   }
   let panelOpen = false;
   let hist = [];
+  const MAXLEN = 300;
+  const EMOJIS = ['❤️', '😂', '👍', '😮', '😢', '🎉'];
+  const short = (t) => (t.length > 80 ? t.slice(0, 78) + '…' : t);
+  const cleanRt = (rt) => (rt && typeof rt.mid === 'string' && typeof rt.text === 'string' ? { mid: rt.mid.slice(0, 40), name: String(rt.name || '').slice(0, 12), text: rt.text.slice(0, 60) } : null);
+  const cleanExtra = (src, dst) => {
+    const rt = cleanRt(src.rt); if (rt) dst.rt = rt;
+    if (src.st && window.EB_STK && window.EB_STK.valid(src.st)) dst.st = String(src.st);
+    if (src.poll && typeof src.poll.q === 'string' && Array.isArray(src.poll.opts) && src.poll.opts.length >= 2) dst.poll = { q: src.poll.q.slice(0, 80), opts: src.poll.opts.slice(0, 4).map((o) => String(o).slice(0, 30)) };
+    if (typeof src.to === 'string' && src.to) dst.to = src.to.slice(0, 40);
+    if (src.edited) dst.edited = true;
+    if (src.del) { dst.del = true; dst.text = '(삭제된 메시지)'; delete dst.st; delete dst.poll; delete dst.rt; }
+    return dst;
+  };
+  const seeIt = (m) => !m.to || m.to === me.id || m.from === me.id;
+  const E2E = window.EB_E2E;
+  let pks = load('eb_pks', {});
+  const setPk = (id, pk) => { if (!id || id === me.id || !E2E || !E2E.okPk(pk)) return; const o = pks[id]; if (o && o.x === pk.x && o.y === pk.y) return; pks[id] = { x: pk.x, y: pk.y }; store('eb_pks', pks); };
+  // 귓속말을 그룹 보관함·기록 나눔에 내보낼 때: 잠긴 내용만
+  const wOut = (h) => ({ mid: h.mid, from: h.from, name: h.name, animal: h.animal, ts: h.ts, to: h.to, enc: h.enc, spk: h.spk, text: '🔒 귓속말' });
+  async function wOpen(m, fromId) {
+    // 내가 보낸 거면 받는 사람 열쇠로, 받은 거면 보낸 사람 열쇠로 풀어요
+    const other = fromId === me.id ? pks[m.to] : m.spk;
+    if (!E2E || !other || typeof m.enc !== 'string' || m.enc.length > 20000) return null;
+    const o = await E2E.open(other, m.enc);
+    if (!o || typeof o.text !== 'string') return null;
+    if (fromId !== me.id) setPk(fromId, m.spk);
+    const h = cleanExtra(o, { mid: String(m.mid), from: fromId, name: String(m.name || '친구').slice(0, 12), animal: ANIMALS[m.animal] ? m.animal : 'deer', text: o.text.slice(0, MAXLEN), ts: m.ts });
+    h.to = String(m.to).slice(0, 40); h.enc = m.enc; h.spk = fromId === me.id ? (E2E.pub || m.spk) : m.spk;
+    if (m.del) { h.del = true; h.text = '(삭제된 메시지)'; delete h.st; delete h.poll; delete h.rt; }
+    return h;
+  }
+  if (E2E) E2E.ready.then((pub) => { if (!pub) return; me.extra = Object.assign(me.extra || {}, { pk: pub }); announceMe(); });
+  let votes = {}, pin = null, editing = null, whisperTo = null, searchQ = '', logLimit = 80;
+  let chatFresh = true, replyTo = null, reacts = {}, reads = {}, seenTs = 0, divTs = 0, myRead = 0;
   let joinedAt = 0;
   let lastTypingSent = 0;
   const peers = new Map();
@@ -222,6 +259,72 @@
     bd.classList.toggle('on', unread > 0);
   }
 
+  // ---------- 새 채팅 알림 (채팅 탭 숫자 · 트레이 · 바탕화면 알림) ----------
+  let chatNew = 0, lastNote = 0;
+  function chatBadge() {
+    const b = document.querySelector('.tabs [data-tab=chat]');
+    if (b) {
+      let d = b.querySelector('.tnum');
+      if (chatNew > 0) { if (!d) { d = document.createElement('i'); d.className = 'tnum'; b.appendChild(d); } const t = chatNew > 99 ? '99+' : String(chatNew); if (d.textContent !== t) { d.textContent = t; d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); } }
+      else if (d) d.remove();
+    }
+    try { if (eb.setUnread) eb.setUnread(chatNew); } catch (e) { /* 예전 설치 파일 */ }
+  }
+  function newChat(name, text, n) {
+    if (panelOpen && curTab === 'chat' && document.hasFocus()) return;
+    chatNew += n || 1; chatBadge();
+    if (dnd || load('eb_chatnote', true) === false) return;
+    if (panelOpen && curTab === 'chat') return;
+    const now = Date.now(); if (now - lastNote < 4000) return; lastNote = now;
+    try {
+      if (typeof Notification === 'undefined' || Notification.permission === 'denied') return;
+      const nt = new Notification(n > 1 ? '안 읽은 채팅 ' + n + '개' : 'Edgebuds · ' + name, { body: String(text).slice(0, 80), silent: true, tag: 'eb-chat' });
+      nt.onclick = () => { try { api.openTab('chat'); } catch (e) { /* 무시 */ } };
+    } catch (e) { /* 알림을 못 쓰는 환경 */ }
+  }
+  // 내가 보낸 최근 채팅을 그룹 보관함에 남겨요 (일주일, 40개)
+  let saveT = 0;
+  function saveMine() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      if (!room || !connected || !room.saveHist) return;
+      const wk = Date.now() - 7 * 864e5;
+      const mine = hist.filter((h) => h.from === me.id && !h.sys && h.mid && h.ts > wk && !h.doodle && !String(h.mid).startsWith('n')).slice(-40)
+        .filter((h) => !h.to || h.enc)
+        .map((h) => { if (h.to) { const w = wOut(h); delete w.from; if (h.del) w.del = true; return w; } const o = { mid: h.mid, name: h.name, animal: h.animal, text: h.img ? '(사진)' : h.text, ts: h.ts }; ['rt', 'st', 'poll', 'to', 'edited', 'del'].forEach((k) => { if (h[k]) o[k] = h[k]; }); return o; });
+      const mv = {}; Object.keys(votes).slice(-50).forEach((mid) => { if (votes[mid][me.id] != null) mv[mid] = votes[mid][me.id]; });
+      room.saveHist(mine, { reacts: myReacts(), read: myRead, votes: mv, pin });
+    }, 600);
+  }
+  function onSaved(items, fromId, whole) {
+    if (whole) {
+      if (whole.reacts && typeof whole.reacts === 'object') mergeReacts(fromId, whole.reacts);
+      if (typeof whole.read === 'number') setRead(fromId, whole.read);
+      if (whole.votes && typeof whole.votes === 'object') Object.keys(whole.votes).slice(-60).forEach((mid) => setVote(mid, fromId, whole.votes[mid]));
+      if (whole.pin && typeof whole.pin === 'object') setPin(whole.pin, true);
+    }
+    let n = 0, last = null;
+    items.slice(-40).forEach((m) => {
+      if (!m || !m.mid || typeof m.ts !== 'number' || typeof m.text !== 'string') return;
+      if (m.to && m.enc) {
+        if (m.to !== me.id && fromId !== me.id) return;
+        const ex0 = hist.find((x) => x.mid === String(m.mid));
+        if (ex0) { if (m.del && !ex0.del && ex0.from === fromId) { ex0.del = true; ex0.text = '(삭제된 메시지)'; delete ex0.st; delete ex0.poll; saveHistNow(); renderLog(true); } return; }
+        wOpen(m, fromId).then((h) => { if (h && pushHist(h) && fromId !== me.id) newChat(h.name, '🤫 ' + h.text); });
+        return;
+      }
+      const h = { mid: String(m.mid), from: fromId, name: String(m.name || '친구').slice(0, 12), animal: ANIMALS[m.animal] ? m.animal : 'deer', text: m.text.slice(0, MAXLEN), ts: m.ts };
+      cleanExtra(m, h);
+      if (!seeIt(h)) return;
+      const ex = hist.find((x) => x.mid === h.mid);
+      if (ex) { if (ex.from === fromId && ((h.del && !ex.del) || (h.edited && ex.text !== h.text))) { Object.assign(ex, { text: h.text, edited: h.edited, del: h.del }); if (h.del) { delete ex.st; delete ex.poll; } saveHistNow(); } return; }
+      if (pushHist(h)) { n++; last = h; }
+    });
+    if (n && last) newChat(last.name, n > 1 ? last.name + ': ' + last.text : last.text, n);
+  }
+
+  window.addEventListener('focus', () => { if (panelOpen && curTab === 'chat') { markRead(); if (chatNew) { chatNew = 0; chatBadge(); } } });
+
   // ---------- 아이템 던지기 ----------
   function animateThrow(from, to, item) {
     if (!from || !to || !from.el || !to.el || !ITEMS[item]) return;
@@ -254,6 +357,7 @@
         it.remove();
         if (extras3) extras3.sfx(item === 'cookie' ? 'pop' : 'hit');
         if (extras2 && extras2.onItemLand(from, to, item)) return;
+        if (TH && TH.land(item, from, to, x1, y1, it)) return;
         to.el.classList.remove('hit'); void to.el.offsetWidth; to.el.classList.add('hit'); if (to.walker) to.walker.hit(from.walker && from.walker.x > to.walker.x);
         setTimeout(() => to.el && to.el.classList.remove('hit'), 520);
       }
@@ -344,6 +448,7 @@
     try { img = await shrinkImage(file); } catch (e) { game.toast(e.message, 1800); return; }
     const mid = N.newId();
     room.emit({ t: 'photo', mid, img, name: me.name, animal: me.animal });
+    saveMine();
     if (extras) extras.breakFocus('사진을 보내서');
     pushHist({ mid, from: me.id, name: me.name, animal: me.animal, text: '(사진)', img, ts: Date.now() });
     ACH.bump('msg');
@@ -359,17 +464,304 @@
   const avatar = (k) => { k = ANIMALS[k] ? k : 'deer'; return avCache[k] || (avCache[k] = window.EB_SPRITES.frames(k, 1.5).idle); };
   // 채팅창이 닫혀 있으면 다시 그리지 않고, 열 때 한 번에 그려요
   let logDirty = false;
-  function renderLog() {
+  // ---------- 채팅 기록 그리기: 날짜 줄 · 새 메시지 줄 · 답장 · 반응 · 읽음 ----------
+  const DAYN = ['일', '월', '화', '수', '목', '금', '토'];
+  function dayLabel(ts) {
+    const d = new Date(ts), t = new Date(); t.setHours(0, 0, 0, 0);
+    const d0 = new Date(d); d0.setHours(0, 0, 0, 0);
+    const diff = Math.round((t - d0) / 864e5);
+    if (diff === 0) return '오늘'; if (diff === 1) return '어제';
+    return (d.getFullYear() !== t.getFullYear() ? d.getFullYear() + '년 ' : '') + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DAYN[d.getDay()] + ')';
+  }
+  function renderLog(keepScroll) {
     if (!panelOpen) { logDirty = true; return; }
     logDirty = false;
-    const items = hist.slice(-80);
+    const ql = searchQ.toLowerCase();
+    const vis = hist.filter(seeIt);
+    const items = ql ? vis.filter((m) => !m.sys && !m.del && String(m.text).toLowerCase().includes(ql)).slice(-80) : vis.slice(-logLimit);
+    renderPin();
+    if (ql && !items.length) { logEl.innerHTML = '<li class="empty"><b>\'' + esc(searchQ) + '\' 검색 결과가 없어요</b></li>'; return; }
     if (!items.length) { logEl.innerHTML = '<li class="empty"><b>첫 인사를 보내보세요</b><span>캐릭터를 끌어서 던지기 · 친구 위에서 문지르면 쓰다듬기<br>친구 두 번 클릭은 콕 찌르기 · 내 캐릭터 우클릭은 감정 표현<br>친구 캐릭터를 누르면 아래에서 고른 걸 던져요</span></li>'; return; }
-    logEl.innerHTML = items.map((m) => m.sys
-      ? '<li class="sys">' + esc(m.text) + ' · <time>' + hhmm(m.ts) + '</time></li>'
-      : '<li class="' + (m.from === me.id ? 'mine' : '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time></span><span class="txt">' +
-        (m.img && validImg(m.img) ? '<img class="pimg" alt="사진" src="' + m.img + '">' : m.doodle && extras2 && extras2.validDoodle(m.doodle) ? '<span class="dlog">' + extras2.doodleSvg(m.doodle, 6) + '</span>' : esc(m.text)) + '</span></li>').join('');
-    logEl.scrollTop = logEl.scrollHeight;
+    const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40;
+    // 읽음: 친구마다 마지막으로 읽은 메시지 밑에 작은 얼굴
+    const readAt = {};
+    Object.keys(reads).forEach((id) => {
+      if (id === me.id) return;
+      let k = -1; for (let i = items.length - 1; i >= 0; i--) if (!items[i].sys && items[i].ts <= reads[id]) { k = i; break; }
+      if (k >= 0) { const p = peers.get(id); (readAt[k] = readAt[k] || []).push({ id, name: p ? p.name : (nameOf(id) || '친구'), animal: p ? p.animal : (animalOf(id) || 'deer') }); }
+    });
+    let out = '', lastDay = '', newShown = false;
+    items.forEach((m, i) => {
+      const dl = dayLabel(m.ts);
+      if (dl !== lastDay) { out += '<li class="dsep"><span>' + dl + '</span></li>'; lastDay = dl; }
+      if (!newShown && !ql && divTs && !m.sys && m.from !== me.id && m.ts > divTs) { out += '<li class="newsep"><span>여기부터 새 메시지</span></li>'; newShown = true; }
+      if (m.sys) { out += '<li class="sys">' + esc(m.text) + ' · <time>' + hhmm(m.ts) + '</time></li>'; return; }
+      const body = m.del ? '<i class="deleted">삭제된 메시지예요</i>' : m.st && window.EB_STK ? window.EB_STK.html(m.st) : m.poll ? pollHtml(m) : m.img && validImg(m.img) ? '<img class="pimg" alt="사진" src="' + m.img + '">' : m.doodle && extras2 && extras2.validDoodle(m.doodle) ? '<span class="dlog">' + extras2.doodleSvg(m.doodle, 6) + '</span>' : richText(m.text, ql) + (m.edited ? ' <small class="edited">(수정됨)</small>' : '');
+      const q = m.rt ? '<button type="button" class="rq" data-go="' + esc(m.rt.mid) + '"><b>' + esc(m.rt.name) + '</b> ' + esc(m.rt.text) + '</button>' : '';
+      const rx = reacts[m.mid] ? Object.keys(reacts[m.mid]).filter((e) => reacts[m.mid][e].length).map((e) => '<button type="button" class="rx' + (reacts[m.mid][e].includes(me.id) ? ' on' : '') + '" data-rx="' + e + '" title="' + esc(reacts[m.mid][e].map((id) => (id === me.id ? me.name : nameOf(id) || '친구')).join(', ')) + '">' + e + ' ' + reacts[m.mid][e].length + '</button>').join('') : '';
+      const rd = readAt[i] ? '<span class="reads">' + readAt[i].slice(0, 8).map((r) => '<i title="' + esc(r.name) + ' 읽음">' + avatar(r.animal) + '</i>').join('') + '</span>' : '';
+      const mine = m.from === me.id;
+      const acts = m.mid && !m.del ? '<span class="acts"><button type="button" data-act="reply" title="답장">↩</button><button type="button" data-act="react" title="반응">☺</button>' + (m.to ? '' : '<button type="button" data-act="pin" title="고정">📌</button>') + (mine ? (m.st || m.poll || m.img || m.doodle || m.to ? '' : '<button type="button" data-act="edit" title="수정">✎</button>') + '<button type="button" data-act="del" title="삭제">🗑</button>' : '<button type="button" data-act="whisper" title="귓속말">🤫</button>') + '</span>' : '';
+      const wt = m.to ? '<span class="wtag">' + (m.enc ? '🔒' : '🤫') + ' ' + (mine ? esc(memberName(m.to)) + '에게' : '나에게만') + '</span>' : '';
+      out += '<li class="' + (m.from === me.id ? 'mine' : '') + (m.to ? ' whisper' : '') + (m.st ? ' stkmsg' : '') + '" data-mid="' + esc(m.mid || '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time>' + wt + acts + '</span><span class="txt">' + q + body + '</span>' + (rx ? '<span class="rxs">' + rx + '</span>' : '') + rd + '</li>';
+    });
+    const st = logEl.scrollTop;
+    logEl.innerHTML = out;
+    if (keepScroll === true && !atBottom) logEl.scrollTop = st;
+    else { const ns = logEl.querySelector('.newsep'); if (ns && keepScroll !== true && !atBottom) ns.scrollIntoView({ block: 'center' }); else logEl.scrollTop = logEl.scrollHeight; }
   }
+  const saveHistNow = () => { if (group) store(histKey(), hist.map((h) => (h.img ? Object.assign({}, h, { img: undefined, text: '(지난 사진)' }) : h))); };
+  function bubbleHtml(h) { return h.st && window.EB_STK ? window.EB_STK.html(h.st, 'small') : h.poll ? '📊 ' + esc(h.poll.q) : esc(short(h.text)); }
+  function richText(t, ql) {
+    let x = esc(t);
+    x = x.replace(/@([^\s@]{1,12})/g, (w, n) => '<b class="ment' + (n === me.name || n === '모두' ? ' me' : '') + '">' + w + '</b>');
+    if (ql) { const qe = esc(ql).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); x = x.replace(new RegExp('(' + qe + ')(?![^<]*>)', 'gi'), '<mark>$1</mark>'); }
+    return x;
+  }
+  function members() {
+    const m = new Map();
+    for (let i = hist.length - 1; i >= 0; i--) { const h = hist[i]; if (!h.sys && h.from && h.from !== me.id && !m.has(h.from) && h.name) m.set(h.from, { id: h.from, name: h.name, animal: h.animal, on: false }); }
+    peers.forEach((p, id) => m.set(id, { id, name: p.name, animal: p.animal, on: true }));
+    return [...m.values()].sort((a, b) => (b.on - a.on) || a.name.localeCompare(b.name));
+  }
+  const memberName = (id) => { const p = peers.get(id); return p ? p.name : (nameOf(id) || '친구'); };
+  // 투표
+  function setVote(mid, who, i) {
+    const h = hist.find((x) => x.mid === mid); if (!h || !h.poll) return;
+    i = i == null ? null : i | 0; if (i != null && (i < 0 || i >= h.poll.opts.length)) return;
+    const v = votes[mid] = votes[mid] || {};
+    if (i == null) delete v[who]; else v[who] = i;
+    if (group) store('eb_votes_' + group.code, votes);
+  }
+  function pollHtml(m) {
+    const v = votes[m.mid] || {}, ids = Object.keys(v), n = ids.length, my = v[me.id];
+    return '<span class="poll"><b>📊 ' + esc(m.poll.q) + '</b>' + m.poll.opts.map((o, i) => {
+      const c = ids.filter((id) => v[id] === i).length, pc = n ? Math.round(c * 100 / n) : 0;
+      return '<button type="button" class="popt' + (my === i ? ' on' : '') + '" data-vote="' + i + '"><i style="width:' + pc + '%"></i><span>' + esc(o) + '</span><em>' + c + '</em></button>';
+    }).join('') + '<small>' + n + '명 참여 · 다시 누르면 취소</small></span>';
+  }
+  // 고정
+  function setPin(p, remote) {
+    if (!p || typeof p.ts !== 'number') return;
+    if (pin && pin.ts >= p.ts) return;
+    pin = { mid: String(p.mid || '').slice(0, 40), name: String(p.name || '').slice(0, 12), text: String(p.text || '').slice(0, 80), ts: p.ts, on: !!p.on };
+    if (group) store('eb_pin_' + group.code, pin);
+    renderPin();
+    if (!remote) { if (room && connected) room.emit({ t: 'pin', pin }); saveMine(); }
+  }
+  function renderPin() {
+    const b = $('pinBar'); if (!b) return;
+    b.hidden = !(pin && pin.on);
+    if (pin && pin.on) b.innerHTML = '<span>📌 <b>' + esc(pin.name) + '</b> ' + esc(pin.text) + '</span><i data-unpin title="고정 풀기">✕</i>';
+  }
+  function jumpTo(mid) {
+    const idx = hist.filter(seeIt).findIndex((h) => h.mid === mid);
+    if (idx < 0) { game.toast('예전 메시지라 기록에 없어요', 1600); return; }
+    const vis = hist.filter(seeIt).length;
+    if (vis - idx > logLimit) logLimit = vis - idx + 5;
+    searchQ = ''; if ($('chatQ')) $('chatQ').value = '';
+    renderLog(true);
+    const t = logEl.querySelector('li[data-mid="' + CSS.escape(mid) + '"]');
+    if (t) { t.scrollIntoView({ block: 'center' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }
+  }
+  // 수정 · 삭제
+  function setEdit(m) {
+    editing = m ? m.mid : null;
+    if (m) { setReply(null); const bar = $('replyBar'); bar.hidden = false; bar.querySelector('span').innerHTML = '✎ 메시지 수정 중 · Enter로 저장, Esc로 취소'; $('msg').value = m.text; $('msg').focus(); }
+    else { const bar = $('replyBar'); if (!replyTo) bar.hidden = true; }
+  }
+  function doEdit(mid, text) {
+    const h = hist.find((x) => x.mid === mid && x.from === me.id);
+    setEdit(null);
+    if (!h) return true;
+    if (h.text !== text) { h.text = text; h.edited = true; saveHistNow(); renderLog(true); if (room && connected) room.emit({ t: 'edit', mid, text }); saveMine(); }
+    return true;
+  }
+  function doDelete(mid) {
+    const h = hist.find((x) => x.mid === mid && x.from === me.id); if (!h) return;
+    h.del = true; h.text = '(삭제된 메시지)'; delete h.st; delete h.poll; delete h.rt;
+    saveHistNow(); renderLog(true);
+    if (room && connected) room.emit({ t: 'del', mid });
+    if (pin && pin.on && pin.mid === mid) setPin({ mid, ts: Date.now(), on: false });
+    saveMine();
+  }
+  // 귓속말
+  function setWhisper(m) {
+    whisperTo = m ? { id: m.id, name: m.name } : null;
+    const b = $('whisperBar'); if (!b) return;
+    b.hidden = !m;
+    if (m) { b.querySelector('span').innerHTML = '🤫 <b>' + esc(m.name) + '</b>님에게만 보내는 중'; $('msg').focus(); }
+  }
+  // 팝업 (이모티콘 · 더보기 · @이름)
+  function closePops(except) { ['stkBox', 'moreBox', 'mentionBox'].forEach((id) => { if (id !== except && $(id)) $(id).hidden = true; }); }
+  document.addEventListener('click', (e) => { if (!e.target.closest('.cpop,#stkBtn,#moreBtn')) closePops(); });
+  let stkPack = 'pals';
+  function renderStk() {
+    const K = window.EB_STK; if (!K) return;
+    const own = load('eb_stkpacks', []);
+    const has = (p) => !K.PACKS[p][1] || own.includes(p);
+    const box = $('stkBox');
+    box.innerHTML = '<div class="stktabs">' + Object.keys(K.PACKS).map((p) => '<button type="button" data-pack="' + p + '" class="' + (p === stkPack ? 'on' : '') + '">' + K.PACKS[p][0] + (has(p) ? '' : ' 🔒') + '</button>').join('') + '</div>' +
+      '<div class="stkgrid' + (has(stkPack) ? '' : ' locked') + '">' + Object.keys(K.PACKS[stkPack][2]).map((k) => '<button type="button" data-stk="' + stkPack + ':' + k + '" title="' + K.PACKS[stkPack][2][k][0] + '">' + K.html(stkPack + ':' + k) + '<small>' + K.PACKS[stkPack][2][k][0] + '</small></button>').join('') + '</div>' +
+      (has(stkPack) ? '' : '<button type="button" class="btn primary stkbuy" data-buy="' + stkPack + '">' + K.PACKS[stkPack][1].toLocaleString() + '하트로 이 팩 열기</button>');
+  }
+  $('stkBtn').addEventListener('click', () => { const b = $('stkBox'); closePops('stkBox'); b.hidden = !b.hidden; if (!b.hidden) renderStk(); });
+  $('stkBox').addEventListener('click', (e) => {
+    const K = window.EB_STK;
+    const t = e.target.closest('[data-pack]'); if (t) { stkPack = t.dataset.pack; renderStk(); return; }
+    const by = e.target.closest('[data-buy]');
+    if (by) {
+      const p = by.dataset.buy, pr = K.PACKS[p][1];
+      if (by.dataset.sure !== '1') { by.dataset.sure = '1'; by.textContent = '정말 ' + pr.toLocaleString() + '하트를 쓸까요? 한 번 더 누르세요'; return; }
+      if (!(extras && extras.spendHearts(pr))) { game.toast('하트가 모자라요 (' + pr + '하트 필요)', 2000); renderStk(); return; }
+      store('eb_stkpacks', load('eb_stkpacks', []).concat([p])); game.toast(K.PACKS[p][0] + ' 팩을 열었어요!', 1800); renderStk(); return;
+    }
+    const st = e.target.closest('[data-stk]');
+    if (st && !st.closest('.locked')) { if (sendChat('', { st: st.dataset.stk })) $('stkBox').hidden = true; }
+  });
+  function renderMore(mode) {
+    const box = $('moreBox');
+    if (mode === 'poll') {
+      box.innerHTML = '<div class="pollf"><b>📊 투표 만들기</b><input data-f="q" maxlength="80" placeholder="질문 (예: 오늘 뭐 먹지?)">' + [1, 2, 3, 4].map((i) => '<input data-f="o' + i + '" maxlength="30" placeholder="선택 ' + i + (i > 2 ? ' (안 써도 돼요)' : '') + '">').join('') + '<button class="btn primary" type="button" data-go>투표 보내기</button></div>';
+      const go = () => {
+        const v = (k) => box.querySelector('[data-f=' + k + ']').value.trim();
+        const opts = [1, 2, 3, 4].map((i) => v('o' + i)).filter(Boolean);
+        if (!v('q')) { game.toast('질문을 써 주세요', 1600); return; }
+        if (opts.length < 2) { game.toast('선택지를 2개 이상 써 주세요', 1600); return; }
+        if (sendChat('', { poll: { q: v('q'), opts } })) box.hidden = true;
+      };
+      box.querySelector('[data-go]').addEventListener('click', go);
+      box.querySelectorAll('input').forEach((x) => x.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } }));
+      setTimeout(() => box.querySelector('input').focus(), 30);
+      return;
+    }
+    if (mode === 'whisper') {
+      const ms = members();
+      box.innerHTML = '<b class="mtitle">🤫 누구에게 귓속말할까요? <small>(둘만 읽을 수 있게 잠가요)</small></b>' + (ms.length ? ms.map((m) => '<button type="button" class="mrow" data-w="' + esc(m.id) + '"' + (pks[m.id] ? '' : ' disabled title="이 친구가 앱을 업데이트해야 받을 수 있어요"') + '><span class="av">' + avatar(m.animal) + '</span>' + esc(m.name) + (m.on ? ' <i class="ondot"></i>' : '') + (pks[m.id] ? ' <small>🔒</small>' : ' <small>업데이트 필요</small>') + '</button>').join('') : '<p class="sub">아직 대화한 친구가 없어요</p>');
+      box.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { const m = ms.find((x) => x.id === b.dataset.w); setWhisper(m); box.hidden = true; }));
+      return;
+    }
+    box.innerHTML = '<button type="button" class="mrow" data-m="poll">📊 투표 만들기</button><button type="button" class="mrow" data-m="whisper">🤫 귓속말 보내기</button>';
+    box.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); renderMore(b.dataset.m); }));
+  }
+  $('moreBtn').addEventListener('click', () => { const b = $('moreBox'); closePops('moreBox'); b.hidden = !b.hidden; if (!b.hidden) renderMore(); });
+  if ($('whisperX')) $('whisperX').addEventListener('click', () => setWhisper(null));
+  // @이름 자동완성
+  let mSel = 0, mList = [];
+  function mentionCheck() {
+    const inp = $('msg'), pos = inp.selectionStart || 0, before = inp.value.slice(0, pos);
+    const mm = /(^|\s)@([^\s@]*)$/.exec(before);
+    const box = $('mentionBox');
+    if (!mm) { box.hidden = true; return; }
+    const q = mm[2].toLowerCase();
+    mList = [{ id: '*', name: '모두', animal: '' }].concat(members()).filter((m) => m.name.toLowerCase().includes(q)).slice(0, 6);
+    if (!mList.length) { box.hidden = true; return; }
+    mSel = Math.min(mSel, mList.length - 1);
+    box.innerHTML = mList.map((m, i) => '<button type="button" class="mrow' + (i === mSel ? ' sel' : '') + '" data-i="' + i + '">' + (m.animal ? '<span class="av">' + avatar(m.animal) + '</span>' : '📣 ') + esc(m.name) + (m.on ? ' <i class="ondot"></i>' : '') + '</button>').join('');
+    closePops('mentionBox'); box.hidden = false;
+    box.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('mousedown', (e) => { e.preventDefault(); pickMention(+b.dataset.i); }));
+  }
+  function pickMention(i) {
+    const m = mList[i]; if (!m) return;
+    const inp = $('msg'), pos = inp.selectionStart || 0, before = inp.value.slice(0, pos), after = inp.value.slice(pos);
+    const nb = before.replace(/@([^\s@]*)$/, '@' + m.name + ' ');
+    inp.value = nb + after; inp.setSelectionRange(nb.length, nb.length);
+    $('mentionBox').hidden = true; mSel = 0;
+  }
+  $('msg').addEventListener('input', mentionCheck);
+  $('msg').addEventListener('keydown', (e) => {
+    const box = $('mentionBox');
+    if (!box.hidden && mList.length) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mSel = (mSel + (e.key === 'ArrowDown' ? 1 : -1) + mList.length) % mList.length; mentionCheck(); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickMention(mSel); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); box.hidden = true; return; }
+    }
+    if (e.key === 'Escape' && editing) { e.stopPropagation(); setEdit(null); $('msg').value = ''; }
+    else if (e.key === 'Escape' && whisperTo && !replyTo) { e.stopPropagation(); setWhisper(null); }
+  });
+  // 검색
+  if ($('chatQ')) {
+    $('chatQ').addEventListener('input', (e) => { searchQ = e.target.value.trim(); renderLog(); });
+    $('chatQ').addEventListener('keydown', (e) => { if (e.key === 'Escape' && searchQ) { e.stopPropagation(); e.target.value = ''; searchQ = ''; renderLog(); } });
+  }
+  $('pinBar').addEventListener('click', (e) => {
+    if (e.target.closest('[data-unpin]')) { setPin({ mid: pin.mid, name: pin.name, text: pin.text, ts: Date.now(), on: false }); return; }
+    if (pin) jumpTo(pin.mid);
+  });
+
+  const nameOf = (id) => { for (let i = hist.length - 1; i >= 0; i--) if (hist[i].from === id && hist[i].name) return hist[i].name; return ''; };
+  const animalOf = (id) => { for (let i = hist.length - 1; i >= 0; i--) if (hist[i].from === id && hist[i].animal) return hist[i].animal; return ''; };
+
+  // 답장
+  function setReply(m) {
+    if (m && editing) { editing = null; $('msg').value = ''; }
+    replyTo = m;
+    const bar = $('replyBar'); if (!bar) return;
+    bar.hidden = !m;
+    if (m) { bar.querySelector('span').innerHTML = '<b>' + esc(m.name) + '</b>님에게 답장 · ' + esc(String(m.text).slice(0, 40)); $('msg').focus(); }
+  }
+  // 반응: reacts[mid][emoji] = [보낸 사람 id...]
+  function setReact(mid, e, who, on) {
+    if (!EMOJIS.includes(e)) return;
+    const r = reacts[mid] = reacts[mid] || {}; const l = r[e] = r[e] || [];
+    const i = l.indexOf(who);
+    if (on && i < 0) l.push(who); if (!on && i >= 0) l.splice(i, 1);
+    if (!l.length) delete r[e]; if (!Object.keys(r).length) delete reacts[mid];
+    const keys = Object.keys(reacts); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach((k) => delete reacts[k]);
+    if (group) store('eb_react_' + group.code, reacts);
+  }
+  function myReacts() { const o = {}; Object.keys(reacts).slice(-120).forEach((mid) => { const es = Object.keys(reacts[mid]).filter((e) => reacts[mid][e].includes(me.id)); if (es.length) o[mid] = es; }); return o; }
+  function mergeReacts(who, obj) {
+    // 그 사람이 남겨 둔 반응으로 맞춰요 (보관함에 있는 메시지 범위만)
+    Object.keys(obj).slice(-150).forEach((mid) => { const es = Array.isArray(obj[mid]) ? obj[mid] : []; es.forEach((e) => setReact(String(mid), e, who, true)); });
+    renderLog(true);
+  }
+  function toggleReact(mid, e) {
+    const on = !(reacts[mid] && reacts[mid][e] && reacts[mid][e].includes(me.id));
+    setReact(mid, e, me.id, on); renderLog(true);
+    if (room && connected) room.emit({ t: 'react', mid, e, on });
+    saveMine();
+  }
+  // 읽음
+  function setRead(who, ts) { if (!who || who === me.id) return; if ((reads[who] || 0) >= ts) return; reads[who] = Math.min(ts, Date.now() + 6e4); if (group) store('eb_reads_' + group.code, reads); }
+  let readT = 0;
+  function markRead() {
+    const last = hist.length ? hist[hist.length - 1].ts : 0;
+    seenTs = Math.max(seenTs, last, Date.now()); if (group) store('eb_seen_' + group.code, seenTs);
+    if (last <= myRead) return;
+    myRead = last;
+    clearTimeout(readT);
+    readT = setTimeout(() => { if (room && connected) room.emit({ t: 'read', ts: myRead }); saveMine(); }, 500);
+  }
+  function openPicker(li, mid) {
+    document.querySelectorAll('.rxpick').forEach((x) => x.remove());
+    const pk = document.createElement('span'); pk.className = 'rxpick';
+    pk.innerHTML = EMOJIS.map((e) => '<button type="button" data-pick="' + e + '">' + e + '</button>').join('');
+    li.appendChild(pk);
+    pk.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pick]'); if (b) { ev.stopPropagation(); pk.remove(); toggleReact(mid, b.dataset.pick); } });
+    setTimeout(() => document.addEventListener('click', function off(ev) { if (!pk.contains(ev.target)) { pk.remove(); document.removeEventListener('click', off); } }), 0);
+  }
+  logEl.addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-mid]'); if (!li) return;
+    const mid = li.dataset.mid; if (!mid) return;
+    const go = e.target.closest('[data-go]');
+    if (go) { const t = logEl.querySelector('li[data-mid="' + CSS.escape(go.dataset.go) + '"]'); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); } return; }
+    const rx = e.target.closest('[data-rx]'); if (rx) { toggleReact(mid, rx.dataset.rx); return; }
+    const vt = e.target.closest('[data-vote]');
+    if (vt) { const i = +vt.dataset.vote, cur = (votes[mid] || {})[me.id]; const nv = cur === i ? null : i; setVote(mid, me.id, nv); renderLog(true); if (room && connected) room.emit({ t: 'vote', mid, i: nv }); saveMine(); return; }
+    const act = e.target.closest('[data-act]');
+    if (!act) { if (searchQ) jumpTo(mid); return; }
+    const m = hist.find((h) => h.mid === mid); if (!m) return;
+    if (act.dataset.act === 'pin') { setPin({ mid, name: m.name, text: m.st ? '(스티커)' : m.poll ? '📊 ' + m.poll.q : m.img ? '(사진)' : m.text, ts: Date.now(), on: true }); game.toast('채팅 맨 위에 고정했어요', 1400); return; }
+    if (act.dataset.act === 'edit') { setEdit(m); return; }
+    if (act.dataset.act === 'del') { if (act.dataset.sure !== '1') { act.dataset.sure = '1'; act.textContent = '삭제?'; act.classList.add('warn'); setTimeout(() => { if (act.isConnected) { act.dataset.sure = ''; act.textContent = '🗑'; act.classList.remove('warn'); } }, 2500); return; } doDelete(mid); return; }
+    if (act.dataset.act === 'whisper') { setWhisper({ id: m.from, name: m.name }); return; }
+    if (act.dataset.act === 'reply') { if (m.to) setWhisper({ id: m.from === me.id ? m.to : m.from, name: m.from === me.id ? memberName(m.to) : m.name }); setReply({ mid, name: m.name, text: m.to ? '(귓속말)' : m.img ? '(사진)' : m.doodle ? '(그림 쪽지)' : m.text }); }
+    else openPicker(li, mid);
+  });
+  logEl.addEventListener('dblclick', (e) => { const li = e.target.closest('li[data-mid]'); if (li && li.dataset.mid && !e.target.closest('.pimg')) { const m = hist.find((h) => h.mid === li.dataset.mid); if (m) setReply({ mid: m.mid, name: m.name, text: m.img ? '(사진)' : m.text }); } });
+  if ($('replyX')) $('replyX').addEventListener('click', () => { if (editing) { setEdit(null); $('msg').value = ''; } setReply(null); });
+  $('msg').addEventListener('keydown', (e) => { if (e.key === 'Escape' && replyTo) { e.stopPropagation(); setReply(null); } });
 
   // ---------- 네트워크 ----------
   const connEl = $('conn');
@@ -388,6 +780,57 @@
     peers.clear();
   }
 
+  // ---------- 명함: 꺼진 친구도 마지막 접속 · 점수 · 프로필 ----------
+  let cards = {};
+  const recCache = {};
+  const cardsKey = () => 'eb_cards_' + (group ? group.code : 'none');
+  let cardsT = 0;
+  const saveCards = () => { clearTimeout(cardsT); cardsT = setTimeout(() => store(cardsKey(), cards), 800); };
+  const slimP = (p) => { const o = {}; ['sb', 'wk', 'pf', 'aq', 'stg'].forEach((k) => { if (p[k] != null) o[k] = p[k]; }); return o; };
+  function cardRec(id) {
+    const c = cards[id]; if (!c) return null;
+    const r = recCache[id] || (recCache[id] = { id, extra: {} });
+    r.name = c.name; r.animal = c.animal; r.offline = true;
+    if (!r._fed && c.p) { r._fed = true; try { if (market) market.onPresence(r, c.p); } catch (e) { /* 무시 */ } }
+    return r;
+  }
+  function onCard(p) {
+    if (!p || !p.id || p.id === me.id) return;
+    const prev = cards[p.id];
+    const last = Math.min(+p.ts || 0, Date.now());
+    if (prev && prev.last > last) return;
+    cards[p.id] = { name: String(p.name || '친구').slice(0, 12), animal: ANIMALS[p.animal] ? p.animal : 'deer', last, dnd: !!p.dnd, away: p.status === 'away', p: slimP(p) };
+    saveCards();
+    if (recCache[p.id]) recCache[p.id]._fed = false;
+    if (!peers.has(p.id)) { const r = cardRec(p.id); try { if (api.together) api.together.onPresence(r, p); } catch (e) { /* 무시 */ } }
+    renderToday();
+  }
+  const agoText = (t) => {
+    const m = Math.floor((Date.now() - t) / 60000);
+    if (m < 1) return '방금'; if (m < 60) return m + '분 전'; if (m < 1440) return Math.floor(m / 60) + '시간 전';
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); const dd = Math.ceil((d0 - t) / 864e5);
+    return dd <= 1 ? '어제' : dd + '일 전';
+  };
+  function presenceText(id) {
+    if (id === me.id) return dnd ? '🔕 방해금지 중' : '🟢 지금 온라인';
+    const p = peers.get(id);
+    if (p) return p.dnd ? '🔕 방해금지 중' : p.status === 'away' ? '💤 자리 비움' : '🟢 지금 온라인';
+    const c = cards[id]; if (!c) return '';
+    return '⚪ ' + agoText(c.last) + ' 온라인' + (c.dnd ? ' (방해금지였어요)' : '');
+  }
+  function offlineRecs() { return Object.keys(cards).filter((id) => !peers.has(id)).sort((a, b) => cards[b].last - cards[a].last).map(cardRec); }
+  function renderToday() {
+    const box = $('todayBox'); if (!box || !box.offsetParent) return;
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const list = [];
+    peers.forEach((p, id) => list.push({ id, name: p.name, animal: p.animal, on: true, t: Date.now() }));
+    Object.keys(cards).forEach((id) => { if (!peers.has(id) && cards[id].last >= +t0) list.push({ id, name: cards[id].name, animal: cards[id].animal, on: false, t: cards[id].last }); });
+    list.sort((a, b) => (b.on - a.on) || b.t - a.t);
+    box.innerHTML = '<span class="lab">오늘 들어온 친구</span>' + (list.length ? list.map((m) => '<button type="button" class="tday' + (m.on ? ' on' : '') + '" data-tp="' + esc(m.id) + '" title="' + esc(presenceText(m.id)) + '"><span class="av">' + avatar(m.animal) + '</span><b>' + esc(m.name) + '</b><small>' + (m.on ? (peers.get(m.id).dnd ? '🔕' : '지금') : agoText(m.t)) + '</small></button>').join('') : '<span class="sub">아직 아무도 안 들어왔어요</span>');
+    box.querySelectorAll('[data-tp]').forEach((b) => b.addEventListener('click', () => { const r = peers.get(b.dataset.tp) || cardRec(b.dataset.tp); if (r && market) market.showProfile(r); }));
+  }
+  setInterval(renderToday, 60000);
+
   function onPresence(p) {
     if (!ANIMALS[p.animal]) p.animal = 'deer';
     let rec = peers.get(p.id);
@@ -397,6 +840,9 @@
     rec.animal = p.animal;
     rec.status = p.status === 'away' ? 'away' : 'on';
     rec.seen = Date.now();
+    if (p.pk) setPk(p.id, p.pk);
+    rec.dnd = !!p.dnd;
+    if (!cards[p.id] || Date.now() - cards[p.id].last > 60000 || cards[p.id].dnd !== rec.dnd) { cards[p.id] = { name: rec.name, animal: rec.animal, last: Date.now(), dnd: rec.dnd, away: rec.status === 'away', p: slimP(p) }; saveCards(); }
     peers.set(p.id, rec);
     renderDock();
     if (extras) extras.onPresence(rec, p);
@@ -418,7 +864,9 @@
     const rec = peers.get(id);
     if (!rec) return;
     rec.el && rec.el.remove();
+    if (cards[id]) { cards[id].last = Date.now(); saveCards(); }
     peers.delete(id);
+    setTimeout(renderToday, 0);
     if (games2) games2.peerLeft(id);
     renderDock();
     clearTimeout(leaveT[id]);
@@ -442,20 +890,30 @@
           if (dnd) { dndMissed++; break; }
           if (from) bubble(from, '사진을 보냈어요', 2200);
           if (!panelOpen) { unread++; setBadge(); }
+          newChat(name, '(사진)');
           if (extras3) extras3.sfx('msg');
         }
         break;
       }
       case 'msg': {
-        const text = String(ev.text || '').slice(0, 80);
+        if (ev.enc) {
+          if (ev.to !== me.id) return;
+          wOpen(ev, ev.from).then((h) => { if (h) onEvent(Object.assign({}, ev, { enc: undefined, _w: h, text: h.text })); });
+          return;
+        }
+        const text = String(ev.text || '').slice(0, MAXLEN);
         if (!text) return;
         const name = from ? from.name : String(ev.name || '친구').slice(0, 12);
         const animal = from ? from.animal : (ANIMALS[ev.animal] ? ev.animal : 'deer');
-        if (pushHist({ mid: ev.mid, from: ev.from, name, animal, text, ts: ev.ts })) {
+        const hm = ev._w || cleanExtra(ev, { mid: ev.mid, from: ev.from, name, animal, text, ts: ev.ts });
+        if (!seeIt(hm)) return;
+        if (pushHist(hm)) {
           if (from) from.el.classList.remove('typing');
-          if (dnd) { if (mentioned(text)) dndCard(from, name, animal, text); else dndMissed++; break; }
-          if (from) bubble(from, esc(text), msgMs(text));
+          if (dnd) { if (mentioned(text)) dndCard(from, name, animal, text); else dndMissed++; chatNew++; chatBadge(); break; }
+          if (from) bubble(from, bubbleHtml(hm), msgMs(short(text)));
           if (!panelOpen) { unread++; setBadge(); }
+          newChat(name, (hm.to ? '🤫 ' : '') + text);
+          if (panelOpen && curTab === 'chat' && document.hasFocus()) markRead();
           if (extras3) extras3.sfx('msg');
         }
         break;
@@ -521,16 +979,38 @@
       case 'follow': case 'stack': case 'gift': case 'doodle': case 'todo': case 'nag':
         if (extras2) extras2.onEvent(ev);
         break;
+      case 'edit': case 'del': {
+        const h = hist.find((x) => x.mid === ev.mid);
+        if (!h || h.from !== ev.from) return;
+        if (ev.t === 'del') { h.del = true; h.text = '(삭제된 메시지)'; delete h.st; delete h.poll; delete h.rt; }
+        else if (typeof ev.text === 'string' && ev.text.trim()) { h.text = ev.text.slice(0, MAXLEN); h.edited = true; }
+        saveHistNow(); renderLog(true);
+        break;
+      }
+      case 'vote': { setVote(ev.mid, ev.from, ev.i); renderLog(true); break; }
+      case 'pin': { if (ev.pin) setPin(ev.pin, true); break; }
+      case 'react': {
+        if (typeof ev.mid !== 'string' || !EMOJIS.includes(ev.e)) return;
+        setReact(ev.mid, ev.e, ev.from, !!ev.on); renderLog(true);
+        break;
+      }
+      case 'read': {
+        if (typeof ev.ts === 'number') { setRead(ev.from, ev.ts); renderLog(true); }
+        break;
+      }
       case 'hreq': {
-        const msgs = hist.filter((h) => !h.sys || h.mid).slice(-30);
+        const msgs = hist.filter((h) => (!h.sys || h.mid) && (!h.to || ((h.to === ev.from || h.from === ev.from) && h.enc))).slice(-30).map((h) => (h.to ? wOut(h) : h));
         if (msgs.length) setTimeout(() => room && room.emit({ t: 'hres', to: ev.from, items: msgs }), 200 + Math.random() * 800);
         break;
       }
       case 'hres': {
         if (ev.to !== me.id || !Array.isArray(ev.items)) return;
         ev.items.slice(-30).forEach((m) => {
+          if (m && m.mid && typeof m.ts === 'number' && m.to && m.enc) { if (m.to === me.id || m.from === me.id) wOpen(m, m.from).then((h) => { if (h) pushHist(h); }); return; }
           if (m && m.mid && typeof m.ts === 'number' && typeof m.text === 'string') {
-            const h = { mid: String(m.mid), from: m.from, name: String(m.name || '').slice(0, 12), animal: ANIMALS[m.animal] ? m.animal : 'deer', text: m.text.slice(0, 80), ts: m.ts, sys: !!m.sys };
+            const h = { mid: String(m.mid), from: m.from, name: String(m.name || '').slice(0, 12), animal: ANIMALS[m.animal] ? m.animal : 'deer', text: m.text.slice(0, MAXLEN), ts: m.ts, sys: !!m.sys };
+            cleanExtra(m, h);
+            if (!seeIt(h)) return;
             if (m.doodle && extras2 && extras2.validDoodle(m.doodle)) h.doodle = m.doodle;
             pushHist(h);
           }
@@ -544,6 +1024,7 @@
     if (room) { const r = room; room = null; await r.leave(); }
     clearPeers();
     hist = load(histKey(), []);
+    cards = load('eb_cards_' + group.code, {}) || {}; votes = load('eb_votes_' + group.code, {}); pin = load('eb_pin_' + group.code, null); logLimit = 80; reacts = load('eb_react_' + group.code, {}); reads = load('eb_reads_' + group.code, {}); seenTs = load('eb_seen_' + group.code, 0); myRead = seenTs; divTs = seenTs;
     renderLog();
     renderDock();
     setConn('retry');
@@ -561,6 +1042,7 @@
           if (kind === 'ok' && firstOk) {
             firstOk = false;
             room.emit({ t: 'hreq' });
+            saveMine();
             setTimeout(() => {
               if (peers.size >= MAX_MEMBERS) {
                 leaveGroup('이 그룹은 가득 찼어요 (최대 ' + MAX_MEMBERS + '명).');
@@ -571,7 +1053,9 @@
         presence: onPresence,
         leave: onLeave,
         event: onEvent,
-        mail: (m) => { if (extras3) extras3.onMail(m); }
+        mail: (m) => { if (extras3) extras3.onMail(m); },
+        card: onCard,
+        hist: onSaved
       }
     });
     try { await room.connect(); }
@@ -665,6 +1149,7 @@
       unread = 0; setBadge();
       if (!eb.unfocus) eb.focus();   // 새 설치 파일은 클릭만으로 동작해서, 창을 열어도 쓰던 앱을 멈추지 않아요
     } else {
+      chatFresh = true;
       eb.setIgnore(true);
       overUI = false;
       giveBackFocus(true);
@@ -746,14 +1231,37 @@
     const inp = $('msg');
     if (sendChat(inp.value)) inp.value = '';
   });
-  function sendChat(raw) {
-    const text = String(raw || '').trim().slice(0, 80);
-    if (!text) return false;
+  function sendChat(raw, extra) {
+    extra = extra || {};
+    let text = String(raw || '').trim().slice(0, MAXLEN);
+    if (!text && !extra.st && !extra.poll) return false;
+    if (editing && text && !extra.st && !extra.poll) return doEdit(editing, text);
+    if (!text) text = extra.st ? '(' + window.EB_STK.label(extra.st) + ' 스티커)' : '📊 ' + extra.poll.q;
     if (!connected || !room) { sysLog('연결이 안 돼서 보내지 못했어요. 잠시 후 다시 해보세요.'); return false; }
     const mid = N.newId();
-    pushHist({ mid, from: me.id, name: me.name, animal: me.animal, text, ts: Date.now() });
-    if (!dnd) bubble(me, esc(text), msgMs(text));
-    room.emit({ t: 'msg', mid, text, name: me.name, animal: me.animal });
+    const rt = replyTo ? { mid: replyTo.mid, name: replyTo.name, text: String(replyTo.text).slice(0, 60) } : null;
+    const h0 = { mid, from: me.id, name: me.name, animal: me.animal, text, ts: Date.now() }; if (rt) h0.rt = rt;
+    if (extra.st) h0.st = extra.st; if (extra.poll) h0.poll = extra.poll;
+    if (whisperTo) {
+      const tpk = pks[whisperTo.id];
+      if (!E2E || !E2E.pub || !tpk) { game.toast(whisperTo.name + '님이 앱을 업데이트해야 비밀 귓속말을 받을 수 있어요', 2600); return false; }
+      h0.to = whisperTo.id; h0.spk = E2E.pub;
+      pushHist(h0); setReply(null);
+      const body = { text }; ['rt', 'st', 'poll'].forEach((k) => { if (h0[k]) body[k] = h0[k]; });
+      E2E.seal(tpk, body).then((encS) => {
+        h0.enc = encS; saveHistNow();
+        room.emit({ t: 'msg', mid, to: h0.to, enc: encS, spk: E2E.pub, name: me.name, animal: me.animal, text: '🔒 귓속말' });
+        saveMine();
+      }).catch(() => game.toast('귓속말을 잠그지 못했어요. 다시 해 보세요', 2000));
+      if (extras) extras.breakFocus('채팅을 보내서');
+      return true;
+    }
+    pushHist(h0);
+    setReply(null);
+    if (!dnd && !h0.to) bubble(me, bubbleHtml(h0), msgMs(short(text)));
+    const ev0 = { t: 'msg', mid, text, name: me.name, animal: me.animal }; ['rt', 'st', 'poll', 'to'].forEach((k) => { if (h0[k]) ev0[k] = h0[k]; });
+    room.emit(ev0);
+    saveMine();
     if (extras) extras.breakFocus('채팅을 보내서');
     ACH.bump('msg');
     return true;
@@ -768,10 +1276,22 @@
   function renderItems() {
     const list = myItems();
     if (!list.includes(curItem)) curItem = curItem === 'rock' ? 'snow' : curItem === 'snow' ? 'rock' : 'heart';
-    itemsBox.innerHTML = list.map((k) => [k, ITEMS[k]]).map(([k, it]) =>
-      '<button type="button" role="radio" data-k="' + k + '" aria-checked="' + (curItem === k) + '">' + sprite(it.rows, ITEM_PAL, 2.5) + it.label + '</button>').join('');
+    const all = allThrows().filter((k) => ITEMS[k]);
+    itemsBox.innerHTML = all.map((k) => {
+      const lock = !list.includes(k), pr = TH && TH.PRICE[k];
+      return '<button type="button" role="radio" data-k="' + k + '" aria-checked="' + (curItem === k) + '"' + (lock ? ' class="locked" title="' + pr + '하트로 열기"' : '') + '>' + sprite(ITEMS[k].rows, ITEM_PAL, 2.5) + ITEMS[k].label + (lock ? ' <small>🔒' + pr + '</small>' : '') + '</button>';
+    }).join('');
     itemsBox.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
-      curItem = b.dataset.k; renderItems(); peers.forEach(renderPal);
+      const k = b.dataset.k;
+      if (!list.includes(k)) {
+        const pr = TH.PRICE[k];
+        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.querySelector('small').textContent = pr + '하트로 열까요? 한 번 더'; setTimeout(() => { if (b.isConnected) renderItems(); }, 3000); return; }
+        if (!(extras && extras.spendHearts(pr))) { game.toast('하트가 모자라요 (' + pr + '하트 필요)', 2000); renderItems(); return; }
+        store('eb_throws', ownedThrows().concat([k]));
+        game.toast(ITEMS[k].label + '을(를) 던질 수 있게 됐어요!', 2000);
+      }
+      curItem = k; renderItems(); peers.forEach(renderPal);
+      const sel = itemsBox.querySelector('[aria-checked=true]'); if (sel) sel.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     }));
   }
 
@@ -797,6 +1317,7 @@
     clearInterval(sceneTick); sceneTick = null;
     if (!calm) { stepScenes(); sceneTick = setInterval(stepScenes, 1000 / SCENE_FPS); }
   };
+  if ($('eChatNote')) { $('eChatNote').checked = load('eb_chatnote', true) !== false; $('eChatNote').addEventListener('change', (e) => store('eb_chatnote', !!e.target.checked)); }
   if ($('eCalm')) { $('eCalm').checked = calm; $('eCalm').addEventListener('change', (e) => { calm = !!e.target.checked; store('eb_calm', calm); window.EB_CALM(); game.toast(calm ? '배경 움직임을 멈췄어요' : '배경이 다시 움직여요', 1600); }); }
   setTimeout(() => window.EB_CALM(), 500);
   // 오른쪽 위 상태판: 여행 중인 친구들과 같이 공부 타이머를 작고 투명하게 모아 보여줘요 (화면 아래를 가리지 않게)
@@ -1025,6 +1546,7 @@
     placeFurni: (k) => extras2 && extras2.placeFurni(k),
     studying: () => !!(extras && extras.studying),
     profile: (r) => market && market.showProfile(r),
+    presenceText, cardRec, offlineRecs,
     grantTrial: (k, ms) => !!(grow && grow.grantTrial(k, ms)),
     listItem: (i, n, p) => market && market.addListing(i, n, p),
     listedOf: (i) => (market ? market.listedOf(i) : 0),
@@ -1109,7 +1631,9 @@
     (real === 'deco' ? ['deco', 'room'] : [real]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); api.together.onTab(n); api.xmas.onTab(n); api.ui13.onTab(n); api.casino.onTab(n); });
     if (real === 'deco') extras.renderShop();
     if (real === 'todo') renderFocus();
-    if (real === 'chat') { renderLog(); setTimeout(() => $('msg').focus(), 30); }
+    if (real !== 'chat') chatFresh = true;
+    if (real === 'friends') setTimeout(renderToday, 0);
+    if (real === 'chat') { if (chatFresh) { divTs = seenTs; chatFresh = false; } markRead(); renderLog(); setTimeout(() => $('msg').focus(), 30); chatNew = 0; chatBadge(); }
   }
   tabBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   api.openTab = (n, sub) => { togglePanel(true); showTab(n, sub); };

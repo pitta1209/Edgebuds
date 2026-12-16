@@ -108,6 +108,7 @@ function createTray() {
   }
 }
 
+if (process.platform === 'win32') app.setAppUserModelId('io.edgebuds.app');   // 윈도우 알림에 앱 이름이 나오게
 app.whenReady().then(() => {
   if (process.platform === 'darwin' && app.dock) app.dock.hide();
   createWindow();
@@ -163,6 +164,19 @@ function applyUpdate() {
   if (tray) tray.setContextMenu(buildTrayMenu());
 }
 ipcMain.on('apply-update', applyUpdate);
+// 안 읽은 채팅: 트레이 아이콘에 빨간 점 (맥은 숫자도)
+let unreadN = -1;
+ipcMain.on('unread', (_e, n) => {
+  n = Math.max(0, Math.min(999, n | 0));
+  if (!tray || n === unreadN) return;
+  unreadN = n;
+  try {
+    const f = n > 0 ? 'tray-dot.png' : 'tray.png';
+    tray.setImage(nativeImage.createFromPath(path.join(__dirname, 'assets', f)).resize({ width: 18, height: 18 }));
+    if (process.platform === 'darwin') tray.setTitle(n > 0 ? ' ' + (n > 99 ? '99+' : n) : '');
+    tray.setToolTip(n > 0 ? 'Edgebuds · 안 읽은 채팅 ' + n + '개' : 'Edgebuds');
+  } catch (e) { /* 무시 */ }
+});
 ipcMain.on('open-external', (_e, url) => openOutside(url));
 ipcMain.on('copy-text', (_e, t) => { if (typeof t === 'string' && t.length < 2000) clipboard.writeText(t); });
 ipcMain.on('check-update', () => checkUpdate(true));

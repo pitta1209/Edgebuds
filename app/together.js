@@ -50,7 +50,7 @@
           '<div class="lbtabs">' + Object.entries(GAMES).map(([g, [n]]) => '<button type="button" data-g="' + g + '" aria-selected="' + (g === k) + '">' + n + '</button>').join('') + '</div>' +
           '<ol class="lblist">' + (rows.length ? rows.map(([n, v, m], i) => '<li class="' + (m ? 'mine ' : '') + (i < 3 ? 'm' + (i + 1) : '') + '"><span class="rk">' + (i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1) + '</span><span class="nm">' + esc(n) + '</span><b>' + v + '점</b></li>').join('') : '<li class="empty">아직 오늘 기록이 없어요. 첫 기록을 남겨 보세요!</li>') + '</ol>' +
           '<p class="lbfoot">어제 1등: ' + (yr.length ? esc(yr[0][0]) + ' (' + yr[0][1] + '점)' : '없음') + '</p>' +
-          '<p class="hint">매일 게임마다 전체 1등은 다음 날 앱을 켜면 하트 ' + RANK_PRIZE + '개를 받아요. 친구들 점수는 같이 접속해 있을 때 모여요.</p></div>';
+          '<p class="hint">매일 게임마다 전체 1등은 다음 날 앱을 켜면 하트 ' + RANK_PRIZE + '개를 받아요. 친구가 꺼져 있어도 마지막으로 켰을 때 점수가 보여요.</p></div>';
         ov.querySelector('[data-x]').addEventListener('click', () => { ov.remove(); api.dragging(false); });
         ov.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => { k = b.dataset.g; draw(); }));
       };

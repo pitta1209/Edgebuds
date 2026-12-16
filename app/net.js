@@ -62,7 +62,7 @@
         will: { topic: this.presTopic, payload: '', retain: true, qos: 1 }
       });
       c.on('connect', () => {
-        c.subscribe([this.base + '/p/+', this.base + '/e', this.base + '/m/' + this.me.id + '/+'], { qos: 1 }, (err) => {
+        c.subscribe([this.base + '/p/+', this.base + '/e', this.base + '/m/' + this.me.id + '/+', this.base + '/h/+', this.base + '/c/+'], { qos: 1 }, (err) => {
           if (err) { this.on.status('bad', err.message); return; }
           this.on.status('ok');
           this.announce();
@@ -96,6 +96,8 @@
       if (!this.client || !this.client.connected || this.closed) return;
       const body = await this.seal(Object.assign({}, this.me.extra || {}, { id: this.me.id, name: this.me.name, animal: this.me.animal, status: this.me.status, ts: Date.now() }));
       this.client.publish(this.presTopic, body, { retain: true, qos: 1 });
+      // 명함: 꺼져도 남아요 (마지막 접속 시각 · 점수 · 프로필)
+      this.client.publish(this.base + '/c/' + this.me.id, body, { retain: true, qos: 1 });
     }
 
     async emit(ev) {
@@ -118,6 +120,24 @@
         this.on.presence(p);
         return;
       }
+      const cpfx = this.base + '/c/';
+      if (topic.startsWith(cpfx)) {
+        if (!s) return;
+        const id = topic.slice(cpfx.length);
+        if (id === this.me.id) return;
+        const p = await this.open(s);
+        if (p && p.id === id && typeof p.ts === 'number' && this.on.card) this.on.card(p);
+        return;
+      }
+      // 채팅 보관함: 각자 최근 채팅을 남겨 둬서, 같이 온라인이 아니어도 나중에 받아요
+      const hpfx = this.base + '/h/';
+      if (topic.startsWith(hpfx)) {
+        if (!s) return;
+        const fromId = topic.slice(hpfx.length);
+        const h = await this.open(s);
+        if (h && h.from === fromId && Array.isArray(h.items) && this.on.hist) this.on.hist(h.items, fromId, h);
+        return;
+      }
       // 부재중 쪽지함: 받으면 바로 비워요
       const mpfx = this.base + '/m/' + this.me.id + '/';
       if (topic.startsWith(mpfx)) {
@@ -131,6 +151,13 @@
       const ev = await this.open(s);
       if (!ev || ev.from === this.me.id) return;
       this.on.event(ev);
+    }
+
+    async saveHist(items, extra) {
+      if (!this.client || !this.client.connected) return false;
+      const body = await this.seal(Object.assign({}, extra || {}, { from: this.me.id, ts: Date.now(), items }));
+      this.client.publish(this.base + '/h/' + this.me.id, body, { retain: true, qos: 1 });
+      return true;
     }
 
     async sendMail(toId, obj) {

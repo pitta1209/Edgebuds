@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('eb', {
   setQuiet: (v) => ipcRenderer.send('quiet-state', !!v),
   applyUpdate: () => ipcRenderer.send('apply-update'),
   checkUpdate: () => ipcRenderer.send('check-update'),
+  setUnread: (n) => ipcRenderer.send('unread', Math.max(0, Math.min(999, n | 0))),
   appOk: () => ipcRenderer.send('app-ok'),
   version: () => ipcRenderer.invoke('app-version'),
   on: (ch, fn) => {

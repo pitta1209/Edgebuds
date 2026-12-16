@@ -234,12 +234,12 @@
       const ov = document.createElement('div'); ov.className = 'profile';
       const T = TIERC(), bt = +st.best >= 0 ? T[Math.min(5, +st.best)] : null;
       ov.innerHTML = '<div class="pcard' + (bt ? ' t' + st.best : '') + '"><button type="button" class="icon-btn px" aria-label="닫기">✕</button>' +
-        '<div class="ptop"><span class="av">' + api.avatar(an) + '</span><div><b>' + esc(nm) + '</b><span class="sub">' + esc(String(st.stg || '')) + (isMe ? ' · 나' : '') + (!isMe && api.bondLv ? ' · 우정 Lv.' + api.bondLv(rec.id) : '') + '</span></div></div>' +
+        '<div class="ptop"><span class="av">' + api.avatar(an) + '</span><div><b>' + esc(nm) + '</b>' + (api.presenceText ? '<span class="pstat">' + api.presenceText(isMe ? me.id : rec.id) + '</span>' : '') + '<span class="sub">' + esc(String(st.stg || '')) + (isMe ? ' · 나' : '') + (!isMe && api.bondLv ? ' · 우정 Lv.' + api.bondLv(rec.id) : '') + '</span></div></div>' +
         '<div class="pgrid"><div><em>하트</em><b>' + (st.hrt != null ? Number(st.hrt).toLocaleString() : '?') + '</b></div><div><em>최고 등급</em><b' + (bt ? ' class="tc t' + st.best + '"' : '') + '>' + (bt ? bt[0] : '없음') + '</b></div>' +
         '<div><em>물고기 도감</em><b>' + (st.dex != null ? st.dex + '/' + S().FISH.length : '?') + '</b></div><div><em>모은 꾸미기</em><b>' + (st.items != null ? st.items + '개' : '?') + '</b></div>' +
         '<div><em>연속 출석</em><b>' + (st.att != null ? st.att + '일' : '?') + '</b></div><div><em>물고기 가방</em><b>' + (st.fish != null ? st.fish + '마리' : '?') + '</b></div></div>' +
         (api.aqua ? '<div class="paq"><em>' + (isMe ? '내' : esc(nm) + '님의') + ' 어항</em>' + api.aqua.mini(isMe ? api.aqua.tankList() : rec.extra && rec.extra.aq) + '</div>' : '') +
-        (isMe ? '<button type="button" class="btn wide" id="brag">친구들한테 자랑하기</button>' : '<button type="button" class="btn wide" id="pwater">텃밭에 물 주기 💧</button>') + '</div>';
+        (isMe ? '<button type="button" class="btn wide" id="brag">친구들한테 자랑하기</button>' : (rec.offline ? '<button type="button" class="btn wide" disabled>친구가 켜면 물을 줄 수 있어요</button>' : '<button type="button" class="btn wide" id="pwater">텃밭에 물 주기 💧</button>')) + '</div>';
       document.body.appendChild(ov); api.dragging(true);
       if (api.aqua) api.aqua.animateIn(ov);
       const close = () => { ov.remove(); api.dragging(false); };
@@ -322,8 +322,8 @@
     // 친구 탭의 프로필 줄
     function renderProfiles() {
       const box = $('profileBox'); if (!box) return;
-      box.innerHTML = '<button type="button" class="chip me" data-pf="me">내 프로필</button>' + Array.from(peers.values()).map((p) => '<button type="button" class="chip" data-pf="' + esc(p.id) + '"><span class="av">' + api.avatar(p.animal) + '</span>' + esc(p.name) + '</button>').join('');
-      box.querySelectorAll('[data-pf]').forEach((b) => b.addEventListener('click', () => showProfile(b.dataset.pf === 'me' ? null : peers.get(b.dataset.pf))));
+      box.innerHTML = '<button type="button" class="chip me" data-pf="me">내 프로필</button>' + Array.from(peers.values()).concat(api.offlineRecs ? api.offlineRecs() : []).map((p) => '<button type="button" class="chip' + (p.offline ? ' off' : '') + '" data-pf="' + esc(p.id) + '"><span class="av">' + api.avatar(p.animal) + '</span>' + esc(p.name) + '</button>').join('');
+      box.querySelectorAll('[data-pf]').forEach((b) => b.addEventListener('click', () => showProfile(b.dataset.pf === 'me' ? null : peers.get(b.dataset.pf) || (api.cardRec && api.cardRec(b.dataset.pf)))));
     }
 
     // =============== 물고기 자랑 ===============
