@@ -1,7 +1,7 @@
 {
-  "version": "1.20.0",
+  "version": "1.20.1",
   "shell": 1,
-  "date": "2026-12-16T07:21:39.468Z",
+  "date": "2026-12-16T07:28:58.581Z",
   "files": {
     "achieve.js": "af6f13b8119434c3568c86e7f1378cd8fb6546e21d4fa0c07a6c4ea5cbe1b6b3",
     "amb-dragon.ogg": "dfcb080364d312dc1a197b39d829c630da794c390bb55065b17cf002e82520bb",
@@ -73,7 +73,7 @@
     "tiers.js": "7f789216ea0efaed98da12ad773d0365fc69d0d1671d38825770e01bbb26d615",
     "together.js": "d9aaca0c01fc4e91e53e0dc9631cf6a1833ab5a12b86782036e62534312545f9",
     "travel.js": "93528eb708f1a91b977f94a6885478e80eaa5965de159ded8dd6e7adbf057030",
-    "ui13.js": "7b4dbab1646fa987f56a83683589763a2c062f9959a091371a8b7137a7a8e89d",
+    "ui13.js": "b58391b4f6eb4fef47f5f9693324cf6ff82892342b2d764471827bd2c3dc1118",
     "ui16.js": "53826c5faf199eb1cdd8a798b9bb928256beddcc04afaed42fca9325459d35a5",
     "vendor/mqtt.min.js": "75edc7f9be6a86d5ed6e6dcb76037df682b289fa5db2cd2d927a61608f95b546",
     "walker.js": "a241a2a62b655e883cdc9c369be233cdefa944e429a20c15640599b19c2ed69f",
