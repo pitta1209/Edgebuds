@@ -402,13 +402,25 @@
     prince: SK('동화 왕자 순무', 0, { h: '#7ab0ff', H: '#5a8ae0', s: '#a8ccff', p: '#ffd23f', z: '#ffd23f', r: '#ffd23f' }, 'top', ['.Y.Y.Y.', 'YYYYYYY', 'YEYBYEY'], true)
   });
   const SKIN_PAL = { D: '#8b5a2b', N: '#22346a', L: '#4f9a55', G: '#8fd18f', Y: '#ffd23f', W: '#5a3fa0', Q: '#3a2a80', T: '#ffffff', E: '#e5484d', K: '#2b2622', S: '#c9d2dc', C: '#3ff0ff', M: '#ff3fa4', O: '#f6a04a', B: '#3b82f6' };
+  // 펫 성장: Lv3 작은 왕관, Lv5 왕관 + 반짝 날개
+  function petEvolve(rows, lv) {
+    const w = rows[0].length;
+    let r = rows.slice();
+    if (lv >= 5) r = r.map((l, y) => (y >= 1 && y <= 2 ? 'ㅇ' + l + 'ㅇ' : y === 3 ? '.' + l + '.' : '.' + l + '.'));
+    const W = r[0].length, c = Math.floor(W / 2);
+    const crown = ('.'.repeat(Math.max(0, c - 1)) + (lv >= 5 ? '6ㅎ6' : '6.6')).padEnd(W, '.').slice(0, W);
+    const band = ('.'.repeat(Math.max(0, c - 1)) + '666').padEnd(W, '.').slice(0, W);
+    return [crown, band].concat(r);
+  }
   function frames(k, px, acc, skin) {
     if (!(k === 'sunmu' || k === 'sunmu_baby') || !SKINS[skin]) skin = '';
     if (!A[k] && k !== 'sunmu' && k !== 'sunmu_baby') k = 'deer';
     // 'crown!blue' 처럼 ! 뒤는 염색 색이에요
-    const list0 = String(acc || '').split(',').map((a) => a.split('!')).filter(([a]) => ACC[a]);
+    // 'chick^3' 처럼 ^ 뒤는 펫 레벨이에요
+    const lvs = {};
+    const list0 = String(acc || '').split(',').map((a) => { const [b, d] = a.split('!'); const [n, lv] = String(b).split('^'); if (lv) lvs[n] = Math.max(1, Math.min(5, lv | 0)); return d ? [n, d] : [n]; }).filter(([a]) => ACC[a]);
     const list = list0.map(([a]) => a), dyes = Object.fromEntries(list0.filter(([, d]) => d).map(([a, d]) => [a, d]));
-    const key = k + '@' + px + '@' + list0.map((x) => x.join('!')).join(',') + '@' + skin;
+    const key = k + '@' + px + '@' + list0.map((x) => x.join('!') + (lvs[x[0]] ? '^' + lvs[x[0]] : '')).join(',') + '@' + skin;
     if (cache[key]) return cache[key];
     const isS = k === 'sunmu', isB = k === 'sunmu_baby';
     const fawnB = (isS || isB) && skin && SKINS[skin].body === 'fawn';
@@ -454,7 +466,12 @@
       });
     };
     const dyePal = {};
-    const artOf = (a) => { const A0 = ACC[a]; if (!A0 || !A0.rows) return null; if (!dyes[a]) return A0; const d = dyeArt(A0.rows, dyes[a]); Object.assign(dyePal, d.pal); return Object.assign({}, A0, { rows: d.rows }); };
+    const artOf = (a) => {
+      let A0 = ACC[a]; if (!A0 || !A0.rows) return null;
+      if (dyes[a]) { const d = dyeArt(A0.rows, dyes[a]); Object.assign(dyePal, d.pal); A0 = Object.assign({}, A0, { rows: d.rows }); }
+      if (A0.at === 'pet' && lvs[a] >= 3) A0 = Object.assign({}, A0, { rows: petEvolve(A0.rows, lvs[a]) });
+      return A0;
+    };
     const decorate = (b, mode, p) => {
       let rows = b.rows.slice();
       let W = rows[0].length, cx = W / 2;
@@ -808,7 +825,9 @@
     mushhat: ['버섯 모자', 'head', 1, 170, ['..1111..', '.121121.', '11111111', '...88...']],
     witchhat: ['마녀 모자', 'head', 2, 550, ['....ㄱ..', '...ㄱㄱ..', '..ㄱㄱㄱ..', '.ㄱ6ㄱㄱㄱ.', 'ㄱㄱㄱㄱㄱㄱㄱㄱ']],
     balloon: ['풍선', 'hand', 0, 50, ['.11.', '1121', '1111', '.11.', '..3.', '..3.', '..3.']],
-    torch: ['횃불', 'hand', 3, 1300, ['.1.', '1ㄷ1', '.6.', '.7.', '.7.', '.7.']]
+    torch: ['횃불', 'hand', 3, 1300, ['.1.', '1ㄷ1', '.6.', '.7.', '.7.', '.7.']],
+    rod: ['낚싯대', 'hand', 1, 250, ['.....7.', '....7.9', '...7..9', '..7...1', '.7....9', '7.....3']],
+    goldrod: ['황금 낚싯대', 'hand', 4, 4000, ['......6', '.....6ㅎ', '....6.ㅎ', '...6..1', '..6...ㅎ', '.6....3', '6......']]
   };
   // 날개: 왼쪽 반쪽 모양을 색칠해서 좌우로 펼쳐요 (F 깃, M 막, S 그늘)
   const WSH = {
@@ -872,6 +891,7 @@
     kingdom: [4, 3000], fairy: [4, 3500], winter: [4, 4000], worldtree: [5, 8000], dragon: [5, 10000], village: [5, 15000] };
   Object.entries(BP).forEach(([k, [t, p]]) => { if (BACKDROPS[k]) { BACKDROPS[k][1] = p; BACKDROPS[k][2] = t; BACKDROPS[k][0] = BACKDROPS[k][0].replace(/ \((전설|신화)\)$/, ''); } });
   if (BACKDROPS.xmas) BACKDROPS.xmas[3] = '12월 한정';
+  BACKDROPS.skywhale = ['하늘 고래의 구름바다', 4000, 4];
   // 가구: 기본·테마는 1.5배, 세트 가구는 등급 가격대로
   const FT = { castle: [4, 2000], fountain: [3, 1500], throne: [3, 1200], starlamp: [3, 900], dragonst: [3, 1800],
     sapling: [5, 5000], spring: [5, 4000], crystal: [5, 3500], fairylamp: [5, 2500], glowshroom: [5, 2500],

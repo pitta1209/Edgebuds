@@ -1712,3 +1712,57 @@ input[type=checkbox]:active{scale:.85}
 .pstat{display:block;font-size:12px;font-weight:600;margin:2px 0}
 .flist li.off .av{filter:grayscale(.6);opacity:.75}
 .chip.off{opacity:.7}
+/* 1.20 엽서 날씨 */
+.bpost{position:relative}
+.pv{position:absolute;inset:0;pointer-events:none;border-radius:inherit}
+.pv-dusk{background:linear-gradient(180deg,rgba(255,90,60,.75),rgba(255,160,70,.55) 55%,rgba(150,50,120,.5));mix-blend-mode:overlay}
+.pv-night{background:radial-gradient(1px 1px at 12% 18%,#fff 98%,transparent),radial-gradient(1px 1px at 38% 10%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 66% 22%,#fff 98%,transparent),radial-gradient(1px 1px at 84% 8%,#fff 98%,transparent),radial-gradient(1px 1px at 52% 30%,#fff 98%,transparent),linear-gradient(rgba(14,20,70,.62),rgba(30,30,90,.5))}
+.pv-rain{background:repeating-linear-gradient(105deg,transparent 0 6px,rgba(220,235,255,.55) 6px 7px),linear-gradient(rgba(70,90,120,.4),rgba(70,90,120,.25));animation:pvrain .5s linear infinite;background-size:auto,auto}
+@keyframes pvrain{to{background-position:-7px 14px,0 0}}
+.pv-snow{background:radial-gradient(2px 2px at 10% 20%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 30% 60%,#fff 98%,transparent),radial-gradient(2px 2px at 55% 35%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 75% 70%,#fff 98%,transparent),radial-gradient(2px 2px at 90% 15%,#fff 98%,transparent),linear-gradient(rgba(220,230,255,.35),rgba(240,245,255,.2));background-size:60px 60px,50px 50px,70px 70px,40px 40px,55px 55px,auto;animation:pvsnow 6s linear infinite}
+@keyframes pvsnow{to{background-position:20px 60px,-10px 50px,15px 70px,-8px 40px,12px 55px,0 0}}
+.pv-bloom{background:radial-gradient(3px 2px at 15% 25%,#ffb7d0 95%,transparent),radial-gradient(2px 3px at 45% 55%,#ffc8dc 95%,transparent),radial-gradient(3px 2px at 70% 20%,#ffb0cc 95%,transparent),radial-gradient(2px 2px at 85% 65%,#ffd0e0 95%,transparent),linear-gradient(rgba(255,200,220,.25),transparent);background-size:50px 45px,60px 50px,45px 55px,55px 40px,auto;animation:pvsnow 7s linear infinite}
+.pv-rainbow{background:radial-gradient(ellipse 70% 95% at 50% 105%,transparent 58%,rgba(255,80,80,.35) 60%,rgba(255,170,60,.35) 63%,rgba(255,240,80,.35) 66%,rgba(90,210,110,.35) 69%,rgba(80,150,255,.35) 72%,rgba(170,90,255,.35) 75%,transparent 77%)}
+.pv-aurora{background:linear-gradient(170deg,transparent 15%,rgba(80,255,180,.45) 30%,rgba(120,120,255,.35) 45%,transparent 60%),linear-gradient(rgba(10,20,60,.6),rgba(20,30,80,.45));animation:pvaur 6s ease-in-out infinite alternate}
+@keyframes pvaur{to{filter:hue-rotate(40deg)}}
+.pvstar{position:absolute;top:4px;right:6px;font-style:normal;font-size:14px;filter:drop-shadow(0 0 3px #fff)}
+.newpc{display:inline-block;align-self:center;background:#ff4fa3;color:#fff;font-weight:700;font-size:12px;padding:3px 10px;border-radius:999px;margin-top:-4px}
+/* 1.20 시즌 패스 · 협동 · 펫 · 백업 */
+.pbar{position:relative;height:16px;border-radius:999px;background:var(--paper2);overflow:hidden;margin:6px 0}
+.pbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ff8ab0,#ffb45a);border-radius:999px;transition:width .4s}
+.pbar span{position:relative;display:block;text-align:center;font-size:11px;font-weight:700;line-height:16px}
+.pbar.co i{background:linear-gradient(90deg,#5aa0e8,#5fd0a0)}
+.pbar.pet i{background:linear-gradient(90deg,#ffd23f,#ff9f43)}
+.ptrack{display:flex;gap:5px;overflow-x:auto;padding:7px 4px 8px;scrollbar-width:thin}
+.pstep{flex:none;width:44px;height:54px;border:1px solid var(--line2);background:var(--paper);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;cursor:pointer;position:relative}
+.pstep small{font-size:10px;color:var(--muted);font-weight:700}
+.pstep.big{border-color:#e8c25a;background:#fffaf0}
+.pstep.open{border-color:#ff8ab0;box-shadow:0 0 0 2px #ffd0e0;animation:pglow 1.6s ease-in-out infinite}
+@keyframes pglow{50%{box-shadow:0 0 0 4px #ffd0e0}}
+.pstep.got{opacity:.45}
+.pstep.got::after{content:"✓";position:absolute;right:3px;top:1px;font-size:11px;color:#2bb673;font-weight:800}
+.pstep[disabled]{cursor:default}
+.pstep .pi svg{max-width:30px!important;max-height:26px!important;width:auto!important;height:auto!important}
+.pstep .em{font-size:18px}.pstep .ph{color:#ff8ab0;font-size:14px}
+.cobars{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.cob{display:flex;align-items:center;gap:4px;font-size:12px;background:var(--paper2);border-radius:999px;padding:2px 8px 2px 2px}
+.cob .av{width:20px;height:20px;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.cob .av svg{width:18px!important;height:auto!important}
+.petrow{display:flex;gap:12px;align-items:center}
+.petpic{width:86px;height:76px;display:grid;place-items:center;background:radial-gradient(circle at 50% 70%,#fff3c4,var(--paper2) 70%);border-radius:14px;flex:none}
+.petpic svg{max-width:76px!important;max-height:66px!important;width:auto!important;height:auto!important;animation:pethop 1.2s ease-in-out infinite}
+@keyframes pethop{50%{transform:translateY(-4px)}}
+.petinfo{flex:1;min-width:0}
+.petbtns{display:flex;gap:6px;flex-wrap:wrap}
+.setgroup{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line2);border-radius:12px;background:var(--paper)}
+.setlab{font-size:13px}
+.row2{display:flex;gap:6px;flex-wrap:wrap}
+.bkwarn{display:flex;flex-direction:column;gap:6px;background:#fff1f0;border:1px solid #f3b0ad;border-radius:10px;padding:8px;font-size:12px}
+.btn.danger{background:#e5484d;color:#fff;border-color:#e5484d}
+/* 1.20 엽서: 꽉 찬 비율 + 픽셀 날씨 */
+.pimg{justify-content:center;align-items:stretch}
+.pimg svg.scene{height:100%!important;width:auto!important;flex:none;max-width:none;align-self:center}
+.pimg .pw,.bpost .pw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bpost{overflow:hidden}
+.bpost svg.scene{height:100%!important;width:auto!important}
+.pcard2 .pimg{max-width:none;width:100%;max-height:none;margin-top:0;cursor:inherit;border:0}

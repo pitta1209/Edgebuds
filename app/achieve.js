@@ -56,7 +56,9 @@
         stats.wk[k] += v;
       }
       save(); A.check(k);
+      A._ls.forEach((fn) => { try { fn(k, v); } catch (e) { /* 무시 */ } });
     },
+    _ls: [], listen(fn) { A._ls.push(fn); },
     weekId() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); },
     week() { const w = stats.wk; return w && w.id === A.weekId() ? w : { id: A.weekId(), studyMin: 0, hearts: 0, wins: 0 }; },
     setMax(k, v) { if (v > (+stats[k] || 0)) { stats[k] = v; save(); A.check(k); } },

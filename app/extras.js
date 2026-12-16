@@ -15,7 +15,7 @@
     let equipped = load('eb_acc', []); if (!Array.isArray(equipped)) equipped = [];
     let dyed = load('eb_dye', {}) || {};
     const DYE_COST = 60;
-    const accStr = () => equipped.map((k) => (dyed[k] ? k + '!' + dyed[k] : k)).join(',');
+    const accStr = () => equipped.map((k) => { const lv = root.EB_PETLV ? root.EB_PETLV(k) : 0; const b = k + (lv >= 3 ? '^' + lv : ''); return dyed[k] ? b + '!' + dyed[k] : b; }).join(',');
     let shopSlot = 'all';
     let sign = String(load('eb_sign', '') || '').slice(0, 10);
     let studyEnd = 0, studyMin = 25, focusClean = true, chalOn = false;
@@ -514,7 +514,7 @@
       toggleStudy: (min) => (studyEnd ? stopStudy(false) : startStudy(min)),
       get studying() { return !!studyEnd; }, streakInfo,
       breakFocus: (why) => { if (!studyEnd || !chalOn || !focusClean) return; focusClean = false; api.toast('완벽 집중 챌린지 실패 (' + why + ')', 2600); sysLog('공부 중에 ' + why + ' 집중 챌린지 500하트는 놓쳤어요.', true); renderStudyBtn(); },
-      renderStudyBtn, applyAcc, renderTag, attachPet, heartsBurst, renderShop,
+      renderStudyBtn, applyAcc, syncExtra, equipped: () => equipped.slice(), renderTag, attachPet, heartsBurst, renderShop,
       spendHearts: (n) => { if (hearts < n) return false; hearts -= n; store('eb_hearts', hearts); renderShop(); return true; },
       grantAcc: (k) => { if (S().ACC[k] && !owned.includes(k)) { owned.push(k); store('eb_owned', owned); renderShop(); } },
       get hearts() { return hearts; }

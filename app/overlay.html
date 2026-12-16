@@ -132,6 +132,8 @@
         <header class="ch"><b>오늘의 미션</b><span class="sub">매일 새로 나와요</span></header>
         <div id="missionBox"></div>
       </section>
+      <section class="card passcard" id="passBox"></section>
+      <section class="card" id="petBox"></section>
       <details class="card fold">
         <summary><b>시즌 이벤트</b><span class="sub">이번 달에만</span></summary>
         <div id="seasonBox" class="season"></div>
@@ -252,6 +254,7 @@
     <!-- 친구 -->
     <div class="tabp" data-tab="friends" role="tabpanel" hidden>
       <div id="weekBox"></div>
+      <section class="card cocard" id="coBox"></section>
       <section class="card">
         <header class="ch"><b>친구들</b><span class="sub">이름을 누르면 프로필</span></header>
         <div id="todayBox" class="todaybox"></div>
@@ -307,6 +310,7 @@
     <label class="switch"><input type="checkbox" id="eBreak" role="switch"><span class="track" aria-hidden="true"></span>정각 쉬는 시간 알림</label>
     <button type="button" class="btn sm" id="eNotes">새 소식 보기</button>
     <label class="switch"><input type="checkbox" id="eSeason" role="switch"><span class="track" aria-hidden="true"></span>계절 장식</label>
+    <div class="setgroup"><b class="setlab">💾 백업과 복구</b><div id="backupBox"></div></div>
     <label class="switch"><input type="checkbox" id="eChatNote" role="switch"><span class="track" aria-hidden="true"></span>새 채팅 알림 띄우기 <span class="sub">(패널이 닫혀 있을 때 화면 구석에 알려요)</span></label>
     <label class="switch"><input type="checkbox" id="eCalm" role="switch"><span class="track" aria-hidden="true"></span>배경 움직임 줄이기 <span class="sub">(컴퓨터가 느리거나 팬이 돌 때)</span></label>
     <label class="switch"><input type="checkbox" id="eDragon" role="switch" checked><span class="track" aria-hidden="true"></span>용의 성역: 정오·자정 용 방문 <span class="sub">(3분쯤 앉았다 가요)</span></label>
@@ -345,6 +349,7 @@
 <script src="scenery5.js"></script>
 <script src="scenery6.js"></script>
 <script src="scenery7.js"></script>
+<script src="scenery8.js"></script>
 <script src="extras2.js"></script>
 <script src="extras3.js"></script>
 <script src="grow.js"></script>
@@ -367,6 +372,7 @@
 <script src="throws.js"></script>
 <script src="stickers.js"></script>
 <script src="e2e.js"></script>
+<script src="pass.js"></script>
 <script src="overlay.js"></script>
 </body>
 </html>

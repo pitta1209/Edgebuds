@@ -786,7 +786,7 @@
   const cardsKey = () => 'eb_cards_' + (group ? group.code : 'none');
   let cardsT = 0;
   const saveCards = () => { clearTimeout(cardsT); cardsT = setTimeout(() => store(cardsKey(), cards), 800); };
-  const slimP = (p) => { const o = {}; ['sb', 'wk', 'pf', 'aq', 'stg'].forEach((k) => { if (p[k] != null) o[k] = p[k]; }); return o; };
+  const slimP = (p) => { const o = {}; ['sb', 'wk', 'pf', 'aq', 'stg', 'co'].forEach((k) => { if (p[k] != null) o[k] = p[k]; }); return o; };
   function cardRec(id) {
     const c = cards[id]; if (!c) return null;
     const r = recCache[id] || (recCache[id] = { id, extra: {} });
@@ -1546,7 +1546,7 @@
     placeFurni: (k) => extras2 && extras2.placeFurni(k),
     studying: () => !!(extras && extras.studying),
     profile: (r) => market && market.showProfile(r),
-    presenceText, cardRec, offlineRecs,
+    presenceText, cardRec, offlineRecs, cardsRaw: () => cards, syncAcc: () => extras && extras.syncExtra(), equippedAcc: () => (extras ? extras.equipped() : []),
     grantTrial: (k, ms) => !!(grow && grow.grantTrial(k, ms)),
     listItem: (i, n, p) => market && market.addListing(i, n, p),
     listedOf: (i) => (market ? market.listedOf(i) : 0),
@@ -1594,6 +1594,7 @@
   }
   api.marketSub = (k) => { if (!market) return; if (k === 'trade' || k === 'box') showTab('shop', k); else { if (curTab !== 'sea') showTab('sea'); market.openSub(k); } };
   api.ui13 = window.EB_UI13.init(api);
+  if (window.EB_PASS) api.pass = window.EB_PASS.init(api);
   const travel = window.EB_TRAVEL.init(api); api.trip = travel;
   const farm = window.EB_FARM.init(api); api.farm = farm; farm.overlay();
   setTimeout(() => setDnd(dnd), 300);
@@ -1628,7 +1629,7 @@
     if (real === 'deco') { const dp = document.querySelector('.tabp[data-tab=deco]'); dp.querySelectorAll(':scope > .subtabs [data-sub]').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.sub === shopSub))); dp.querySelectorAll(':scope > .subp').forEach((p) => { p.hidden = p.dataset.sub !== shopSub; }); }
     if (nowEl) { const k = name === 'shop' ? 'shop:' + shopSub : real + (real === 'market' ? name : ''); nowEl.scrollTop = scrollMem[k] || 0; }
     if (api.ui16) { api.ui16.onTab(name, prevTab, nowEl); if (subChanged && api.ui16.soft) { const o = ['char', 'room', 'col', 'trade', 'box']; requestAnimationFrame(() => api.ui16.soft(o.indexOf(shopSub) >= o.indexOf(prevKey.slice(5)) ? 1 : -1)); } }
-    (real === 'deco' ? ['deco', 'room'] : [real]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); api.together.onTab(n); api.xmas.onTab(n); api.ui13.onTab(n); api.casino.onTab(n); });
+    (real === 'deco' ? ['deco', 'room'] : [real]).forEach((n) => { extras2.onTab(n); extras3.onTab(n); grow.onTab(n); daily.onTab(n); deco.onTab(n); market.onTab(n); travel.onTab(n); api.together.onTab(n); api.xmas.onTab(n); api.ui13.onTab(n); if (api.pass) api.pass.onTab(n); api.casino.onTab(n); });
     if (real === 'deco') extras.renderShop();
     if (real === 'todo') renderFocus();
     if (real !== 'chat') chatFresh = true;
