@@ -512,7 +512,7 @@
     return {
       onEvent, onPresence, onMyDrop, friendClick, openEmoteMenu, bindSettings, saveSettings, addHearts, showIcon,
       toggleStudy: (min) => (studyEnd ? stopStudy(false) : startStudy(min)),
-      get studying() { return !!studyEnd; }, streakInfo,
+      get studying() { return !!studyEnd; }, streakInfo, chalCount,
       breakFocus: (why) => { if (!studyEnd || !chalOn || !focusClean) return; focusClean = false; api.toast('완벽 집중 챌린지 실패 (' + why + ')', 2600); sysLog('공부 중에 ' + why + ' 집중 챌린지 500하트는 놓쳤어요.', true); renderStudyBtn(); },
       renderStudyBtn, applyAcc, syncExtra, equipped: () => equipped.slice(), renderTag, attachPet, heartsBurst, renderShop,
       spendHearts: (n) => { if (hearts < n) return false; hearts -= n; store('eb_hearts', hearts); renderShop(); return true; },

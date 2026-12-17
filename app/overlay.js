@@ -336,7 +336,7 @@
     const x1 = sw ? sw.x : b.left + b.width / 2, y1 = sw ? sw.y : b.top + b.height * 0.4;
     const it = document.createElement('div');
     it.className = 'item';
-    it.innerHTML = sprite(ITEMS[item].rows, ITEM_PAL, PX - 1);
+    it.innerHTML = sprite(ITEMS[item].rows, ITEM_PAL, PX + 1.5);
     document.body.appendChild(it);
     const hw = it.offsetWidth / 2, hh = it.offsetHeight / 2;
     const peak = Math.min(y0, y1) - Math.max(90, Math.abs(x1 - x0) * 0.45), T = 650;
@@ -416,7 +416,7 @@
     // 사진은 용량이 커서 최근 6장만 저장해요
     const imgs = hist.filter((h) => h.img); const keep = new Set(imgs.slice(-6));
     store(histKey(), hist.map((h) => (h.img && !keep.has(h) ? Object.assign({}, h, { img: undefined, text: '(지난 사진)' }) : h)));
-    renderLog();
+    renderLog(m.from === me.id && !m.sys ? 'bottom' : 'auto');
     return true;
   }
   const validImg = (s) => typeof s === 'string' && s.length < 450000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
@@ -459,7 +459,7 @@
     // 같은 친구의 들어왔어요/나갔어요는 하나만 남겨요
     if (jl) { for (let i = hist.length - 1; i >= Math.max(0, hist.length - 60); i--) if (hist[i].jl === jl) { hist.splice(i, 1); break; } }
     if (keep) pushHist(m);
-    else { hist.push(m); if (hist.length > 300) hist.splice(0, hist.length - 300); renderLog(); }
+    else { hist.push(m); if (hist.length > 300) hist.splice(0, hist.length - 300); renderLog('auto'); }
   }
   const avCache = {};
   const avatar = (k) => { k = ANIMALS[k] ? k : 'deer'; return avCache[k] || (avCache[k] = window.EB_SPRITES.frames(k, 1.5).idle); };
@@ -474,6 +474,16 @@
     if (diff === 0) return '오늘'; if (diff === 1) return '어제';
     return (d.getFullYear() !== t.getFullYear() ? d.getFullYear() + '년 ' : '') + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DAYN[d.getDay()] + ')';
   }
+  let jumpN = 0;
+  function showJump(add) {
+    let b = document.getElementById('jumpNew');
+    if (!add) { jumpN = 0; if (b) b.hidden = true; return; }
+    jumpN++;
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'jumpNew'; b.className = 'jumpnew'; logEl.parentElement.appendChild(b);
+      b.addEventListener('click', () => { logEl.scrollTo({ top: logEl.scrollHeight, behavior: 'smooth' }); showJump(false); }); }
+    b.textContent = '새 메시지 ' + jumpN + '개 ↓'; b.hidden = false;
+  }
+  logEl.addEventListener('scroll', () => { if (jumpN && logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 40) showJump(false); }, { passive: true });
   function renderLog(keepScroll) {
     if (!panelOpen) { logDirty = true; return; }
     logDirty = false;
@@ -507,8 +517,11 @@
       const cont = prev && prev.from === m.from && m.ts - prev.ts < 180000 && !m.rt && !prev.to === !m.to; prev = m;
       out += '<li class="' + (m.from === me.id ? 'mine' : '') + (cont ? ' cont' : '') + (m.to ? ' whisper' : '') + (m.st ? ' stkmsg' : '') + '" data-mid="' + esc(m.mid || '') + '"><span class="av">' + avatar(m.animal) + '</span><span class="meta"><b>' + esc(m.name) + '</b><time>' + hhmm(m.ts) + '</time>' + wt + acts + '</span><span class="txt">' + q + body + '</span>' + (rx ? '<span class="rxs">' + rx + '</span>' : '') + rd + '</li>';
     });
-    const st = logEl.scrollTop;
+    const st = logEl.scrollTop, had = logEl.childElementCount > 1;
     logEl.innerHTML = out;
+    // 1.23.3: 위로 올려서 읽는 중이면 새 메시지가 와도 그 자리 그대로 + '새 메시지 ↓' 버튼
+    if (keepScroll === 'auto' && !atBottom && had) { logEl.scrollTop = st; showJump(true); return; }
+    if (keepScroll === 'bottom') { logEl.scrollTop = logEl.scrollHeight; showJump(false); return; }
     if (keepScroll === true && !atBottom) logEl.scrollTop = st;
     else { const ns = logEl.querySelector('.newsep'); if (ns && keepScroll !== true && !atBottom) ns.scrollIntoView({ block: 'center' }); else logEl.scrollTop = logEl.scrollHeight; }
   }
@@ -1531,6 +1544,12 @@
     studyMenu.hidden = on; $('studyBtn').hidden = !on;
     const st = extras.streakInfo();
     $('studyStreak').textContent = on ? '공부 중이에요. 친구들 화면에도 보여요' : st.combo ? '오늘 ' + st.combo + '번 했어요 · 이어서 하면 보너스' : (st.days ? st.days + '일 연속 중' : '끝까지 하면 하트를 받아요');
+    // 1.24: 집중 챌린지(하루 2번) 오늘 받은 만큼 표시 — 다 받으면 '오늘치 완료'
+    const cc = extras.chalCount ? extras.chalCount() : 0;
+    [['120', 0], ['180', 1]].forEach(([m, k]) => { const tg = studyMenu.querySelector('[data-m="' + m + '"] .tagc'); if (!tg) return; const done = cc > k; tg.textContent = done ? '✅ 오늘 완료' : '♥500'; tg.classList.toggle('done', done); });
+    let cd = $('chalDone'); if (!cd) { cd = document.createElement('p'); cd.id = 'chalDone'; cd.className = 'chaldone'; studyMenu.after(cd); }
+    cd.hidden = on; cd.textContent = cc >= 2 ? '✅ 오늘치 집중 챌린지 보상(500하트 × 2)을 다 받았어요! 내일 다시 열려요' : cc === 1 ? '집중 챌린지 오늘 1/2 · 다음은 3시간 공부면 500하트' : '집중 챌린지 오늘 0/2 · 2시간 공부부터 500하트';
+    cd.classList.toggle('all', cc >= 2);
   }
   $('studyBtn').addEventListener('click', () => { if (extras && extras.studying) extras.toggleStudy(); renderFocus(); });
   studyMenu.addEventListener('click', (e) => {
@@ -1583,7 +1602,7 @@
   renderItems();
   renderDock();
   const api = {
-    me, peers, $, load, store, esc, sysLog, bubble, avatar, animateThrow,
+    me, peers, $, load, store, esc, sysLog, bubble, avatar, animateThrow, isLocked,
     pals: () => [me].concat(Array.from(peers.values())),
     emit: (ev) => { if (room && connected) { room.emit(ev); if (grow) grow.onEmit(ev); if (extras && (ev.t === 'doodle' || ev.t === 'fishbrag')) extras.breakFocus(ev.t === 'doodle' ? '그림 쪽지를 보내서' : '물고기를 자랑해서'); } },
     bond: (id, n) => grow && grow.bond(id, n),

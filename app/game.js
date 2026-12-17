@@ -47,17 +47,23 @@
       clearTimeout(g.rt);
       g.rt = setTimeout(() => this.hostPoint(r, null, ''), ROUND_MS);
     }
-    hostClaim(r, by, name) {
+    // 1.23.3: 먼저 도착한 사람이 아니라 '반응 속도'가 빠른 사람이 이겨요 (호스트는 네트워크 지연이 없어서 유리했어요)
+    // 각자 자기 화면에 별이 뜬 순간부터 누른 순간까지를 재서 보내고, 호스트는 첫 신호 뒤 0.5초 동안 모아서 가장 빠른 사람을 골라요
+    hostClaim(r, by, name, rt) {
       const g = this.g;
-      if (!this.isHost() || g.open !== r) return;
-      this.hostPoint(r, by, name);
+      if (!this.isHost() || !g || g.open !== r) return;
+      rt = +rt; if (!(rt >= 60 && rt < ROUND_MS + 500)) return;   // 사람이 낼 수 없는 값은 무시
+      g.claims = g.claims && g.claims.r === r ? g.claims : { r, list: [] };
+      if (g.claims.list.some((c) => c.by === by)) return;
+      g.claims.list.push({ by, name, rt });
+      if (!g.claimT) g.claimT = setTimeout(() => { g.claimT = 0; if (!this.g || g.open !== r) return; const best = g.claims.list.slice().sort((a, b) => a.rt - b.rt)[0]; this.hostPoint(r, best.by, best.name, best.rt); }, 500);
     }
-    hostPoint(r, by, name) {
+    hostPoint(r, by, name, rt) {
       const g = this.g;
       if (!g || g.open !== r) return;
       g.open = 0;
-      clearTimeout(g.rt);
-      const ev = { t: 'game', a: 'point', gid: g.gid, r, by, name };
+      clearTimeout(g.rt); clearTimeout(g.claimT); g.claimT = 0;
+      const ev = { t: 'game', a: 'point', gid: g.gid, r, by, name, ms: rt ? Math.round(rt) : undefined };
       this.o.send(ev);
       this.onEvent(Object.assign({ from: g.host }, ev));
       if (r >= g.rounds) {
@@ -75,10 +81,10 @@
       const g = this.g;
       if (!g || !g.cur || g.tapped === g.cur) return;
       g.tapped = g.cur;
-      const me = this.o.me();
+      const me = this.o.me(), rt = Math.round(performance.now() - (g.shownAt || performance.now()));
       this.star.classList.add('tapped');
-      if (this.isHost()) this.hostClaim(g.cur, me.id, me.name);
-      else this.o.send({ t: 'game', a: 'claim', gid: g.gid, r: g.cur, name: me.name });
+      if (this.isHost()) this.hostClaim(g.cur, me.id, me.name, rt);
+      else this.o.send({ t: 'game', a: 'claim', gid: g.gid, r: g.cur, name: me.name, rt });
     }
 
     onEvent(ev) {
@@ -101,7 +107,7 @@
           this.renderBoard();
           break;
         case 'claim':
-          if (g && g.gid === ev.gid) this.hostClaim(ev.r, ev.from, ev.name);
+          if (g && g.gid === ev.gid) this.hostClaim(ev.r, ev.from, ev.name, ev.rt);
           break;
         case 'point':
           if (!g || g.gid !== ev.gid) return;
@@ -111,7 +117,7 @@
             g.scores[ev.by] = (g.scores[ev.by] || 0) + 1;
             if (ev.name) g.names[ev.by] = ev.name;
             const isMe = ev.by === this.o.me().id;
-            this.toast(isMe ? '잡았다! +1' : (this.nameOf(ev.by) + ' +1'));
+            this.toast((isMe ? '잡았다! +1' : (this.nameOf(ev.by) + ' +1')) + (ev.ms ? ' · ' + (ev.ms / 1000).toFixed(2) + '초' : ''));
             this.o.onPoint && this.o.onPoint(ev.by);
           } else this.toast('아무도 못 잡았어요');
           this.renderBoard();
@@ -141,6 +147,7 @@
       const s = this.star;
       s.hidden = false;
       s.classList.remove('tapped');
+      if (this.g) this.g.shownAt = performance.now();
       const W = this.o.host.clientWidth || window.innerWidth, H = this.o.host.clientHeight || window.innerHeight;
       const x = fx * W, y0 = fy * H, fall = Math.min(H - y0 - 90, 180);
       s.style.left = (x - 30) + 'px';

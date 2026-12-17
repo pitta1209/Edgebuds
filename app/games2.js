@@ -73,7 +73,7 @@
       if (g) {
         clearTimeout(g.timer); clearTimeout(g.mtT); clearInterval(g.callT);
         if (g.bushEl) g.bushEl.remove();
-        if (g.g === 'hide') Object.keys(g.spots || {}).forEach((id) => { const r = recOf(id); if (r && r.walker && id !== me.id) r.walker.still = false; });
+        if (g.g === 'hide') (g.order || []).forEach((id) => { const r = recOf(id); if (r && r.el) r.el.classList.remove('hiding'); if (r && r.walker && id !== me.id) r.walker.still = false; });
         everyone().forEach((id) => { const r = recOf(id); if (r && r.el) { r.el.classList.remove('teamA', 'teamB', 'ko', 'hiding'); if (r.walker && (r.walker.act === 'sad' || r.walker.act === 'nap')) r.walker.start('idle', 1); } });
       }
       api.setStill(false);
@@ -99,15 +99,8 @@
         base.dur = 60;
       }
       if (kind === 'dodge') base.dur = 40;
-      if (kind === 'hide') {
-        base.dur = 45;
-        base.seeker = ids[Math.floor(Math.random() * ids.length)];
-        const hiders = ids.filter((id) => id !== base.seeker);
-        const nb = Math.min(9, hiders.length + 4);
-        base.bushes = []; for (let i = 0; i < nb; i++) base.bushes.push(+(0.06 + (0.88 * (i + 0.2 + Math.random() * 0.6)) / nb).toFixed(3));
-        const order = base.bushes.map((_, i) => i).sort(() => Math.random() - 0.5);
-        base.spots = {}; hiders.forEach((id, i) => { base.spots[id] = order[i]; });
-      }
+      if (kind === 'hide') { base.order = ids.slice().sort(() => Math.random() - 0.5); base.rounds = Math.min(3, ids.length); }
+      if (kind === 'updown' || kind === 'base') base.order = ids.slice().sort(() => Math.random() - 0.5);
       if (kind === 'race') base.dur = 30;
       if (kind === 'math') base.lv = Math.max(1, Math.min(6, +root.EB_MATHLV || 1));
       if (kind === 'type') { const pool = TYPE_LINES.slice().sort(() => Math.random() - 0.5); base.lines = pool.slice(0, 3); base.line = pool[0]; }
@@ -135,7 +128,7 @@
         if (ev.g === 'base') startBase(ev);
         if (ev.g === 'bingo') startBingo(ev);
         if (ev.g === 'liar') startLiar(ev);
-        if (ev.g === 'react') startReact(); if (ev.g === 'updown') startUpdown(); if (ev.g === 'type') startType(ev); if (ev.g === 'nunchi') startNunchi(); if (ev.g === 'bomb') startBomb(ev); if (ev.g === 'math') startMath(ev); if (ev.g === 'dice') startDice();
+        if (ev.g === 'react') startReact(); if (ev.g === 'updown') startUpdown(ev); if (ev.g === 'type') startType(ev); if (ev.g === 'nunchi') startNunchi(); if (ev.g === 'bomb') startBomb(ev); if (ev.g === 'math') startMath(ev); if (ev.g === 'dice') startDice();
         api.played(g.ids, g.g);
         return true;
       }
@@ -354,76 +347,99 @@
       }
     }
 
-    // =============== 숨바꼭질 ===============
+    // =============== 숨바꼭질 (1.23.3 새 방식) ===============
+    // 라운드마다 술래가 바뀌어요. ① 숨기(8초): 술래 빼고 모두 숨을 곳 6군데 중 하나를 몰래 골라요
+    // ② 찾기(20초): 술래가 기회 N번 안에 열어봐요. 찾을 때마다 술래 +1, 끝까지 안 들킨 사람 +1. 점수 많은 사람이 우승!
+    const SPOTS = [['🌳', '나무 뒤'], ['📦', '상자 속'], ['🪨', '바위 뒤'], ['🌿', '덤불 속'], ['🛢', '통 속'], ['🏠', '작은 집']];
+    const HIDE_SEC = 8, SEEK_SEC = 20;
     function startHide(ev) {
-      g.seeker = ev.seeker; g.spots = ev.spots || {}; g.bushes = Array.isArray(ev.bushes) ? ev.bushes : []; g.found = {}; g.peeked = {};
+      g.order = Array.isArray(ev.order) && ev.order.length ? ev.order : g.ids.slice();
+      g.rounds = Math.max(1, Math.min(3, +ev.rounds || g.order.length)); g.r = -1; g.sc = {}; g.order.forEach((id) => { g.sc[id] = 0; });
+      g.phase = 'wait'; g.picks = {}; g.opened = {}; g.found = {}; g.myPick = null;
       open('숨바꼭질');
-      const amSeeker = g.seeker === me.id;
-      api.toast(amSeeker ? '내가 술래! 덤불을 눌러서 친구들을 찾아요' : nameOf(g.seeker) + '이(가) 술래예요. 덤불 속에 숨었어요!', 3500);
-      Object.keys(g.spots).forEach((id) => { const r = recOf(id); if (r && r.el) { r.el.classList.add('hiding'); if (r.walker) r.walker.still = true; } });
-      if (g.spots[me.id] !== undefined) api.setStill(true);
-      const box = document.createElement('div'); box.className = 'bushes'; g.bushEl = box;
-      g.bushes.forEach((fx, i) => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'bush'; b.dataset.i = i;
-        b.setAttribute('aria-label', '덤불 ' + (i + 1));
-        b.innerHTML = S().sprite(S().BUSH, S().ACC_PAL, 4);
-        b.style.left = (fx * 100) + '%';
-        if (g.spots[me.id] === i) b.classList.add('mine');
-        b.addEventListener('click', () => {
-          if (!g || g.g !== 'hide' || g.over) return;
-          if (g.seeker !== me.id) { api.toast('술래만 덤불을 열 수 있어요', 1200); return; }
-          if (g.peeked[i]) return;
-          send({ a: 'peek', b: i });
-        });
-        box.appendChild(b);
-      });
-      document.body.appendChild(box);
       renderHide();
-      tick = setInterval(() => {
-        if (!g || g.g !== 'hide' || g.over) return;
-        timerText();
-        // 덤불이 가끔 바스락 (진짜든 가짜든)
-        const bs = box.querySelectorAll('.bush:not(.open)'); if (bs.length && Math.random() < 0.5) { const b = bs[Math.floor(Math.random() * bs.length)]; b.classList.remove('rustle'); void b.offsetWidth; b.classList.add('rustle'); }
-      }, 700);
-      if (isHost()) g.timer = setTimeout(() => { if (g && g.g === 'hide' && !g.over) send({ a: 'end', win: Object.keys(g.spots).filter((id) => !g.found[id]) }); }, g.dur * 1000);
+      tick = setInterval(() => { if (!g || g.g !== 'hide' || g.over) return; if (g.until) countdown(g.until, g.phase === 'hide' ? '숨는 중' : g.phase === 'seek' ? '찾는 중' : '');
+        if (isHost() && g.until && Date.now() > g.until && !g.adv) { g.adv = true; if (g.phase === 'hide') hideSeek(); else if (g.phase === 'seek') hideReveal(); } }, 250);
+      if (isHost()) setTimeout(() => hideRound(0), 1200);
     }
-    function renderHide() {
-      const hiders = Object.keys(g.spots);
-      $b.innerHTML = '<p class="g2note">술래: <b>' + esc(nameOf(g.seeker)) + '</b> · 찾은 친구 ' + Object.keys(g.found).length + ' / ' + hiders.length + '</p><ol class="g-list">' +
-        hiders.map((id) => '<li class="' + (id === me.id ? 'mine' : '') + (g.found[id] ? ' out' : '') + '"><span class="av">' + api.avatar(animalOf(id)) + '</span><span class="nm2">' + esc(nameOf(id)) + '</span><b>' + (g.found[id] ? '찾음' : '숨는 중') + '</b></li>').join('') + '</ol>';
+    const seekerOf = (r) => g.order[r % g.order.length];
+    function hideRound(r) { send({ a: 'round', r, seeker: seekerOf(r), until: Date.now() + HIDE_SEC * 1000 }); }
+    function hideSeek() {   // 호스트: 안 고른 사람은 아무 데나 숨겨요
+      const hid = g.order.filter((id) => id !== g.seeker);
+      hid.forEach((id) => { if (g.picks[id] == null) g.picks[id] = Math.floor(Math.random() * SPOTS.length); });
+      send({ a: 'seek', tries: Math.min(SPOTS.length - 1, hid.length + 1), until: Date.now() + SEEK_SEC * 1000 });
+    }
+    function hideReveal() { send({ a: 'reveal', spots: g.picks }); }
+    function hiderWalkers(hide) {
+      g.order.forEach((id) => { if (id === g.seeker) return; const r = recOf(id); if (!r || !r.el) return; r.el.classList.toggle('hiding', hide && !g.found[id]); if (r.walker && id !== me.id) r.walker.still = hide && !g.found[id]; });
+      if (hide && g.seeker !== me.id && !g.found[me.id]) api.setStill(true); else api.setStill(false);
+    }
+    function renderHide(note) {
+      const amS = g.seeker === me.id, ph = g.phase;
+      const head = ph === 'wait' ? '곧 시작해요…' : ph === 'hide' ? (amS ? '🙈 <b>내가 술래!</b> 친구들이 숨는 동안 눈 감고 기다려요' : '🤫 술래는 <b>' + esc(nameOf(g.seeker)) + '</b> · 숨을 곳을 몰래 골라요!')
+        : ph === 'seek' ? (amS ? '👀 <b>찾아라!</b> 기회 ' + g.tries + '번 남음 · 의심 가는 곳을 눌러요' : '👀 술래 <b>' + esc(nameOf(g.seeker)) + '</b> 찾는 중… (기회 ' + g.tries + '번 남음)' + (g.myPick != null ? ' · 나는 ' + SPOTS[g.myPick][0] + ' ' + SPOTS[g.myPick][1] : ''))
+        : ph === 'done' ? '라운드 끝!' : '';
+      const canClick = (ph === 'hide' && !amS && g.myPick == null) || (ph === 'seek' && amS && g.tries > 0);
+      $b.innerHTML = '<p class="g2note hidenote">라운드 ' + (g.r + 1) + ' / ' + g.rounds + ' · ' + head + '</p>' +
+        '<div class="hspots">' + SPOTS.map((sp, i) => { const who = g.order.filter((id) => g.found[id] === i || (ph === 'done' && g.picks[id] === i));
+          const opened = g.opened[i] != null;
+          return '<button type="button" class="hspot' + (opened ? ' open' : '') + (g.myPick === i && !amS ? ' mine' : '') + (opened && !who.length ? ' empty' : '') + '" data-s="' + i + '"' + (canClick && !opened ? '' : ' disabled') + '><span class="hi">' + sp[0] + '</span><span class="hn">' + sp[1] + '</span>' +
+            (who.length ? '<span class="hw">' + who.map((id) => api.avatar(animalOf(id)) + '<em>' + esc(nameOf(id)) + (g.found[id] === i ? ' 들킴!' : ' 안 들킴') + '</em>').join('') + '</span>' : opened ? '<span class="hw none">아무도 없어요</span>' : '') + '</button>'; }).join('') + '</div>' +
+        (note ? '<p class="err" role="status">' + esc(note) + '</p>' : '') +
+        '<ol class="g-list hsc">' + g.order.slice().sort((a, b) => (g.sc[b] || 0) - (g.sc[a] || 0)).map((id) => '<li class="' + (id === me.id ? 'mine' : '') + '"><span class="av">' + api.avatar(animalOf(id)) + '</span><span class="nm2">' + esc(nameOf(id)) + (id === g.seeker ? ' 👀' : '') + '</span><b>' + (g.sc[id] || 0) + '점</b></li>').join('') + '</ol>' +
+        '<p class="g2note sub">술래는 찾을 때마다 +1점 · 숨은 사람은 안 들키면 +1점 · 라운드마다 술래가 바뀌어요</p>';
+      $b.querySelectorAll('.hspot:not([disabled])').forEach((b) => b.addEventListener('click', () => {
+        const i = +b.dataset.s;
+        if (g.phase === 'hide') { g.myPick = i; send({ a: 'pick', s: i }); renderHide('쉿! ' + SPOTS[i][1] + '에 숨었어요'); }
+        else if (g.phase === 'seek') { b.disabled = true; send({ a: 'open', s: i }); }
+      }));
     }
     function hideEvent(ev) {
-      if (ev.a === 'peek') {
-        if (ev.from !== g.seeker || g.over) return;
-        const i = +ev.b; if (!(i >= 0 && i < g.bushes.length) || g.peeked[i]) return;
-        g.peeked[i] = true;
-        const bEl = g.bushEl && g.bushEl.querySelector('.bush[data-i="' + i + '"]');
-        if (bEl) bEl.classList.add('open');
-        const who = Object.keys(g.spots).filter((id) => g.spots[id] === i);
-        const sk = recOf(g.seeker);
-        if (sk && sk.walker) sk.walker.runTo(g.bushes[i] * window.innerWidth - 10);
-        if (!who.length) { if (sk) api.bubble(sk, '여긴 없네…', 1200); }
-        who.forEach((id) => {
-          g.found[id] = true;
-          const r = recOf(id);
-          if (r && r.el) {
-            r.el.classList.remove('hiding');
-            if (r.walker) { r.walker.still = id === me.id ? false : r.walker.still; r.walker.x = g.bushes[i] * window.innerWidth; r.walker.hop(420); }
-            api.bubble(r, '들켰다!', 1600);
-          }
-          if (id === me.id) api.setStill(false);
-        });
-        renderHide();
-        if (isHost() && Object.keys(g.spots).every((id) => g.found[id])) send({ a: 'end', win: [g.seeker] });
+      if (g.over) return;
+      const fromHost = ev.from === g.host;
+      if (ev.a === 'round' && fromHost) {
+        g.r = +ev.r; g.seeker = ev.seeker; g.phase = 'hide'; g.until = +ev.until; g.adv = false; g.picks = {}; g.opened = {}; g.found = {}; g.myPick = null; g.tries = 0;
+        const sk = recOf(g.seeker); if (sk) api.bubble(sk, '하나, 둘, 셋… 🙈', 2500);
+        if (g.seeker === me.id) api.toast('내가 술래! 8초 동안 눈 감고 기다려요', 2400); else api.toast('숨을 곳을 몰래 골라요!', 2000);
+        renderHide(); return;
       }
-      if (ev.a === 'end') {
-        g.over = true; clearTimeout(g.timer);
-        api.setStill(false);
-        Object.keys(g.spots).forEach((id) => { const r = recOf(id); if (r && r.el) { r.el.classList.remove('hiding'); if (r.walker && id !== me.id) r.walker.still = false; } });
-        if (g.bushEl) g.bushEl.classList.add('done');
+      if (ev.a === 'pick' && isHost() && g.phase === 'hide' && g.order.includes(ev.from) && ev.from !== g.seeker && g.picks[ev.from] == null) {
+        const i = +ev.s; if (!(i >= 0 && i < SPOTS.length)) return; g.picks[ev.from] = i;
+        if (!g.adv && g.order.every((id) => id === g.seeker || g.picks[id] != null)) { g.adv = true; hideSeek(); }
+        return;
+      }
+      if (ev.a === 'seek' && fromHost) { g.phase = 'seek'; g.tries = +ev.tries; g.until = +ev.until; g.adv = false; hiderWalkers(true); const sk = recOf(g.seeker); if (sk) api.bubble(sk, '찾는다~!', 1500); renderHide(); return; }
+      if (ev.a === 'open' && isHost() && ev.from === g.seeker && g.phase === 'seek') {
+        const i = +ev.s; if (!(i >= 0 && i < SPOTS.length) || g.opened[i] != null) return;
+        const who = g.order.filter((id) => id !== g.seeker && g.picks[id] === i);
+        send({ a: 'opened', s: i, who, tries: g.tries - 1 });
+        const left = g.order.filter((id) => id !== g.seeker && !g.found[id] && !who.includes(id));
+        if (!g.adv && (g.tries - 1 <= 0 || !left.length)) { g.adv = true; setTimeout(hideReveal, 900); }
+        return;
+      }
+      if (ev.a === 'opened' && fromHost) {
+        const i = +ev.s; g.opened[i] = 1; g.tries = +ev.tries;
+        (ev.who || []).forEach((id) => { g.found[id] = i; const r = recOf(id); if (r && r.el) { r.el.classList.remove('hiding'); if (r.walker) { r.walker.still = false; r.walker.hop(420); } api.bubble(r, '들켰다!', 1500); } if (id === me.id) api.setStill(false); });
+        const sk = recOf(g.seeker); if (sk) api.bubble(sk, (ev.who || []).length ? '찾았다! ' + ev.who.map(nameOf).join(', ') : SPOTS[i][1] + '엔 없네…', 1500);
+        if (api.sfx) api.sfx((ev.who || []).length ? 'pop' : 'tick');
+        renderHide(); return;
+      }
+      if (ev.a === 'reveal' && fromHost) {
+        g.picks = ev.spots || {}; g.phase = 'done'; g.until = 0;
+        // 점수: 술래는 찾은 사람 수, 숨은 사람은 안 들키면 +1
+        const hid = g.order.filter((id) => id !== g.seeker);
+        g.sc[g.seeker] = (g.sc[g.seeker] || 0) + hid.filter((id) => g.found[id] != null).length;
+        hid.forEach((id) => { if (g.found[id] == null) { g.sc[id] = (g.sc[id] || 0) + 1; const r = recOf(id); if (r) api.bubble(r, '안 들켰지롱~', 1600); } });
+        hiderWalkers(false);
+        renderHide();
+        if (isHost()) setTimeout(() => { if (!g || g.over) return; if (g.r + 1 < g.rounds) hideRound(g.r + 1); else { const best = Math.max(...g.order.map((id) => g.sc[id] || 0)); send({ a: 'end', win: g.order.filter((id) => (g.sc[id] || 0) === best), sc: g.sc }); } }, 3500);
+        return;
+      }
+      if (ev.a === 'end' && fromHost) {
+        g.over = true; hiderWalkers(false); api.setStill(false);
         const ids = Array.isArray(ev.win) ? ev.win : [];
         $s.textContent = '끝';
-        finish(ids, ids.length === 1 && ids[0] === g.seeker ? '술래 ' + nameOf(g.seeker) + ' 승리! 모두 찾았어요' : '끝까지 숨은 사람: ' + (ids.map(nameOf).join(', ') || '없음'));
+        finish(ids, '숨바꼭질 우승: ' + (ids.map(nameOf).join(', ') || '없음') + ' (' + (g.sc[ids[0]] || 0) + '점)');
       }
     }
 
@@ -711,51 +727,66 @@
       finish(ids, msg);
     }
 
-    // =============== 숫자 야구 ===============
-    const BASE_SEC = 90;
-    function startBase() {
-      g.hist = []; g.until = g.t0 + BASE_SEC * 1000; g.cool = 0;
+    // =============== 턴제 공통 (1.23.3) ===============
+    // 정해진 순서대로 한 명씩. 한 턴 20초, 시간이 지나면 다음 사람에게 넘어가요. 호스트가 차례를 관리해요.
+    const TURN_SEC = 20;
+    const curTurn = () => g.order[g.turn % g.order.length];
+    function turnStart() { g.order = (Array.isArray(g.order0) && g.order0.length ? g.order0 : g.ids).filter((id) => g.ids.includes(id)); g.turn = 0; g.turnUntil = Date.now() + 2500 + TURN_SEC * 1000; g.hist = []; }
+    function turnBar() {
+      const who = curTurn(), mine = who === me.id;
+      return '<div class="turnbar' + (mine ? ' mine' : '') + '">' + g.order.map((id) => '<span class="' + (id === who ? 'on' : '') + '">' + api.avatar(animalOf(id)) + esc(nameOf(id)) + '</span>').join('<i>→</i>') + '</div>' +
+        '<p class="turnmsg">' + (mine ? '🎯 <b>내 차례!</b>' : '⏳ <b>' + esc(nameOf(who)) + '</b> 차례예요') + ' <span class="tleft"></span></p>';
+    }
+    function turnTick(onTimeout) {
+      if (!g || g.over) return;
+      const l = Math.max(0, Math.ceil((g.turnUntil - Date.now()) / 1000)); const tl = $b.querySelector('.tleft'); if (tl) tl.textContent = l + '초';
+      $s.textContent = '턴 ' + (g.turn + 1);
+      if (isHost() && Date.now() > g.turnUntil && !g.skipSent) { g.skipSent = true; send({ a: 'skip', turn: g.turn }); onTimeout && onTimeout(); }
+    }
+    function turnNext(t) { g.turn = t + 1; g.turnUntil = Date.now() + TURN_SEC * 1000; g.skipSent = false; }
+
+    // =============== 숫자 야구 (턴제) ===============
+    const BASE_MAX_TURNS = 10;   // 한 사람당 최대 10번
+    function startBase(ev) {
+      g.order0 = ev && ev.order; turnStart();
       if (isHost()) { const d = '123456789'.split('').sort(() => Math.random() - 0.5); g.secret = d.slice(0, 3).join(''); }
       open('숫자 야구'); renderBase();
-      tick = setInterval(() => {
-        if (!g || g.g !== 'base' || g.over) return;
-        countdown(g.until);
-        if (isHost() && Date.now() > g.until && !g.ending) { g.ending = true; send({ a: 'end', win: [], ans: g.secret }); }
-      }, 300);
+      tick = setInterval(() => turnTick(), 300);
     }
     function renderBase(msg) {
-      $b.innerHTML = '<p class="g2note">서로 다른 숫자 3개 (1~9). <b>S</b>는 자리까지 맞음, <b>B</b>는 숫자만 맞음. 먼저 3S면 승리!</p>' +
-        '<form class="row wform"><input maxlength="3" inputmode="numeric" autocomplete="off" aria-label="세 자리 숫자" placeholder="예: 582"><button class="btn primary g-act" type="submit">던지기</button></form>' +
-        '<p class="err wErr" role="alert">' + (msg || '') + '</p><ol class="blog">' + g.hist.slice(-8).reverse().map((h) => '<li class="' + (h.id === me.id ? 'mine' : '') + '"><span>' + esc(nameOf(h.id)) + '</span><b>' + esc(h.n) + '</b><em>' + (h.s === 3 ? '홈런!' : h.s + 'S ' + h.b + 'B') + '</em></li>').join('') + '</ol>';
+      const mine = curTurn() === me.id;
+      $b.innerHTML = turnBar() + '<p class="g2note">서로 다른 숫자 3개 (1~9). <b>S</b>는 자리까지 맞음, <b>B</b>는 숫자만 맞음. 다른 사람 결과도 힌트예요. 먼저 3S면 승리!</p>' +
+        '<form class="row wform"><input maxlength="3" inputmode="numeric" autocomplete="off" aria-label="세 자리 숫자" placeholder="' + (mine ? '예: 582' : '내 차례를 기다려요') + '"' + (mine ? '' : ' disabled') + '><button class="btn primary g-act" type="submit"' + (mine ? '' : ' disabled') + '>던지기</button></form>' +
+        '<p class="err wErr" role="alert">' + (msg || '') + '</p><ol class="blog">' + g.hist.slice(-10).reverse().map((h) => '<li class="' + (h.id === me.id ? 'mine' : '') + '"><span>' + esc(nameOf(h.id)) + '</span><b>' + esc(h.n || '—') + '</b><em>' + (h.skip ? '시간 초과' : h.s === 3 ? '⚾ 홈런!' : h.s + 'S ' + h.b + 'B') + '</em></li>').join('') + '</ol>';
       const f = $b.querySelector('.wform'), inp = f.querySelector('input');
       f.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (!g || g.over) return;
+        if (!g || g.over || curTurn() !== me.id) return;
         const n = inp.value.trim();
         if (!/^[1-9]{3}$/.test(n) || new Set(n).size !== 3) { $b.querySelector('.wErr').textContent = '1~9 중 서로 다른 숫자 3개'; return; }
-        if (Date.now() < g.cool) { $b.querySelector('.wErr').textContent = '2초에 한 번만 던질 수 있어요'; return; }
-        g.cool = Date.now() + 2000;
-        send({ a: 'guess', n });
+        inp.disabled = true; send({ a: 'guess', n, turn: g.turn });
       });
-      api.focus(); setTimeout(() => inp.focus(), 40);
+      if (mine) { api.focus(); setTimeout(() => inp.focus(), 40); }
     }
     function baseEvent(ev) {
       if (g.over) return;
-      if (ev.a === 'guess' && isHost() && g.ids.includes(ev.from) && /^[1-9]{3}$/.test(String(ev.n))) {
+      if (ev.a === 'guess' && isHost() && ev.from === curTurn() && +ev.turn === g.turn && /^[1-9]{3}$/.test(String(ev.n))) {
         const n = String(ev.n); let st = 0, bl = 0;
         for (let i = 0; i < 3; i++) { if (n[i] === g.secret[i]) st++; else if (g.secret.includes(n[i])) bl++; }
-        send({ a: 'res', id: ev.from, n, s: st, b: bl });
+        send({ a: 'res', id: ev.from, n, s: st, b: bl, turn: g.turn });
         if (st === 3) send({ a: 'end', win: [ev.from], ans: g.secret });
+        else if (g.turn + 1 >= g.order.length * BASE_MAX_TURNS) send({ a: 'end', win: [], ans: g.secret });
       }
-      if (ev.a === 'res' && ev.from === g.host) {
-        g.hist.push({ id: ev.id, n: String(ev.n), s: +ev.s, b: +ev.b });
-        const r = recOf(ev.id); if (r) api.bubble(r, esc(String(ev.n)) + ' → ' + (+ev.s === 3 ? '홈런!' : ev.s + 'S ' + ev.b + 'B'), 1800);
-        const keep = $b.querySelector('.wform input'); const v = keep ? keep.value : '';
-        renderBase(); const i2 = $b.querySelector('.wform input'); if (i2) i2.value = ev.id === me.id ? '' : v;
+      if ((ev.a === 'res' || ev.a === 'skip') && ev.from === g.host) {
+        if (+ev.turn !== g.turn) return;
+        if (ev.a === 'res') { g.hist.push({ id: ev.id, n: String(ev.n), s: +ev.s, b: +ev.b }); const r = recOf(ev.id); if (r) api.bubble(r, esc(String(ev.n)) + ' → ' + (+ev.s === 3 ? '홈런!' : ev.s + 'S ' + ev.b + 'B'), 1800); }
+        else g.hist.push({ id: curTurn(), skip: true });
+        turnNext(+ev.turn); renderBase();
+        if (curTurn() === me.id && api.sfx) api.sfx('pop');
       }
       if (ev.a === 'end' && ev.from === g.host) {
         const ids = Array.isArray(ev.win) ? ev.win : [];
-        endWith(ids, (ids.length ? nameOf(ids[0]) + ' 홈런! ' : '시간 끝! ') + '정답은 ' + esc(String(ev.ans || '???')));
+        endWith(ids, (ids.length ? nameOf(ids[0]) + ' 홈런! ' : '아무도 못 맞혔어요. ') + '정답은 ' + esc(String(ev.ans || '???')));
       }
     }
 
@@ -786,40 +817,46 @@
       if (ev.a === 'end' && ev.from === g.host) { const ids = Array.isArray(ev.win) ? ev.win : []; endWith(ids, ids.length ? nameOf(ids[0]) + ' 승리! (' + (+ev.ms || 0) + 'ms)' : '모두 탈락!'); }
     }
 
-    // =============== 업다운 ===============
-    function startUpdown() {
-      g.hist = []; g.until = g.t0 + 60000; g.cool = 0;
+    // =============== 업다운 (턴제) ===============
+    function startUpdown(ev) {
+      g.order0 = ev && ev.order; turnStart(); g.lo = 1; g.hi = 100;
       if (isHost()) g.secret = 1 + Math.floor(Math.random() * 100);
       open('업다운'); renderUpdown();
-      tick = setInterval(() => { if (!g || g.g !== 'updown' || g.over) return; countdown(g.until); if (isHost() && Date.now() > g.until && !g.ending) { g.ending = true; send({ a: 'end', win: [], ans: g.secret }); } }, 300);
+      tick = setInterval(() => turnTick(), 300);
     }
     function renderUpdown(msg) {
-      $b.innerHTML = '<p class="g2note">1~100 중 숫자 하나! 먼저 맞히면 승리.</p><form class="row wform"><input maxlength="3" inputmode="numeric" autocomplete="off" aria-label="숫자" placeholder="예: 50"><button class="btn primary g-act" type="submit">외치기</button></form><p class="err wErr" role="alert">' + (msg || '') + '</p>' +
-        '<ol class="blog">' + g.hist.slice(-8).reverse().map((h) => '<li class="' + (h.id === me.id ? 'mine' : '') + '"><span>' + esc(nameOf(h.id)) + '</span><b>' + h.n + '</b><em>' + (h.r === 'ok' ? '정답!' : h.r === 'up' ? '업 ▲' : '다운 ▼') + '</em></li>').join('') + '</ol>';
+      const mine = curTurn() === me.id;
+      $b.innerHTML = turnBar() + '<div class="udrange"><span>' + g.lo + '</span><i style="left:' + (g.lo - 1) + '%;right:' + (100 - g.hi) + '%"></i><span>' + g.hi + '</span></div><p class="g2note">1~100 중 숫자 하나! 차례대로 외쳐요. 맞히는 사람이 승리.</p>' +
+        '<form class="row wform"><input maxlength="3" inputmode="numeric" autocomplete="off" aria-label="숫자" placeholder="' + (mine ? g.lo + '~' + g.hi : '내 차례를 기다려요') + '"' + (mine ? '' : ' disabled') + '><button class="btn primary g-act" type="submit"' + (mine ? '' : ' disabled') + '>외치기</button></form><p class="err wErr" role="alert">' + (msg || '') + '</p>' +
+        '<ol class="blog">' + g.hist.slice(-8).reverse().map((h) => '<li class="' + (h.id === me.id ? 'mine' : '') + '"><span>' + esc(nameOf(h.id)) + '</span><b>' + (h.n || '—') + '</b><em>' + (h.skip ? '시간 초과' : h.r === 'ok' ? '정답!' : h.r === 'up' ? '업 ▲' : '다운 ▼') + '</em></li>').join('') + '</ol>';
       const f = $b.querySelector('.wform'), inp = f.querySelector('input');
       f.addEventListener('submit', (e) => {
-        e.preventDefault(); if (!g || g.over) return;
+        e.preventDefault(); if (!g || g.over || curTurn() !== me.id) return;
         const n = Math.round(+inp.value);
         if (!(n >= 1 && n <= 100)) { $b.querySelector('.wErr').textContent = '1~100 사이 숫자'; return; }
-        if (Date.now() < g.cool) { $b.querySelector('.wErr').textContent = '1.5초에 한 번만 외칠 수 있어요'; return; }
-        g.cool = Date.now() + 1500; inp.value = ''; send({ a: 'guess', n });
+        inp.disabled = true; send({ a: 'guess', n, turn: g.turn });
       });
-      api.focus(); setTimeout(() => inp.focus(), 40);
+      if (mine) { api.focus(); setTimeout(() => inp.focus(), 40); }
     }
     function updownEvent(ev) {
       if (g.over) return;
-      if (ev.a === 'guess' && isHost() && g.ids.includes(ev.from)) {
+      if (ev.a === 'guess' && isHost() && ev.from === curTurn() && +ev.turn === g.turn) {
         const n = Math.round(+ev.n); if (!(n >= 1 && n <= 100)) return;
         const r = n === g.secret ? 'ok' : n < g.secret ? 'up' : 'down';
-        send({ a: 'res', id: ev.from, n, r });
+        send({ a: 'res', id: ev.from, n, r, turn: g.turn });
         if (r === 'ok' && !g.ending) { g.ending = true; send({ a: 'end', win: [ev.from], ans: g.secret }); }
       }
-      if (ev.a === 'res' && ev.from === g.host) {
-        g.hist.push({ id: ev.id, n: +ev.n, r: ev.r });
-        const rr = recOf(ev.id); if (rr) api.bubble(rr, (+ev.n) + ' ' + (ev.r === 'ok' ? '정답!' : ev.r === 'up' ? '업!' : '다운!'), 1500);
-        const keep = $b.querySelector('.wform input'), v = keep ? keep.value : ''; renderUpdown(); const i2 = $b.querySelector('.wform input'); if (i2) i2.value = v;
+      if ((ev.a === 'res' || ev.a === 'skip') && ev.from === g.host) {
+        if (+ev.turn !== g.turn) return;
+        if (ev.a === 'res') {
+          const n = +ev.n; g.hist.push({ id: ev.id, n, r: ev.r });
+          if (ev.r === 'up') g.lo = Math.max(g.lo, n + 1); if (ev.r === 'down') g.hi = Math.min(g.hi, n - 1);
+          const rr = recOf(ev.id); if (rr) api.bubble(rr, n + ' ' + (ev.r === 'ok' ? '정답!' : ev.r === 'up' ? '업!' : '다운!'), 1500);
+        } else g.hist.push({ id: curTurn(), skip: true });
+        turnNext(+ev.turn); renderUpdown();
+        if (curTurn() === me.id && api.sfx) api.sfx('pop');
       }
-      if (ev.a === 'end' && ev.from === g.host) { const ids = Array.isArray(ev.win) ? ev.win : []; endWith(ids, (ids.length ? nameOf(ids[0]) + ' 정답! ' : '시간 끝! ') + '정답은 ' + (+ev.ans || '?')); }
+      if (ev.a === 'end' && ev.from === g.host) { const ids = Array.isArray(ev.win) ? ev.win : []; endWith(ids, (ids.length ? nameOf(ids[0]) + ' 정답! ' : '끝! ') + '정답은 ' + (+ev.ans || '?')); }
     }
 
     // =============== 타자 경주 ===============

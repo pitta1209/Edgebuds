@@ -89,7 +89,8 @@
       tick(); const p = plot(id); if (!ready(p)) return;
       const c = crop(p.c), gold = c[6] && Math.random() < GOLD_CHANCE, key = (gold ? 'g:' : '') + c[0];
       const rq = Math.random() - (p.rot ? 0.15 : 0), wetNow = wet(), q = rq < (wetNow ? 0.2 : 0.1) ? 3 : rq < (wetNow ? 0.6 : 0.4) ? 2 : 1;
-      st.inv[key] = (st.inv[key] || 0) + 1; addQ(key, [q]); st.plots[id] = { c: null, prog: 0, last: Date.now(), gold: false, lastC: c[0] }; save();
+      st.inv[key] = (st.inv[key] || 0) + 1; addQ(key, [q]);
+      st.hv = st.hv || {}; const hv = st.hv[c[0]] || (st.hv[c[0]] = { n: 0, g: 0, q3: 0 }); hv.n++; if (gold) hv.g++; if (q === 3) hv.q3++; st.plots[id] = { c: null, prog: 0, last: Date.now(), gold: false, lastC: c[0] }; save();
       api.bubble(me, (gold ? '황금 ' + c[1] + '!!' : c[1] + ' 수확!') + ' ' + '⭐'.repeat(q), 2200);
       if (me.walker) me.walker.start('cheer', 1.2);
       if (window.EB_CELEB) window.EB_CELEB((gold ? '✨ 황금 ' : '🌱 ') + c[1] + ' 수확!', '⭐'.repeat(q) + (gold ? ' · 값 2배' : ''), gold ? 'gold' : 'green');
@@ -155,7 +156,7 @@
         const total = keys.reduce((a, k) => a + invValue(k), 0);
         h += '<section class="card"><header class="ch"><b>창고</b><span class="sub">전부 팔면 ' + total.toLocaleString() + '하트</span></header>';
         h += keys.length ? '<ul class="lst">' + keys.map((key) => { const g = key.startsWith('g:'), k = g ? key.slice(2) : key, c = crop(k), ch = change(k);
-          return '<li class="' + (g ? 'goldrow' : '') + '"><span class="ic' + (g ? ' gold' : '') + '">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + S().TIERS_INFO.badge(CTIER[k], true) + (g ? '황금 ' : '') + c[1] + ' ×' + st.inv[key] + '<span class="sub">' + qText(key) + '</span></span><b>' + invValue(key, 1) + '♥ <em class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲' : '▼') + Math.abs(ch) + '%</em></b><button type="button" class="btn sm" data-sell="' + key + '">1개</button><button type="button" class="btn sm ghost" data-sellall="' + key + '">전부</button><button type="button" class="btn sm ghost" data-list="' + key + '">장터</button></li>'; }).join('') + '</ul>' : '<p class="empty">수확한 작물이 여기 모여요.</p>';
+          return '<li class="' + (g ? 'goldrow' : '') + '"><span class="ic' + (g ? ' gold' : '') + '">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + S().TIERS_INFO.badge(CTIER[k], true) + (g ? '황금 ' : '') + c[1] + ' ×' + st.inv[key] + '<span class="sub">' + qText(key) + '</span><button type="button" class="cbrag" data-brag="' + key + '" title="채팅에 자랑하기">📸 자랑</button></span><b>' + invValue(key, 1) + '♥ <em class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲' : '▼') + Math.abs(ch) + '%</em></b><button type="button" class="btn sm" data-sell="' + key + '">1개</button><button type="button" class="btn sm ghost" data-sellall="' + key + '">전부</button><button type="button" class="btn sm ghost" data-list="' + key + '">장터</button></li>'; }).join('') + '</ul>' : '<p class="empty">수확한 작물이 여기 모여요.</p>';
         h += '<p class="hint">작물 시세도 매일 ±10% 안에서 바뀌어요.</p></section>';
       } else {
         h += '<section class="card"><header class="ch"><b>작물 도감</b><span class="sub">비쌀수록 오래 걸려요</span></header><ul class="lst">' + CROPS.slice().reverse().map((c, r) => '<li><span class="ic">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + (r < 3 ? '<i class="crank">' + (r + 1) + '</i>' : '') + c[1] + '<br><span class="sub">' + dur(c[2]).replace(' 남음', '') + ' · 씨앗 ' + c[3] + '♥</span></span><b>' + sellPrice(c[0]) + '♥' + (c[6] ? '<br><span class="sub gold">황금 ' + sellPrice(c[0], true) + '♥</span>' : '') + '</b></li>').join('') + '</ul></section>';
@@ -170,6 +171,14 @@
       box.querySelectorAll('[data-buyplot]').forEach((b) => b.addEventListener('click', buyPlot));
       box.querySelectorAll('[data-sell]').forEach((b) => b.addEventListener('click', () => sell(b.dataset.sell, 1)));
       box.querySelectorAll('[data-sellall]').forEach((b) => b.addEventListener('click', () => sell(b.dataset.sellall, 9999)));
+      // 1.24 작물 자랑: 창고에서 제일 좋은 것 + 지금까지 수확 기록
+      box.querySelectorAll('[data-brag]').forEach((b) => b.addEventListener('click', () => {
+        const key = b.dataset.brag, g = key.startsWith('g:'), k = g ? key.slice(2) : key, c = crop(k); if (!c || !st.inv[key]) return;
+        const best = qList(key)[0] || 1, hv = (st.hv && st.hv[k]) || null, val = invValue(key, 1);
+        const txt = '🧺 ' + (g ? '✨황금 ' : '') + c[1] + ' ' + '⭐'.repeat(best) + ' 자랑! 한 개에 ' + val + '♥ · 창고에 ×' + st.inv[key] + (hv ? ' · 지금까지 ' + c[1] + ' ' + hv.n + '개 수확' + (hv.g ? ' (황금 ' + hv.g + ')' : '') + (hv.q3 ? ' · ⭐⭐⭐ ' + hv.q3 + '번' : '') : '');
+        if (api.sendChat) api.sendChat(txt);
+        api.toast('채팅에 자랑했어요', 1600); if (root.EB_THROWS) { const r = b.getBoundingClientRect(); root.EB_THROWS.burst(r.left + r.width / 2, r.top, { n: 12, s: 4, c: ['#8fd18f', '#ffd23f', '#ff8ab0'], v: 90, g: 160, t: 800 }); }
+      }));
       box.querySelectorAll('[data-list]').forEach((b) => b.addEventListener('click', () => {
         const key = b.dataset.list, li = b.closest('li'), old = li.nextElementSibling; if (old && old.classList.contains('lform')) { old.remove(); return; }
         const f = document.createElement('li'); f.className = 'lform';

@@ -2096,7 +2096,7 @@ input[type=checkbox]:active{scale:.85}
 .chhead b{font-size:15px;margin-right:6px}.chhead .tag{font-size:11px;background:#2a2220;color:#fff;border-radius:6px;padding:1px 6px}
 .chhead .sub{display:block;font-size:12px}
 .chst{display:grid;grid-template-columns:52px 1fr;gap:4px 8px;margin:10px 0 6px;font-size:12px;align-items:center}
-.chst dd{margin:0}.sb{display:block;height:7px;border-radius:9px;background:#f0e9df;overflow:hidden}.sb b{display:block;height:100%;background:linear-gradient(90deg,#ffb37a,#ff7a3c);border-radius:9px}
+.chst dd{margin:0}.chst .sb{display:block;height:7px;border-radius:9px;background:#f0e9df;overflow:hidden}.chst .sb b{display:block;height:100%;background:linear-gradient(90deg,#ffb37a,#ff7a3c);border-radius:9px}
 .chult{margin:6px 0 0;font-size:12px;background:#fff4e0;border-radius:10px;padding:6px 8px}.chult b{display:block}
 .chbet label{display:flex;justify-content:space-between;font-size:13px}.chbet .bv{font-size:16px}
 .chbet input{width:100%;accent-color:#ff7a3c}
@@ -2145,3 +2145,55 @@ input[type=checkbox]:active{scale:.85}
 .fdrec .grp{font-size:11.5px;border-radius:8px;padding:3px 6px;background:rgba(0,0,0,.05)}.fdrec .grp.me{background:#ffd23f;font-weight:800}
 .fdrec .btn{margin-top:4px}
 .deskdbg summary{cursor:pointer;font-size:12.5px;color:var(--muted,#7a6f63)}.deskdbg pre{white-space:pre-wrap;font-size:11px;background:#f6f1ea;border-radius:10px;padding:8px;margin:6px 0;max-height:160px;overflow:auto}
+.pal.me.hiding{opacity:.45;filter:saturate(.6)}.bushes{z-index:30}
+.jumpnew{position:absolute;left:50%;bottom:86px;translate:-50% 0;z-index:5;border:0;border-radius:999px;background:#2a2220;color:#fff;font:inherit;font-size:12.5px;font-weight:700;padding:7px 14px;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.2);animation:celebIn .25s}
+.jumpnew[hidden]{display:none}
+.tabp[data-tab="chat"]{position:relative}
+/* 1.23.3 숨바꼭질 새 방식 · 턴제 */
+.hidenote{font-size:13px}
+.hspots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.hspot{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:96px;border:1px solid var(--line2,#e8e0d4);border-radius:14px;background:#fff;padding:8px 4px;cursor:pointer;font:inherit;transition:transform .15s}
+.hspot:not([disabled]):hover{transform:translateY(-2px);border-color:#ff9f6b;box-shadow:0 6px 14px rgba(0,0,0,.08)}
+.hspot[disabled]{cursor:default}
+.hspot .hi{font-size:34px;line-height:1}.hspot .hn{font-size:12px;color:var(--muted,#7a6f63)}
+.hspot.mine{border-color:#2bb673;box-shadow:0 0 0 3px #d2f3e2}
+.hspot.open{background:#f6f1ea}.hspot.open .hi{opacity:.45}.hspot.empty .hw{color:#9a8f82}
+.hspot .hw{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px}.hspot .hw svg{width:26px!important;height:26px!important}.hspot .hw em{font-style:normal;font-weight:700}
+.hsc{margin-top:6px}
+.turnbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;margin-bottom:4px}
+.turnbar span{display:flex;gap:3px;align-items:center;border-radius:999px;padding:2px 8px 2px 3px;background:#f3eee6}
+.turnbar span.on{background:#ffd23f;font-weight:800;box-shadow:0 0 0 2px #ffe58a}
+.turnbar svg{width:18px!important;height:18px!important}.turnbar i{font-style:normal;color:#b0a698}
+.turnmsg{margin:4px 0;font-size:14px}.turnmsg .tleft{font-variant-numeric:tabular-nums;color:#d1432b;font-weight:800;margin-left:4px}
+.udrange{position:relative;display:flex;justify-content:space-between;font-weight:800;font-size:13px;margin:6px 0;padding:0 2px}
+.udrange::before{content:"";position:absolute;left:28px;right:28px;top:50%;height:8px;translate:0 -50%;border-radius:9px;background:#eee6da}
+.udrange i{position:absolute;top:50%;height:8px;translate:0 -50%;border-radius:9px;background:linear-gradient(90deg,#ffb37a,#ff7a3c);margin:0 28px}
+/* 1.24 경마 챔피언십 v2 — 배팅 화면 · 경주 화면 */
+.champ .chmap2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:12px;align-items:start;border-radius:12px;padding:10px;margin-bottom:10px;background:#2a2230;color:#fff}
+.champ .chmap2 .chprev{width:100%;aspect-ratio:16/9;border-radius:8px;image-rendering:pixelated;display:block;background:#1a1420}
+.champ .chmapi{display:flex;flex-direction:column;gap:4px;min-width:0}
+.champ .chmapi .big{font-size:16px;font-weight:800}.champ .chmapi .sub{font-size:12px;color:#d9d0e6}
+.champ .chev{list-style:none;margin:4px 0;padding:0;display:grid;gap:3px;font-size:12px}
+.champ .chev li{background:rgba(255,255,255,.08);border-radius:8px;padding:3px 8px}
+.champ .chmap2 .chtime{font-weight:800;font-variant-numeric:tabular-nums;background:#fff;color:#2a2220;border-radius:999px;padding:2px 10px;align-self:start}
+.champ .chc small{display:block;font-size:10px;color:#8a7f78}
+.champ .chsp,.champ .chrec,.champ .chodds{margin:6px 0 0;font-size:12px}
+.champ .chrec i{font-style:normal;display:inline-block;margin-right:4px;padding:0 6px;border-radius:999px;background:#efe8e2}.champ .chrec i.g{background:#ffe9a8}
+.champ .chsum{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0 0;font-size:12px}
+.champ .chsum dt{color:#8a7f78}.champ .chsum dd{margin:0;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.champ .chopt{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:6px}.champ .chopt label{display:flex;gap:4px;align-items:center}
+.champ .chcv{aspect-ratio:16/9;background:#1a1420}
+.champ .chskip{position:absolute;right:10px;top:10px}
+.champ .chmyst{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:#2b2622;color:#fff;font-weight:800}
+@media (max-width:640px){.champ .chmap2{grid-template-columns:1fr}}
+.champ .chgrid{grid-auto-rows:min-content;align-content:start}
+.champ .chskip[hidden]{display:none}
+/* 1.24 집중 챌린지 오늘치 표시 */
+#studyMenu .tagc.done{background:#dff3e4;color:#2f7a46}
+.chaldone{margin:6px 0 0;font-size:12px;color:var(--sub,#8a7f78)}.chaldone.all{color:#2f7a46;font-weight:700}
+.champ .chev li.off{opacity:.5;text-decoration:line-through}
+.champ .chbossopt{display:flex;gap:6px;align-items:center;font-size:12px;margin-top:4px}
+/* 1.24 던지는 아이템을 크게 + 흰 테두리로 또렷하게 */
+.throwit svg,.thr svg{filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+body > .item svg{filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.cbrag{display:block;margin-top:2px;border:0;background:#f2ece6;border-radius:999px;font-size:11px;padding:1px 8px;cursor:pointer;color:inherit}.cbrag:hover{background:#ffe9a8}
