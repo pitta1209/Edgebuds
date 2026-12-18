@@ -367,6 +367,7 @@
       if (rar >= 4) { api.heartsBurst(me, 10); sysLog((rar >= 5 ? '전설의 물고기' : '아주 드문 물고기') + ' "' + name + '"을(를) 낚았어요!', true); api.addHearts(rar >= 5 ? 15 : 6, '희귀 물고기'); }
       api.bubble(me, name + ' 잡았다!', 2000);
       if (window.EB_ACH) { EB_ACH.bump('fish'); EB_ACH.setMax('dex', dex.includes(i) ? dex.length : dex.length + 1); }
+      if (api.unwantItem) api.unwantItem(i);   // 1.26.3: 구해요 하던 물고기를 잡으면 구해요에서 자동으로 빠져요
       if (!dex.includes(i)) { dex.push(i); store('eb_dex', dex); sysLog('도감에 새 물고기: ' + name + ' (' + dex.length + '/' + S().FISH.length + ')', true); api.addHearts(2, '새 물고기'); if (root.EB_CELEB) root.EB_CELEB('🐟 새 물고기! ' + name, '도감 ' + dex.length + ' / ' + S().FISH.length, 'blue', S().fishSprite(i, 4)); }
       const variant = api.aqua ? api.aqua.onCatch(i) : false;
       if (!variant && api.addFish) api.addFish(i);
@@ -375,9 +376,9 @@
     function renderDex() {
       const box = $('dex'); if (!box) return;
       $('dexCount').textContent = dex.length + ' / ' + S().FISH.length;
-      box.innerHTML = S().FISH.map(([n, c], i) => '<span class="dx' + (dex.includes(i) ? '' : ' no') + '" title="' + (dex.includes(i) ? n + (api.aqua && api.aqua.record(i) ? ' · 최대 ' + api.aqua.record(i) + 'cm' : '') : '???') + '">' +
-        S().fishSprite(i, 3, !dex.includes(i)) + '<em>' + (dex.includes(i) ? n.replace(/ \(.*\)/, '') : '???') + '</em><i class="rar r' + S().FISH[i][3] + '"></i></span>').join('');
-      box.querySelectorAll('.dx').forEach((el, i) => { if (!dex.includes(i)) { el.setAttribute('role', 'button'); el.title = '친구 장터에 구해요 올리기'; if (api.wanting && api.wanting(i)) el.classList.add('wanted'); el.addEventListener('click', () => { if (api.wantItem) { const on = api.wantItem(i); el.classList.toggle('wanted', on); } }); return; } el.setAttribute('role', 'button'); el.tabIndex = 0; el.addEventListener('click', () => api.aqua && api.aqua.dexCard(i)); el.addEventListener('keydown', (e) => { if (e.key === 'Enter') api.aqua && api.aqua.dexCard(i); }); });
+      box.innerHTML = S().FISH.map(([n, c], i) => '<span class="dx' + (dex.includes(i) ? '' : ' no') + '" title="' + (dex.includes(i) ? n + (api.aqua && api.aqua.record(i) ? ' · 최대 ' + api.aqua.record(i) + 'cm' : '') : n.replace(/ \(.*\)/, '') + ' · 아직 못 잡았어요') + '">' +
+        S().fishSprite(i, 3, !dex.includes(i)) + '<em>' + n.replace(/ \(.*\)/, '') + '</em><i class="rar r' + S().FISH[i][3] + '"></i></span>').join('');
+      box.querySelectorAll('.dx').forEach((el, i) => { if (!dex.includes(i)) { el.setAttribute('role', 'button'); el.title = S().FISH[i][0].replace(/ \(.*\)/, '') + ' · 아직 못 잡았어요 · 누르면 장터에 구해요 올리기/취소'; if (api.wanting && api.wanting(i)) el.classList.add('wanted'); el.addEventListener('click', () => { if (api.wantItem) { const on = api.wantItem(i); el.classList.toggle('wanted', on); } }); return; } el.setAttribute('role', 'button'); el.tabIndex = 0; el.addEventListener('click', () => api.aqua && api.aqua.dexCard(i)); el.addEventListener('keydown', (e) => { if (e.key === 'Enter') api.aqua && api.aqua.dexCard(i); }); });
     }
     const thisMonth = () => new Date().getMonth() + 1;
     const fprice = (k) => (S().FURNI[k].grow && root.EB_FARM ? root.EB_FARM.plotPrice(countOf(k)) : S().FURNI[k].price);

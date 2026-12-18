@@ -64,15 +64,17 @@
     const isDes = (i) => typeof i === 'string' && i.startsWith('d:');
     const desCache = {};
     const dGet = (i) => (api.design && api.design.get(i)) || desCache[i] || null;
-    const normI = (i) => (typeof i === 'string' && (i.startsWith('c:') || i.startsWith('d:')) ? i.slice(0, 40) : +i);
-    const itemOk = (i) => (isDes(i) ? !!dGet(i) : isCrop(i) ? !!(api.farm && api.farm.cropOk(i.slice(2))) : !!S().FISH[+i]);
-    const iName = (i) => (isDes(i) ? dGet(i)[0] : isCrop(i) ? api.farm.cropName(i.slice(2)) : fishName(+i));
-    const iSvg = (i, px) => (isDes(i) ? S().sprite(dGet(i)[1], S().FURNI_PAL, px || 2) : isCrop(i) ? api.farm.cropSvg(i.slice(2), px || 2) : S().fishSprite(+i, px || 2));
-    const iHave = (i) => (isDes(i) ? (api.design && api.design.mine(i) ? 999 : 0) : isCrop(i) ? api.farm.have(i.slice(2)) : bag[i] || 0);
-    const iTake = (i, n) => { if (isDes(i)) return; if (isCrop(i)) api.farm.take(i.slice(2), n); else { dropSz(+i, n, false); bag[i] -= n; if (!bag[i]) delete bag[i]; saveBag(); } };
+    const normI = (i) => (typeof i === 'string' && (i.startsWith('c:') || i.startsWith('d:') || i.startsWith('v:')) ? i.slice(0, 40) : +i);
+    const isVar = (i) => typeof i === 'string' && i.startsWith('v:');   // 1.26.3 황금·무지개 물고기
+    const VI = () => (api.aqua && api.aqua.varItem) || null;
+    const itemOk = (i) => (isVar(i) ? !!(VI() && VI().ok(i)) : isDes(i) ? !!dGet(i) : isCrop(i) ? !!(api.farm && api.farm.cropOk(i.slice(2))) : !!S().FISH[+i]);
+    const iName = (i) => (isVar(i) ? VI().name(i) : isDes(i) ? dGet(i)[0] : isCrop(i) ? api.farm.cropName(i.slice(2)) : fishName(+i));
+    const iSvg = (i, px) => (isVar(i) ? VI().svg(i, px) : isDes(i) ? S().sprite(dGet(i)[1], S().FURNI_PAL, px || 2) : isCrop(i) ? api.farm.cropSvg(i.slice(2), px || 2) : S().fishSprite(+i, px || 2));
+    const iHave = (i) => (isVar(i) ? VI().have(i) : isDes(i) ? (api.design && api.design.mine(i) ? 999 : 0) : isCrop(i) ? api.farm.have(i.slice(2)) : bag[i] || 0);
+    const iTake = (i, n) => { if (isVar(i)) { VI().take(i, n); return; } if (isDes(i)) return; if (isCrop(i)) api.farm.take(i.slice(2), n); else { dropSz(+i, n, false); bag[i] -= n; if (!bag[i]) delete bag[i]; saveBag(); } };
     let lastSeller = '친구';
-    const iGive = (i, n) => (isDes(i) ? api.design && api.design.give(i, dGet(i), n, lastSeller) : isCrop(i) ? api.farm.give(i.slice(2), n) : (addFish(i, n), api.fishDexAdd && api.fishDexAdd(+i, lastSeller + '님에게 삼')));
-    const iPrice = (i) => (isDes(i) ? 50 : isCrop(i) ? api.farm.price(i.slice(2)) : price(+i));
+    const iGive = (i, n) => (isVar(i) ? VI().give(i, n) : isDes(i) ? api.design && api.design.give(i, dGet(i), n, lastSeller) : isCrop(i) ? api.farm.give(i.slice(2), n) : (addFish(i, n), api.fishDexAdd && api.fishDexAdd(+i, lastSeller + '님에게 삼')));
+    const iPrice = (i) => (isVar(i) ? VI().price(i) : isDes(i) ? 50 : isCrop(i) ? api.farm.price(i.slice(2)) : price(+i));
     const unit = (i) => (isCrop(i) || isDes(i) ? '개' : '마리');
     const TIERC = () => S().TIERS;
 
@@ -289,7 +291,7 @@
       const total = ids.reduce((a, i) => a + bagValue(i), 0);
       const T = TIERC();
       const offers = []; const allRecs = []; peers.forEach((p) => allRecs.push(p)); if (api.offlineRecs) allRecs.push(...api.offlineRecs()); allRecs.forEach((p) => { const mk = p.extra && Array.isArray(p.extra.mk) ? p.extra.mk : []; mk.forEach(([i, n, pr]) => { if (itemOk(i) && n > 0 && pr > 0) offers.push([p, normI(i), +n, +pr]); }); });
-      const dexL = load('eb_dex', []) || []; const isNewDex = (i) => !isCrop(i) && !isDes(i) && !dexL.includes(+i);
+      const dexL = load('eb_dex', []) || []; const isNewDex = (i) => !isCrop(i) && !isDes(i) && !isVar(i) && !dexL.includes(+i);
       const fishN = ids.reduce((a, i) => a + bag[i], 0);
       let h = '<div class="subtabs" role="tablist"' + (group === 'shop' ? ' hidden' : '') + '>' + [['farm', '텃밭', api.farm ? api.farm.readyCount() : 0], ['bag', '물고기', fishN], ['aqua', '어항', api.aqua ? api.aqua.pouchCount() : 0], ['trade', '장터', offers.length], ['box', '상자', 0]].filter(([k]) => GROUPS[group].includes(k)).map(([k, l, n]) => '<button type="button" role="tab" data-msub="' + k + '" aria-selected="' + (sub === k) + '">' + l + (n ? ' <i class="cnt">' + n + '</i>' : '') + '</button>').join('') + '</div>';
       if (group === 'sea') { const td = today(); const cn = api.farm && api.farm.cropName ? api.farm.cropName(td.crop) : td.crop;
@@ -412,7 +414,7 @@
     setTimeout(publish, 4000);
     // 1.16: 농장·바다(텃밭·물고기·어항)와 상점(장터·상자)으로 나눠 보여줘요
     function setGroup(g, s2) { group = GROUPS[g] ? g : 'sea'; if (s2 && GROUPS[group].includes(s2)) sub = s2; if (!GROUPS[group].includes(sub)) sub = GROUPS[group][0]; }
-    return { onMail, want: (i) => { i = normI(i); if (!itemOk(i)) return false; const k = wants.indexOf(i); if (k >= 0) wants.splice(k, 1); else { wants.unshift(i); wants = wants.slice(0, 5); } store('eb_want', wants); publish(); api.toast(k >= 0 ? '구해요에서 뺐어요' : '친구들 장터에 「구해요」를 올렸어요', 1800); return k < 0; }, wanting: (i) => wants.includes(normI(i)), setGroup, openSub: (k) => { sub = k; render(); }, onEvent, onPresence, addFish, takeFish, bag: () => bag, addListing, listedOf: (i) => listings.filter((l) => l.i === i && !l.esc).reduce((a, l) => a + l.n, 0), render, showProfile, onTab: (n) => { if (n === 'market') render(); if (n === 'friends') renderProfiles(); }, price };
+    return { onMail, want: (i) => { i = normI(i); if (!itemOk(i)) return false; const k = wants.indexOf(i); if (k >= 0) wants.splice(k, 1); else { wants.unshift(i); wants = wants.slice(0, 5); } store('eb_want', wants); publish(); api.toast(k >= 0 ? '구해요에서 뺐어요' : '친구들 장터에 「구해요」를 올렸어요', 1800); return k < 0; }, wanting: (i) => wants.includes(normI(i)), unwant: (i) => { i = normI(i); const k = wants.indexOf(i); if (k < 0) return; wants.splice(k, 1); store('eb_want', wants); publish(); }, setGroup, openSub: (k) => { sub = k; render(); }, onEvent, onPresence, addFish, takeFish, bag: () => bag, addListing, listedOf: (i) => listings.filter((l) => l.i === i && !l.esc).reduce((a, l) => a + l.n, 0), render, showProfile, onTab: (n) => { if (n === 'market') render(); if (n === 'friends') renderProfiles(); }, price };
   }
   root.EB_MARKET = { init, RANGE, BOXES };
 })(typeof window !== 'undefined' ? window : globalThis);

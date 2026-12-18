@@ -360,7 +360,7 @@
       h += '<p class="hint"><b>매일 수입:</b> 어항에 3시간 넘게 있던 물고기는 하루에 한 번 그날 시세의 절반을 벌어와요 (지금 하루 약 ' + st.tank.reduce((a, f) => a + income(f), 0) + '♥). 빼면 시간을 처음부터 다시 세요. 2시간마다 먹이를 줄 수 있어요. 물고기 한 마리당 하트 방울 1개(변이는 2개), 하루 ' + DAY_CAP + '개까지. 친구들이 프로필에서 내 어항을 구경할 수 있어요.</p></section>';
       if (st.pouch.length) {
         h += '<section class="card"><header class="ch"><b>변이 물고기 보관함</b><span class="sub">황금은 2배, 무지개는 5배 값</span></header><ul class="aql">' +
-          st.pouch.map((f, k) => '<li class="v' + f.v + '"><span class="ic">' + svg(f, 2) + '</span><span>' + esc(fullName(f)) + ' <em>' + f.sz + 'cm</em></span><button type="button" class="btn sm primary" data-pin="' + k + '">어항에</button><button type="button" class="btn sm" data-psell="' + k + '">' + priceOf(f) + '♥에 팔기</button></li>').join('') + '</ul></section>';
+          st.pouch.map((f, k) => '<li class="v' + f.v + '"><span class="ic">' + svg(f, 2) + '</span><span>' + esc(fullName(f)) + ' <em>' + f.sz + 'cm</em></span><button type="button" class="btn sm primary" data-pin="' + k + '">어항에</button><button type="button" class="btn sm" data-psell="' + k + '">' + priceOf(f) + '♥에 팔기</button>' + (api.listItem ? '<button type="button" class="btn sm ghost" data-plist="' + k + '">장터에</button>' : '') + '</li>').join('') + '</ul></section>';
       }
       h += '<section class="card"><header class="ch"><b>가방에서 넣기</b><span class="sub">누르면 1마리 들어가요</span></header>' +
         (bagIds.length ? '<div class="aqbag">' + bagIds.map((i) => '<button type="button" class="aqb" data-in="' + i + '"><span class="ic">' + S().fishSprite(i, 2) + '</span><em>' + nm(i) + ' ×' + bag[i] + '</em></button>').join('') + '</div>' : '<p class="empty">가방이 비었어요. 연못에서 낚시해 보세요.</p>') + '</section>';
@@ -374,6 +374,7 @@
       box.querySelectorAll('[data-out]').forEach((b) => b.addEventListener('click', () => takeOut(+b.dataset.out)));
       box.querySelectorAll('[data-pin]').forEach((b) => b.addEventListener('click', () => putFromPouch(+b.dataset.pin)));
       box.querySelectorAll('[data-psell]').forEach((b) => b.addEventListener('click', () => sellPouch(+b.dataset.psell)));
+      box.querySelectorAll('[data-plist]').forEach((b) => b.addEventListener('click', () => { const f = st.pouch[+b.dataset.plist]; if (!f) return; const li = b.closest('li'); const old = li.querySelector('.lform'); if (old) { old.remove(); return; } const d = document.createElement('div'); d.className = 'lform'; d.innerHTML = '<label>값 <input type="number" min="1" max="99999" value="' + priceOf(f) + '" class="lp"></label><button type="button" class="btn sm primary">장터에 올리기</button>'; li.appendChild(d); d.querySelector('button').addEventListener('click', () => { api.listItem('v:' + f.i + '.' + f.v + '.' + f.sz, 1, Math.round(+d.querySelector('.lp').value)); render(); }); }));
       box.querySelectorAll('[data-in]').forEach((b) => b.addEventListener('click', () => putFromBag(+b.dataset.in)));
       const dx = box.querySelector('[data-dex]'); if (dx) dx.addEventListener('click', dexClaim);
       const ed = box.querySelector('[data-edit]'); if (ed) ed.addEventListener('click', () => { editing = true; sel = -1; render(); });
@@ -406,11 +407,13 @@
       const ov = document.createElement('div'); ov.className = 'fdex'; ov.dataset.i = i;
       ov.innerHTML = '<div class="fdcard" role="dialog" aria-label="' + esc(nm(i)) + ' 도감"><header><b>' + esc(nm(i)) + '</b>' + TI.badge(TI.tierOfFish(F[3])) + '<button type="button" class="icon-btn" data-x aria-label="닫기">✕</button></header>' +
         '<div class="fdpic">' + S().fishSprite(i, 8) + '</div>' +
+        (api.wanting && api.wanting(i) ? '<p class="fdwant">🔎 장터에 구해요를 올려 둔 물고기예요 <button type="button" class="btn sm" data-unwant>구해요 취소</button></p>' : '') +
         '<div class="fdfacts"><span>잡은 수 <b>' + (o.n || (rec[i] ? '1+' : 0)) + '</b></span><span>가방 <b>' + bag + '</b></span><span>오늘 값 <b>' + price + '♥</b></span>' + (odds != null ? '<span>잡히면 이 종일 확률 <b>' + (odds >= 1 ? odds.toFixed(1) : odds.toFixed(2)) + '%</b></span>' : '') + '</div>' +
         '<div class="fdrec"><div class="big"><em>🏆 내 최대</em><b>' + (o.max ? o.max + 'cm' : '—') + '</b><small>' + ago(o.maxAt) + '</small>' + (g.max ? '<span class="grp' + (mine('max') ? ' me' : '') + '">' + (mine('max') ? '👑 그룹 최고 기록!' : '그룹 최고: ' + esc(g.max[1]) + ' ' + g.max[0] + 'cm') + '</span>' : '') + '<button type="button" class="btn sm primary" data-brag="max"' + (o.max ? '' : ' disabled') + '>큰 거 자랑하기</button></div>' +
           '<div class="small"><em>🐣 내 최소</em><b>' + (o.min ? o.min + 'cm' : '—') + '</b><small>' + ago(o.minAt) + '</small>' + (g.min ? '<span class="grp' + (mine('min') ? ' me' : '') + '">' + (mine('min') ? '🔍 그룹 최소 기록!' : '그룹 최소: ' + esc(g.min[1]) + ' ' + g.min[0] + 'cm') + '</span>' : '') + '<button type="button" class="btn sm" data-brag="min"' + (o.min ? '' : ' disabled') + '>작은 거 자랑하기</button></div></div>' +
         (o.n ? '' : '<p class="sub">이번 업데이트 전에 잡은 건 최대 크기와 지금 가방에 있는 크기로 기록을 채웠어요.</p>') + '</div>';
       document.body.appendChild(ov); api.dragging(true);
+      { const uw = ov.querySelector('[data-unwant]'); if (uw) uw.addEventListener('click', () => { if (api.wantItem) api.wantItem(i); uw.parentElement.remove(); }); }
       const close = () => { ov.remove(); api.dragging(false); document.removeEventListener('keydown', key, true); };
       const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
       document.addEventListener('keydown', key, true);
@@ -428,7 +431,19 @@
     }
     setTimeout(syncExtra, 2500);
     const feedReady = () => st.tank.length > 0 && Date.now() >= st.fed + FEED_COOL && !(st.hbDay === today() && st.hb >= DAY_CAP);
-    return { dexCard, onRec, stat: (i) => fst[i], feed, feedReady, onCatch, render, mini, animateIn, visit, onMail, share, cleanDeco, record: (i) => rec[i] || 0, pouchCount: () => st.pouch.length, tankList: () => st.tank.map((f) => [f.i, f.v || 0]),
+    // 1.26.3: 황금·무지개 물고기를 장터에 따로 올려요. 아이템 키는 'v:번호.변이.크기'
+    const vParse = (key) => { const a = String(key).slice(2).split('.').map(Number); return { i: a[0], v: a[1], sz: a[2] }; };
+    const vMatch = (f, q) => f.i === q.i && (f.v || 0) === q.v && f.sz === q.sz;
+    const varItem = {
+      ok: (key) => { const q = vParse(key); return !!(S().FISH[q.i] && (q.v === 1 || q.v === 2) && q.sz > 0 && q.sz < 1000); },
+      name: (key) => { const q = vParse(key); return VAR[q.v] + ' ' + nm(q.i) + ' ' + q.sz + 'cm'; },
+      svg: (key, px) => svg(vParse(key), px || 2),
+      price: (key) => priceOf(vParse(key)),
+      have: (key) => { const q = vParse(key); return st.pouch.filter((f) => vMatch(f, q)).length; },
+      take: (key, n) => { const q = vParse(key); for (let k = 0; k < n; k++) { const j = st.pouch.findIndex((f) => vMatch(f, q)); if (j >= 0) st.pouch.splice(j, 1); } save(); render(); },
+      give: (key, n) => { const q = vParse(key); for (let k = 0; k < n; k++) st.pouch.push({ i: q.i, v: q.v, sz: q.sz, at: Date.now() }); save(); render(); },
+    };
+    return { varItem, dexCard, onRec, stat: (i) => fst[i], feed, feedReady, onCatch, render, mini, animateIn, visit, onMail, share, cleanDeco, record: (i) => rec[i] || 0, pouchCount: () => st.pouch.length, tankList: () => st.tank.map((f) => [f.i, f.v || 0]),
       room: () => Math.max(0, cap() - st.tank.length),   // 1.26: 물고기 가방에서 바로 어항에 넣기
       putIn: (i) => { const n = st.tank.length; putFromBag(i); const ok = st.tank.length > n; if (ok) api.toast(nm(i) + '을(를) 어항에 넣었어요 · 남은 자리 ' + Math.max(0, cap() - st.tank.length) + '칸', 1800); return ok; } };
   }

@@ -1671,7 +1671,7 @@
     presenceText, cardRec, offlineRecs, groupCode: () => (group ? N.fmtCode(group.code) : ''), sendPhotoFile: (f) => sendPhoto(f), cardsRaw: () => cards, syncAcc: () => extras && extras.syncExtra(), equippedAcc: () => (extras ? extras.equipped() : []),
     grantTrial: (k, ms) => !!(grow && grow.grantTrial(k, ms)),
     listItem: (i, n, p) => market && market.addListing(i, n, p),
-    listedOf: (i) => (market ? market.listedOf(i) : 0), wantItem: (i) => (market ? market.want(i) : false), wanting: (i) => (market ? market.wanting(i) : false),
+    listedOf: (i) => (market ? market.listedOf(i) : 0), wantItem: (i) => (market ? market.want(i) : false), unwantItem: (i) => (market && market.unwant ? market.unwant(i) : 0), wanting: (i) => (market ? market.wanting(i) : false),
     refreshAcc: () => { if (!extras) return; extras.applyAcc(me); peers.forEach((r) => extras.applyAcc(r)); },
     onFloor: () => api.farm && api.farm.overlay(),
     setExtra: (o) => {
