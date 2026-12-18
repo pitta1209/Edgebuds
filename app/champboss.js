@@ -161,7 +161,7 @@
   // ----- 움직임: 예고 → 등장 → 공격 준비 → 공격(배치기) → 빈틈 → 퇴장 (총 4.4초) -----
   const HX = 100, HY = 100;   // 도화지 안 머리 위치 (고정) → 화면 머리 위치에 맞춰 붙여요
   const lerp = (a, b, f) => a + (b - a) * f, E = A.ease;
-  const S_EMERGE = 1.2, S_APEX = 1.7, S_DIVE = 2.05, S_HIT = 2.3, S_FLOP = 3.5, S_END = 4.85;
+  const S_EMERGE = 1.2, S_APEX = 1.7, S_DIVE = 2.05, S_HIT = 2.3, S_FLOP = 3.5 + 4.5, S_END = 4.85 + 4.5;   // 1.24: 빈틈을 길게 (총 약 10초)
   function pose(t, P) {
     // P: 강 위치(rx,ry) · 착지점(lx,ly) · 퇴장 강 위치(ex,ey)
     const wave = (k, a, sp) => Math.sin(t * sp + k) * a;
@@ -199,7 +199,7 @@
     b.imageSmoothingEnabled = false; b.drawImage(c, Math.round(o.x - HX * 2), Math.round(o.y - HY * 2), W * 2, H * 2); b.restore();
     if (o.dive > 0.55) { const q = (o.dive - 0.55) / 0.45; b.fillStyle = 'rgba(255,255,255,.85)'; b.beginPath(); b.ellipse(P.ex, P.ey, 10 + q * 16, 3 + q * 2, 0, 0, 7); b.fill(); }
     if (t > S_HIT && t < S_HIT + 0.9) { const f = (t - S_HIT) / 0.9; const _b = b; (A.layer === 'back' ? (fn) => A.front.push(fn) : (fn) => fn())(() => { const b = _b; b.save(); b.globalAlpha = 1 - Math.max(0, f - 0.6) / 0.4; b.font = 'bold 16px sans-serif'; b.textAlign = 'center'; b.lineWidth = 4; b.strokeStyle = '#3a2420'; const ty = P.ly - 70 - f * 14, sc = 1 + Math.max(0, 0.25 - f) * 2; b.translate(P.lx + 30, ty); b.scale(sc, sc); b.strokeText('철퍼덕!', 0, 0); b.fillStyle = '#ffe36b'; b.fillText('철퍼덕!', 0, 0); b.restore(); }); }
-    return t >= S_DIVE && t < S_FLOP ? 999 : P.ly + 6;   // 공격~빈틈엔 맨 앞
+    return t >= S_DIVE && t < S_HIT + 0.8 ? 999 : P.ly + 6;   // 공격~빈틈엔 맨 앞
   }
   root.EB_BOSSART.BOSS.koi = { W, H, koi, render, PAL, fx, SIL, seq, LIFE: S_END + 0.9, HIT: S_HIT };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -275,7 +275,7 @@
   }
   const SIL = [{ name: 'A · 낮은 돔 + 외눈 기둥', v: 'A' }, { name: 'B · 납작한 원반', v: 'B' }, { name: 'C · 서 있는 휴지통', v: 'C' }];
   // 6단계: 예고(경고음·바닥 진동) → 등장(오른쪽에서 굴러옴) → 준비(멈칫, 노즐 내림) → 공격(물 분사, 전원 미끌) → 빈틈(쓰레기로 착각 "?") → 퇴장(후진 삐삐)
-  const T1 = 1.2, T2 = 1.9, T3 = 2.25, T4 = 2.4, T5 = 3.7, T6 = 4.8;
+  const T1 = 1.2, T2 = 1.9, T3 = 2.25, T4 = 2.4, T5 = 3.7 + 4.5, T6 = 4.8 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, top = P.top, sx0 = P.lx + 170, stopX = P.lx + 70;
     if (t < T1) { if (Math.floor(t * 6) % 2) { b.fillStyle = 'rgba(255,59,92,.25)'; b.fillRect(0, top - 4, 480, 4); } b.font = 'bold 10px sans-serif'; b.textAlign = 'center'; b.fillStyle = '#ff3b5c'; if (Math.floor(t * 4) % 2) b.fillText('삐- 삐-', P.lx + 130, top - 30); for (let k = 0; k < 6; k++) { b.fillStyle = 'rgba(200,220,255,.4)'; b.fillRect(P.lx + 60 + k * 14 + Math.sin(t * 40 + k) * 2, top - 2, 6, 1); } return; }
@@ -285,14 +285,14 @@
     else if (t < T5) { x = stopX; o.nozzle = 1; const f = (t - T3) / (T5 - T3); o.water = Math.max(0, 1 - f * 2.5); tilt = Math.sin(t * 40) * 0.01; if (t > T4 + 0.5) { o.eye = '?'; o.look = 0; } }
     else { const f = (t - T5) / (T6 - T5), fe = E.inOut(f); x = lerp(stopX, stopX + 230, fe); tilt = 0.05; o.eye = f < 0.5 ? 'spin' : 'x'; o.dent = 1; o.water = 0; o.wheel = t * 14; }
     // 물 분사: 트랙 전체로 부채꼴
-    if (t > T3 && t < T5 - 0.4) { const f = (t - T3) / (T5 - 0.4 - T3); for (let k = 0; k < 40; k++) { const fan = k / 40, ex = x - 10 - fan * 160, ey = top + 6 + ((k * 37) % 90), ph = (t * 3 + k * 0.13) % 1; b.fillStyle = k % 3 ? 'rgba(160,230,255,.85)' : 'rgba(255,255,255,.9)'; b.fillRect(lerp(x - 14, ex, ph), lerp(top - 20, ey, ph * ph), 2, 2); } b.fillStyle = 'rgba(140,210,255,' + (0.25 * (1 - f)) + ')'; b.fillRect(x - 170, top + 4, 160, 100); }
+    if (t > T3 && t < T4 + 1.0) { const f = (t - T3) / (T4 + 1.0 - T3); for (let k = 0; k < 40; k++) { const fan = k / 40, ex = x - 10 - fan * 160, ey = top + 6 + ((k * 37) % 90), ph = (t * 3 + k * 0.13) % 1; b.fillStyle = k % 3 ? 'rgba(160,230,255,.85)' : 'rgba(255,255,255,.9)'; b.fillRect(lerp(x - 14, ex, ph), lerp(top - 20, ey, ph * ph), 2, 2); } b.fillStyle = 'rgba(140,210,255,' + (0.25 * (1 - f)) + ')'; b.fillRect(x - 170, top + 4, 160, 100); }
     if (t > T3 && t < T5 + 1) { b.fillStyle = 'rgba(160,220,255,.18)'; b.fillRect(x - 190, top + 4, 190, 110); }   // 젖은 바닥 자국
     A.shadow(b, x, top + 2, 46, 0.35);
     const c = render(o); A.blit(b, c, AX, AY, x, top + 4, true);
     if (o.eye === '?' && t < T5) { const f = (t - T4 - 0.5) / 1; b.font = 'bold 10px sans-serif'; b.textAlign = 'center'; b.fillStyle = '#3ff0ff'; b.fillText('쓰레기 발견?', x - 10, top - 74 + Math.sin(t * 6) * 2); for (let k = 0; k < 5; k++) { const ph = (t * 2 + k / 5) % 1; b.fillStyle = 'rgba(255,255,255,.6)'; b.fillRect(lerp(x - 120, x - 30, ph), top + 20 + k * 10 - ph * 20, 3, 1); } }
     if (t > T5 && t < T5 + 0.9) { A.pop(b, '쿵!', x + 10, top - 60, (t - T5) / 0.9, '#ff8ad6'); for (let k = 0; k < 4; k++) { const ph = (t * 1.5 + k / 4) % 1; b.fillStyle = 'rgba(120,120,140,' + (0.5 * (1 - ph)) + ')'; b.beginPath(); b.arc(x + 20 + Math.sin(ph * 6) * 3, top - 40 - ph * 30, 3 + ph * 5, 0, 7); b.fill(); } }
     if (t > T5 && Math.floor(t * 4) % 2) { b.font = 'bold 9px sans-serif'; b.fillStyle = '#ffe14f'; b.textAlign = 'center'; b.fillText('삐삐 후진', x, top - 70); }
-    return t >= T3 && t < T5 + 0.9 ? 999 : P.top + 2;
+    return t >= T3 && t < T4 + 0.8 ? 999 : P.top + 2;
   }
   root.EB_BOSSART.BOSS.robot = { W, H, AX, AY, render, SIL, seq, LIFE: T6, HIT: T4 };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -341,7 +341,7 @@
   }
   const SIL = [{ name: 'A · 박힌 나무·표지판 눈덩이', v: 'A' }, { name: 'B · 3단 눈사람', v: 'B' }, { name: 'C · 눈사태 덩어리', v: 'C' }];
   // 예고(눈가루 · 땅 울림) → 등장(왼쪽 뒤에서 굴러옴, 점점 커짐) → 준비(대상 레인으로 방향 틀기) → 공격(덮침) → 빈틈(멈춰 서서 어지러움, 표지판 툭) → 퇴장(비틀비틀 다시 굴러 나감)
-  const T1 = 1.2, T2 = 1.8, T3 = 2.05, T4 = 2.3, T5 = 3.7, T6 = 4.8;
+  const T1 = 1.2, T2 = 1.8, T3 = 2.05, T4 = 2.3, T5 = 3.7 + 4.5, T6 = 4.8 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, tg = P.ts[0], lane = tg.gy;
     if (t < T1) { for (let k = 0; k < 18; k++) { const ph = ((t * 0.8 + k * 0.17) % 1); b.fillStyle = 'rgba(255,255,255,.85)'; b.fillRect(20 + (k * 53) % 200, ph * 200, 2, 2); } for (let k = 0; k < 8; k++) { b.fillStyle = 'rgba(150,185,215,.5)'; b.fillRect(tg.x - 120 + k * 14 + Math.sin(t * 50 + k) * 2, lane + 3, 6, 1); } A.shadow(b, tg.x - 110 + t * 20, lane + 2, 10 + t * 14, 0.15 + t * 0.12); return; }
@@ -356,7 +356,7 @@
     if (t > T4 && t < T4 + 0.9) A.pop(b, '쿵!', x, lane - 80, (t - T4) / 0.9, '#bfe8ff');
     if (t > T4 + 0.4 && t < T5) { for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; b.fillStyle = '#ffe36b'; b.fillRect(x + Math.cos(a) * 18, y - 70 + Math.sin(a) * 5, 3, 3); } b.font = 'bold 9px sans-serif'; b.fillStyle = '#fff'; b.textAlign = 'center'; b.fillText('어지러워…', x, y - 80); }
     A.drops(b, t, T4, x, lane - 10, 30, () => '#ffffff', 1.2, 0.5);
-    return t >= T3 && t < T5 ? 999 : y;
+    return t >= T3 && t < T4 + 0.8 ? 999 : y;
   }
   root.EB_BOSSART.BOSS.snowball = { W, H, AX, AY, render, SIL, seq, LIFE: T6, HIT: T4 };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -409,7 +409,7 @@
   }
   const SIL = [{ name: 'A · 옆모습, 꼬리 말아 올림', v: 'A' }, { name: 'B · 정면, 집게 치켜듦', v: 'B' }, { name: 'C · 꼬리 일자로 세움', v: 'C' }];
   // 예고(모래 아래로 무언가 지나감) → 등장(선두 앞에서 솟음) → 준비(꼬리 들고 집게 벌림) → 공격(꼬리로 찍기, 모래 뿌림) → 빈틈(제 꼬리에 찔릴 뻔 "!") → 퇴장(다시 파고듦)
-  const T1 = 1.2, T2 = 1.7, T3 = 2.15, T4 = 2.35, T5 = 3.8, T6 = 4.8;
+  const T1 = 1.2, T2 = 1.7, T3 = 2.15, T4 = 2.35, T5 = 3.8 + 4.5, T6 = 4.8 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, lead0 = Math.max(...P.ts0.map((q) => q.x)), lead = Math.max(...P.ts.map((q) => q.x)), gyL = P.ts[0].gy, X = lead0 + 120, Y = P.top + 2;
     if (t < T1) { const bx = lerp(lead + 160, X, t / T1); b.fillStyle = 'rgba(170,115,60,.55)'; b.beginPath(); b.ellipse(bx, Y - 2, 16, 4, 0, Math.PI, 0); b.fill(); for (let k = 0; k < 6; k++) { const ph = (t * 3 + k / 6) % 1; b.fillStyle = 'rgba(214,163,97,.9)'; b.fillRect(bx - 10 + k * 4, Y - 4 - ph * 8, 2, 2); } return; }
@@ -425,7 +425,7 @@
     if (t > T4 && t < T4 + 0.8) { A.drops(b, t, T4, lead + 10, gyL - 10, 40, (k) => k % 2 ? '#e3b877' : '#c99a62', 1.1, 0.5); A.pop(b, '찰싹!', lead + 20, gyL - 60, (t - T4) / 0.8, '#ffd27a'); }
     if (o.eye === 'wide') { A.pop(b, '!!', X - 50, Y - 70, 0.3, '#ff6a2a'); }
     if (t > T5) A.drops(b, t, T5, X, Y - 6, 24, (k) => k % 2 ? '#e3b877' : '#c99a62', 0.9, 0.5);
-    return t >= T2 && t < T5 ? 999 : Y;
+    return t >= T2 && t < T4 + 0.8 ? 999 : Y;
   }
   root.EB_BOSSART.BOSS.scorpion = { W, H, AX, AY, render, SIL, seq, LIFE: T6, HIT: T4 };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -470,7 +470,7 @@
   }
   const SIL = [{ name: 'A · S자 목 + 날개 반쯤 펼침', v: 'A' }, { name: 'B · 웅크린 정면', v: 'B' }, { name: 'C · 뱀처럼 긴 몸', v: 'C' }];
   // 예고(용암 거품·붉은 빛) → 등장(둑 뒤 용암에서 목이 솟음) → 준비(숨 들이마심, 코 간질) → 공격(재채기와 함께 불덩이 폭발) → 빈틈(민망, 콧김 연기) → 퇴장(용암으로 가라앉음)
-  const T1 = 1.2, T2 = 1.8, T3 = 2.5, T4 = 2.6, T5 = 3.9, T6 = 4.8;
+  const T1 = 1.2, T2 = 1.8, T3 = 2.5, T4 = 2.6, T5 = 3.9 + 4.5, T6 = 4.8 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, xs = P.ts0.map((q) => q.x), lead = Math.max(...xs), X = lead + 150, Y = P.top + 4, now = Math.max(...P.ts.map((q) => q.x));
     if (t < T1) { for (let k = 0; k < 6; k++) { const ph = (t * 1.5 + k / 6) % 1; b.fillStyle = 'rgba(255,' + (120 + k * 15) + ',60,' + (1 - ph) + ')'; b.beginPath(); b.arc(X - 30 + k * 12, Y - 4 - ph * 10, 2 + ph * 3, 0, 7); b.fill(); } b.fillStyle = 'rgba(255,100,40,' + (0.1 + t * 0.15) + ')'; b.beginPath(); b.ellipse(X, Y, 60, 12, 0, 0, 7); b.fill(); return P.top; }
@@ -531,7 +531,7 @@
   }
   const SIL = [{ name: 'A · 둥근 머리 + 휘는 다리 8개', v: 'A' }, { name: 'B · 다리 곧게 내림', v: 'B' }, { name: 'C · 머리만 크게', v: 'C' }];
   // 예고(거품·모래 꿈틀) → 등장(둑 모래에서 머리가 솟음) → 준비(다리 흔들며 노림) → 공격(다리 2개가 둘을 붙잡음) → 빈틈(다리끼리 꼬여 "?") → 퇴장(모래로 쏙)
-  const T1 = 1.2, T2 = 1.75, T3 = 2.1, T4 = 2.35, T5 = 3.8, T6 = 4.8;
+  const T1 = 1.2, T2 = 1.75, T3 = 2.1, T4 = 2.35, T5 = 3.8 + 4.5, T6 = 4.8 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, X = Math.max(...P.ts0.map((q) => q.x)) + 90, Y = P.top + 4;
     if (t < T1) { for (let k = 0; k < 10; k++) { const ph = (t * 1.3 + k / 10) % 1; b.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - ph)) + ')'; b.beginPath(); b.arc(X - 30 + (k * 23) % 60, Y - ph * 60, 1.5 + (k % 3), 0, 7); b.stroke(); } b.fillStyle = 'rgba(80,40,90,' + (0.1 + t * 0.15) + ')'; b.beginPath(); b.ellipse(X, Y, 40 + Math.sin(t * 10) * 3, 8, 0, 0, 7); b.fill(); return P.top; }
@@ -585,7 +585,7 @@
   }
   const SIL = [{ name: 'A · 긴 몸 + 큰 머리 + 긴 지느러미', v: 'A' }, { name: 'B · 동그란 구름', v: 'B' }, { name: 'C · 막대 모양', v: 'C' }];
   // 예고(거대한 그림자가 트랙을 덮음 · zzz) → 등장(오른쪽 하늘에서 둥실) → 준비(숨을 크게 들이마심) → 공격(하품 바람 → 꼴찌 둘이 날아감) → 빈틈(코 골며 잠꼬대) → 퇴장(왼쪽으로 흘러가며 꼬리가 구름으로)
-  const T1 = 1.2, T2 = 2.0, T3 = 2.35, T4 = 2.5, T5 = 3.9, T6 = 4.9;
+  const T1 = 1.2, T2 = 2.0, T3 = 2.35, T4 = 2.5, T5 = 3.9 + 4.5, T6 = 4.9 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, cx = 240, cy = 70;
     const sh = (a, x) => { b.fillStyle = 'rgba(60,80,130,' + a + ')'; b.beginPath(); b.ellipse(x, P.top + 40, 150, 26, 0, 0, 7); b.fill(); };
@@ -599,7 +599,7 @@
     A.blit(b, render(o), AX, AY, x, y);
     if (o.fade > 0) for (let k = 0; k < 10; k++) { b.fillStyle = 'rgba(255,255,255,' + (0.9 - o.fade * 0.6) + ')'; b.beginPath(); b.arc(x + 150 + k * 9 + o.fade * 40, y - 10 + Math.sin(k + t) * 8, 6 + k, 0, 7); b.fill(); }
     // 하품 바람: 꼴찌 둘 뒤에서 앞으로 밀어줌
-    if (t > T3 && t < T5 - 0.3) { const f = (t - T3) / (T5 - 0.3 - T3); const wind = () => { P.ts.forEach((q) => { for (let k = 0; k < 6; k++) { const x0 = q.x - 70 + ((f * 260 + k * 17) % 90); b.strokeStyle = 'rgba(255,255,255,.9)'; b.beginPath(); b.moveTo(x0, q.gy - 6 - k * 5); b.quadraticCurveTo(x0 + 10, q.gy - 9 - k * 5, x0 + 22, q.gy - 6 - k * 5); b.stroke(); } }); }; A.layer === 'back' ? A.front.push(wind) : wind(); }
+    if (t > T3 && t < T4 + 2.6) { const f = (t - T3) / (T4 + 2.6 - T3); const wind = () => { P.ts.forEach((q) => { for (let k = 0; k < 6; k++) { const x0 = q.x - 70 + ((f * 260 + k * 17) % 90); b.strokeStyle = 'rgba(255,255,255,.9)'; b.beginPath(); b.moveTo(x0, q.gy - 6 - k * 5); b.quadraticCurveTo(x0 + 10, q.gy - 9 - k * 5, x0 + 22, q.gy - 6 - k * 5); b.stroke(); } }); }; A.layer === 'back' ? A.front.push(wind) : wind(); }
     if (t > T3 && t < T3 + 0.8) A.pop(b, '하아암~', x - 120, y - 10, (t - T3) / 0.8, '#ffffff');
     if (t > T4 + 0.8 && t < T5 + 0.2) { const r = 4 + Math.abs(Math.sin(t * 2.5)) * 8; b.strokeStyle = 'rgba(200,230,255,.9)'; b.fillStyle = 'rgba(220,240,255,.5)'; b.beginPath(); b.arc(x - 112, y + 6, r, 0, 7); b.fill(); b.stroke(); b.font = 'bold 9px sans-serif'; b.fillStyle = '#fff'; b.textAlign = 'center'; b.fillText('음냐… 정어리 한 마리만…', x - 40, y - 52); }
     return 0;
@@ -643,7 +643,7 @@
   function render(o, variant) { return draw(o, variant).toCanvas(PAL, (i, X, Y, m, t, s, v, d) => (m === 1 || m === 4) && d >= 2 && hash(Math.floor(X / 3), Math.floor(Y / 3)) < 0.12 ? '#8a7a90' : null); }   // 벗겨진 페인트
   const SIL = [{ name: 'A · 지붕 + 기둥 + 목마', v: 'A' }, { name: 'B · 상자형 가판대', v: 'B' }, { name: 'C · 둥근 덩어리', v: 'C' }];
   // 예고(으스스한 음표 · 깜빡이는 불빛) → 등장(오른쪽 둑으로 굴러옴) → 준비(빙글빙글 빨라짐) → 공격(대상 레인으로 돌진) → 빈틈(목마끼리 싸우다 하나 튕겨 나감) → 퇴장(삐걱대며 굴러 나감)
-  const T1 = 1.2, T2 = 1.8, T3 = 2.15, T4 = 2.35, T5 = 3.8, T6 = 4.8;
+  const T1 = 1.2, T2 = 1.8, T3 = 2.15, T4 = 2.35, T5 = 3.8 + 4.5, T6 = 4.8 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, tg = P.ts[0], lane = tg.gy, stop = P.ts0[0].x + 90;
     if (t < T1) { for (let k = 0; k < 4; k++) { const ph = (t * 0.9 + k / 4) % 1; b.fillStyle = 'rgba(220,200,255,' + (1 - ph) + ')'; b.font = '10px sans-serif'; b.fillText(k % 2 ? '♪' : '♫', stop + 40 + k * 14, P.top - 20 - ph * 40); } return P.top; }
@@ -690,7 +690,7 @@
   function render(o, variant) { const g = draw(o, variant); return g.toCanvas(PAL, (i, X, Y, m, t, s, v, d) => m === 4 && (X % 5 === 0 || Y % 4 === 0) ? '#6a8ad0' : null); }
   const SIL = [{ name: 'A · 바퀴 6개 + 긴 카메라 목', v: 'A' }, { name: 'B · 상자 차', v: 'B' }, { name: 'C · 공 + 안테나', v: 'C' }];
   // 예고(삐-리리 통신음 · 먼지) → 등장(오른쪽에서 통통 튀며 옴) → 준비(카메라 목을 쭉 뺌) → 공격(선두 눈앞에서 플래시 "찰칵!") → 빈틈(사진 출력, 바퀴 헛돎) → 퇴장(저중력으로 통통 튀며 떠남)
-  const T1 = 1.2, T2 = 1.85, T3 = 2.2, T4 = 2.35, T5 = 3.8, T6 = 4.8;
+  const T1 = 1.2, T2 = 1.85, T3 = 2.2, T4 = 2.35, T5 = 3.8 + 4.5, T6 = 4.8 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, tg = P.ts[0], X0 = P.ts0[0].x + 120;
     if (t < T1) { if (Math.floor(t * 5) % 2) { b.font = 'bold 9px sans-serif'; b.fillStyle = '#5dff9a'; b.textAlign = 'center'; b.fillText('삐-리리…', X0 + 40, P.top - 24); } for (let k = 0; k < 5; k++) { b.fillStyle = 'rgba(220,224,232,.6)'; b.fillRect(X0 + 60 + k * 10 + Math.sin(t * 30 + k) * 2, P.top - 2 - (k % 2) * 2, 4, 2); } return P.top; }
@@ -738,7 +738,7 @@
   }
   const SIL = [{ name: 'A · 접시 위 사다리꼴 + 흘러내린 캐러멜', v: 'A' }, { name: 'B · 동그란 젤리', v: 'B' }, { name: 'C · 네모 케이크', v: 'C' }];
   // 예고(그림자가 커짐 · 휘이잉) → 등장(하늘에서 떨어짐) → 준비(떨어지며 늘어남) → 공격(중간 그룹 위로 철퍽, 납작) → 빈틈(멈춰도 계속 출렁출렁) → 퇴장(통 튀어 하늘로)
-  const T1 = 1.2, T2 = 1.9, T3 = 2.15, T4 = 2.3, T5 = 3.9, T6 = 4.8;
+  const T1 = 1.2, T2 = 1.9, T3 = 2.15, T4 = 2.3, T5 = 3.9 + 4.5, T6 = 4.8 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, xs = P.ts.map((q) => q.x), cx = xs.reduce((a, c) => a + c, 0) / xs.length + 10, ly = Math.max(...P.ts.map((q) => q.gy)) + 4;
     if (t < T1) { A.shadow(b, cx, ly, 10 + t * 30, 0.1 + t * 0.15); b.font = 'bold 9px sans-serif'; b.fillStyle = '#fff'; b.textAlign = 'center'; b.fillText('휘이잉~', cx, 40 + t * 20); return 0; }
@@ -750,7 +750,7 @@
     b.save(); b.globalAlpha = 0.9; A.blit(b, render(o), AX, AY, cx, y); b.restore();
     if (t > T4 && t < T4 + 0.8) A.pop(b, '철퍽!', cx, ly - 90, (t - T4) / 0.8, '#ffd27a');
     if (t > T4 + 0.8 && t < T5) { b.font = 'bold 9px sans-serif'; b.fillStyle = '#fff'; b.textAlign = 'center'; b.fillText('출렁~ 출렁~', cx, ly - 110 + Math.sin(t * 8) * 3); }
-    return t >= T3 && t < T5 ? 999 : (t >= T5 ? 0 : ly);
+    return t >= T3 && t < T4 + 0.8 ? 999 : (t >= T5 ? 0 : ly);
   }
   root.EB_BOSSART.BOSS.pudding = { W, H, AX, AY, render, SIL, seq, LIFE: T6, HIT: T4 };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -786,7 +786,7 @@
   }
   const SIL = [{ name: 'A · 숲이 자란 반원 등껍질 + 목', v: 'A' }, { name: 'B · 동그란 바위', v: 'B' }, { name: 'C · 납작한 언덕', v: 'C' }];
   // 예고(쿵… 쿵… 발소리 · 먼지) → 등장(둑에서 고개를 내밂) → 준비(두리번, 하품) → 공격(트랙으로 한 발 — 모두 멈춰서 기다림) → 빈틈(천천히 건너가며 졸기) → 퇴장(트랙 아래로 사라짐)
-  const T1 = 1.2, T2 = 1.9, T3 = 2.2, T4 = 2.35, T5 = 4.0, T6 = 4.9;
+  const T1 = 1.2, T2 = 1.9, T3 = 2.2, T4 = 2.35, T5 = 4.0 + 4.5, T6 = 4.9 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, X = Math.max(...P.ts0.map((q) => q.x)) + 80, bot = 270 + 30;
     if (t < T1) { if (Math.floor(t * 2.5) % 2) { A.pop(b, '쿵…', X + 20, P.top - 30, 0.3, '#c8fff4'); } for (let k = 0; k < 6; k++) { b.fillStyle = 'rgba(160,200,150,.5)'; b.fillRect(X - 20 + k * 8 + Math.sin(t * 20 + k), P.top - 1, 4, 2); } return P.top; }
@@ -796,7 +796,7 @@
     else if (t < T5) { const f = (t - T3) / (T5 - T3); y = lerp(P.top + 4, 230, f); o.step = t * 3; o.neck = 0.8; o.eye = f > 0.5 ? 'sleepy' : 'open'; }
     else { const f = (t - T5) / (T6 - T5); y = lerp(230, bot + 40, f); o.step = t * 3; }
     A.shadow(b, X, y, 54, 0.3); A.blit(b, render(o), AX, AY, X, y);
-    if (t > T3 && t < T5) { const dots = '.'.repeat(1 + Math.floor(t * 2) % 3); const wt = () => P.ts.forEach((q) => { b.font = 'bold 8px sans-serif'; b.fillStyle = '#fff'; b.textAlign = 'center'; b.fillText(dots, q.x + 4, q.gy - 38); }); A.layer === 'back' ? A.front.push(wt) : wt(); }
+    if (t > T3 && t < T4 + 1.4) { const dots = '.'.repeat(1 + Math.floor(t * 2) % 3); const wt = () => P.ts.forEach((q) => { b.font = 'bold 8px sans-serif'; b.fillStyle = '#fff'; b.textAlign = 'center'; b.fillText(dots, q.x + 4, q.gy - 38); }); A.layer === 'back' ? A.front.push(wt) : wt(); }
     if (t > T2 && t < T3 + 0.4) A.pop(b, '하암…', X - 60, y - 70, (t - T2) / (T3 + 0.4 - T2), '#c8fff4');
     if (t > T4 + 0.5 && t < T5) { b.font = 'bold 9px sans-serif'; b.fillStyle = '#c8fff4'; b.textAlign = 'center'; b.fillText('천천히… 천천히…', X, y - 96); }
     return y;
@@ -843,7 +843,7 @@
   }
   const SIL = [{ name: 'A · 용수철 목 + 꼬리깃 + 태엽', v: 'A' }, { name: 'B · 동그란 새', v: 'B' }, { name: 'C · 삼각 지붕형', v: 'C' }];
   // 예고(댕-댕- 종소리 · 그림자) → 등장(위에서 용수철로 튀어나옴) → 준비(태엽 감기, 고개 까딱) → 공격(1·2등을 차례로 콕콕) → 빈틈(틀린 시간 외침 "뻐꾹! 3시… 아니 7시?") → 퇴장(용수철로 다시 쏙)
-  const T1 = 1.2, T2 = 1.6, T3 = 2.0, T4 = 2.35, T5 = 3.8, T6 = 4.7;
+  const T1 = 1.2, T2 = 1.6, T3 = 2.0, T4 = 2.35, T5 = 3.8 + 4.5, T6 = 4.7 + 4.5;
   function seq(b, t, P) {
     const E = A.ease, ts = P.ts, home = { x: P.ts0[0].x + 60, y: 40 };
     if (t < T1) { if (Math.floor(t * 2.5) % 2) A.pop(b, '댕-', home.x + 30, home.y + 20, 0.3, '#ffe08a'); A.shadow(b, ts[0].x + 20, ts[0].gy + 2, 6 + t * 10, 0.1 + t * 0.1); return 0; }

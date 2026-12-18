@@ -185,6 +185,7 @@
       G.body.innerHTML = '<div class="chrace"><canvas class="chcv" width="960" height="540"></canvas><button type="button" class="btn sm chskip" hidden>결과 바로 보기</button></div>' +
         '<div class="chlegend">' + G.entries.map((e, i) => '<span class="' + (e.id === me.id ? 'mine' : '') + '"><i style="background:' + LANE_COL[i] + '">' + (i + 1) + '</i>' + avatarOf(e.animal) + '<b>' + esc(show[i].name) + '</b>' + (e.id ? '<em>' + G.bets[e.id] + '♥</em>' : '<em class="npc">NPC</em>') + '<small>' + esc(hiddenToMe(e.animal) ? '???' : C.info(e.animal).ab[0]) + '</small></span>').join('') + '</div>';
       G.cv = G.body.querySelector('.chcv');
+      // 1.24: 캔버스는 960×540 고정 (게임 픽셀 정확히 2배). 화면에 맞게 부드럽게 줄여서 보여줘요
       const fx = FX(); G.fx = fx;
       G.view = new root.EB_CHAMPVIEW.View(G.cv, { reduce: fx.reduce, skip: fx.skip }); G.view.setRace(G.sim, show, me.id);
       G.pre = 3; G.acc = 0; G.after = 0; G.last = performance.now();

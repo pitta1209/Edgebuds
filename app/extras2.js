@@ -377,7 +377,7 @@
       $('dexCount').textContent = dex.length + ' / ' + S().FISH.length;
       box.innerHTML = S().FISH.map(([n, c], i) => '<span class="dx' + (dex.includes(i) ? '' : ' no') + '" title="' + (dex.includes(i) ? n + (api.aqua && api.aqua.record(i) ? ' · 최대 ' + api.aqua.record(i) + 'cm' : '') : '???') + '">' +
         S().fishSprite(i, 3, !dex.includes(i)) + '<em>' + (dex.includes(i) ? n.replace(/ \(.*\)/, '') : '???') + '</em><i class="rar r' + S().FISH[i][3] + '"></i></span>').join('');
-      box.querySelectorAll('.dx').forEach((el, i) => { if (!dex.includes(i)) return; el.setAttribute('role', 'button'); el.tabIndex = 0; el.addEventListener('click', () => api.aqua && api.aqua.dexCard(i)); el.addEventListener('keydown', (e) => { if (e.key === 'Enter') api.aqua && api.aqua.dexCard(i); }); });
+      box.querySelectorAll('.dx').forEach((el, i) => { if (!dex.includes(i)) { el.setAttribute('role', 'button'); el.title = '친구 장터에 구해요 올리기'; if (api.wanting && api.wanting(i)) el.classList.add('wanted'); el.addEventListener('click', () => { if (api.wantItem) { const on = api.wantItem(i); el.classList.toggle('wanted', on); } }); return; } el.setAttribute('role', 'button'); el.tabIndex = 0; el.addEventListener('click', () => api.aqua && api.aqua.dexCard(i)); el.addEventListener('keydown', (e) => { if (e.key === 'Enter') api.aqua && api.aqua.dexCard(i); }); });
     }
     const thisMonth = () => new Date().getMonth() + 1;
     const fprice = (k) => (S().FURNI[k].grow && root.EB_FARM ? root.EB_FARM.plotPrice(countOf(k)) : S().FURNI[k].price);
@@ -762,7 +762,10 @@
     setTimeout(checkBirthdays, 2000);
     setInterval(checkBirthdays, 10 * 60000);
 
+    // 1.24: 친구한테 산 물고기도 도감에 등록 (새 물고기 하트는 낚았을 때만)
+    function dexAdd(i, how) { i = +i; if (!S().FISH[i]) return false; dex = load('eb_dex', []) || []; if (dex.includes(i)) return false; dex.push(i); store('eb_dex', dex); const name = S().FISH[i][0].replace(/ \(.*\)/, ''); sysLog('도감에 새 물고기: ' + name + ' (' + dex.length + '/' + S().FISH.length + ')' + (how ? ' · ' + how : ''), true); if (window.EB_ACH) EB_ACH.setMax('dex', dex.length); if (root.EB_CELEB) root.EB_CELEB('🐟 도감 등록! ' + name, (how || '') + ' · 도감 ' + dex.length + ' / ' + S().FISH.length, 'blue', S().fishSprite(i, 4)); return true; }
     return {
+      dexAdd,
       hasBackdrop: (k) => theme.owned.includes(k + 'backdrop'), grantBackdrop: (k) => { if (!theme.owned.includes(k + 'backdrop')) { theme.owned.push(k + 'backdrop'); store('eb_theme', theme); renderThemeShop(); } },
       visitRoom, grantFurni, furniIds: (k) => Object.keys(furni).filter((id) => typeOf(id) === k), placeFurni: (k) => { furni[newId(k)] = { x: 0.1 + Math.random() * 0.8, placed: true }; store('eb_furni', furni); renderFloor(); renderFurniShop(); shareRoom(); }, refreshRoom: () => { renderFloor(); renderFurniShop(); shareRoom(); }, onEvent, onPresence, onItemLand, tryStack, friendPick, startFollowPick, stopFollow, selfSnack, sendGift,
       bindSettings, saveSettings, onTab, doodleSvg, validDoodle, get following() { return !!(me.walker && me.walker.lead); }

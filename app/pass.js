@@ -229,6 +229,7 @@
         del.forEach((k) => localStorage.removeItem(k));
         keep.forEach((k) => { if (k.startsWith('eb_') && typeof pending.data[k] === 'string') localStorage.setItem(k, pending.data[k]); });
         localStorage.setItem('eb_lastbackup', JSON.stringify(Date.now()));
+        localStorage.setItem('eb_from_backup', String(Date.now()));   // 시험판은 이 표시가 있으면 오프라인으로 켜져요
         location.reload();
       });
     }

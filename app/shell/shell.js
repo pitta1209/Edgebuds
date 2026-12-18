@@ -116,6 +116,7 @@ function buildTrayMenu() {
   const all = screen.getAllDisplays();
   const items = [
     { label: '채팅 열기  (' + (MAC ? '⌘' : 'Ctrl') + '+Shift+E)', click: () => openPanel() },
+    { label: '🐟 어항 바로 가기', click: () => { if (!win) return; if (!win.isVisible()) { userHidden = false; win.showInactive(); } send('toggle-panel', 'aqua'); } },
     { label: '조용 모드', type: 'checkbox', checked: quiet, click: (item) => { quiet = item.checked; send('quiet', quiet); } },
     { label: visible ? '캐릭터 숨기기' : '캐릭터 보이기', click: () => { if (!win) return; if (win.isVisible()) { userHidden = true; win.hide(); } else { userHidden = false; win.showInactive(); } tray.setContextMenu(buildTrayMenu()); } }
   ];

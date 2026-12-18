@@ -50,7 +50,8 @@
     const grpSet = (i, kind, cm, name, id) => { cm = +cm; if (!(cm > 0)) return false; const g = grp[i] || (grp[i] = {}); const cur = g[kind]; if (!cur || (kind === 'max' ? cm > cur[0] : cm < cur[0]) || (cur[2] === id && cur[0] !== cm && (kind === 'max' ? cm > cur[0] : cm < cur[0]))) { g[kind] = [cm, String(name || '').slice(0, 12), String(id || '')]; store('eb_fishgrp', grp); return true; } return false; };
     Object.keys(fst).forEach((i) => { if (fst[i].max) grpSet(i, 'max', fst[i].max, me.name, me.id); if (fst[i].min) grpSet(i, 'min', fst[i].min, me.name, me.id); });
     const save = () => { store('eb_aqua', st); syncExtra(); };
-    const cap = () => CAP[Math.min(st.lv, CAP.length - 1)];
+    if (root.EB_AQ2 && !root.EB_AQ2.on() && st.v2 && !st.v2.reverted && root.EB_AQ2.revert(st)) store('eb_aqua', st);   // 1.25 새 어항을 끈 경우: 칸 줄지 않게 옛 레벨로
+    const cap = () => (root.EB_AQ2 && root.EB_AQ2.on2(st) ? root.EB_AQ2.slots(st) : CAP[Math.min(st.lv, CAP.length - 1)]);   // 1.25 시험 모드: 새 어항 칸
     const today = () => new Date().toDateString();
     const nm = (i) => S().FISH[i][0].replace(/ \(.*\)/, '');
     const fullName = (f) => (f.v ? VAR[f.v] + ' ' : '') + nm(f.i);
@@ -60,7 +61,7 @@
       return S().sprite(S().FISH_SHAPES[S().FISH[f.i][2]] || S().FISH_ROWS, pal, px);
     };
     const priceOf = (f) => (api.fishPrice ? api.fishPrice(f.i) : 10) * VMUL[f.v || 0];
-    function syncExtra() { api.setExtra({ aq: st.tank.slice(0, 12).map((f) => [f.i, f.v || 0]), aqd: { b: st.bg, d: st.deco.slice(0, 16).map((d) => [d.k, Math.round(d.x), Math.round(d.y)]), l: st.likes || 0 } }); }
+    function syncExtra() { api.setExtra({ aqL: root.EB_AQ2 && root.EB_AQ2.on2(st) ? (root.EB_AQ2.dispL ? root.EB_AQ2.dispL(st.v2) : st.v2.L) : null, aq: st.tank.slice(0, 12).map((f) => [f.i, f.v || 0]), aqd: { b: st.bg, d: st.deco.slice(0, 16).map((d) => [d.k, Math.round(d.x), Math.round(d.y)]), l: st.likes || 0 } }); }
     const cleanDeco = (o) => { const out = { b: 'ocean', d: [], l: 0 }; if (!o || typeof o !== 'object') return out; if (AQBG[o.b]) out.b = o.b; if (Array.isArray(o.d)) out.d = o.d.slice(0, 16).filter((d) => Array.isArray(d) && AQDECO[d[0]]).map((d) => ({ k: d[0], x: Math.max(0, Math.min(95, +d[1] || 0)), y: Math.max(0, Math.min(80, +d[2] || 0)) })); out.l = Math.max(0, Math.min(99999, +o.l || 0)); return out; };
 
     // ---------- 잡았을 때 ----------
@@ -248,6 +249,7 @@
       return '<div class="aqfr"><span class="lab">친구 어항 구경</span>' + recs.map((r) => '<button type="button" class="aqfb' + (r.offline ? ' off' : '') + '" data-visit="' + esc(r.id) + '"><span class="av">' + (api.avatar ? api.avatar(r.animal) : '') + '</span>' + esc(r.name) + '<em>' + r.extra.aq.length + '마리' + (r.extra.aqd && r.extra.aqd.l ? ' · ♥' + r.extra.aqd.l : '') + '</em></button>').join('') + '</div>';
     }
     // ---------- 친구 수조 구경 · 좋아요 · 방명록 ----------
+    const decoArt = (list) => (list || []).filter((d) => d && AQDECO[d.k || d[0]]).map((d) => ({ rows: AQDECO[d.k || d[0]][2], pal: S().FURNI_PAL, x: +(d.x != null ? d.x : d[1]) || 0, y: +(d.y != null ? d.y : d[2]) || 0 }));
     function visit(rec) {
       const ex = rec.extra || {}, list = (Array.isArray(ex.aq) ? ex.aq : []).filter((a) => Array.isArray(a) && S().FISH[+a[0]]).slice(0, 12).map((a) => ({ i: +a[0], v: Math.min(2, Math.max(0, +a[1] || 0)) }));
       const D = cleanDeco(ex.aqd);
@@ -260,8 +262,13 @@
         '<div class="aqv-note"><input maxlength="40" placeholder="방명록 남기기 (40자)" aria-label="방명록"><button type="button" class="btn" data-note>남기기</button></div>' +
         (rec.offline ? '<p class="sub">친구가 꺼져 있어도 남길 수 있어요. 다음에 켜면 전해져요.</p>' : '') + '</div>';
       document.body.appendChild(ov); api.dragging && api.dragging(true);
-      animate(ov);
-      const close = () => { ov.remove(); api.dragging && api.dragging(false); };
+      let v2 = null;
+      if (root.EB_AQ2 && root.EB_AQ2.on() && ex.aqL != null && list.length + D.d.length >= 0) {   // 1.25: 친구가 키운 새 어항 모양 그대로 (구경만)
+        const host = ov.querySelector('.tank, .emptyx');
+        if (host) { const box2 = document.createElement('div'); host.replaceWith(box2); v2 = root.EB_AQ2.visitScene(box2, { L: ex.aqL, list, deco: decoArt(D.d.map((d) => ({ k: d.k, x: d.x, y: d.y }))), bgPal: (AQBG[D.b] || AQBG.ocean)[2] }); if (!v2) { box2.replaceWith(host); } }
+      }
+      if (!v2) animate(ov);
+      const close = () => { if (v2) v2.stop(); ov.remove(); api.dragging && api.dragging(false); };
       ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-x]')) close(); });
       // 꺼진 친구에겐 쪽지함에 마지막 한 통만 남아서, 좋아요와 방명록을 늘 한 통에 같이 담아요
       const send = (obj) => {
@@ -362,6 +369,7 @@
         '<p class="hint">종마다 가장 큰 크기가 도감에 기록돼요.</p></section>';
       box.innerHTML = h;
       box.querySelector('[data-feed]').addEventListener('click', feed);
+      if (root.EB_AQ2 && root.EB_AQ2.on2(st) && !editing) root.EB_AQ2.mount(box, { st, api, save, rerender: render, decoArt, bgPal: (k) => (AQBG[k] || AQBG.ocean)[2] });
       const up = box.querySelector('[data-up]'); if (up) up.addEventListener('click', upgrade);
       box.querySelectorAll('[data-out]').forEach((b) => b.addEventListener('click', () => takeOut(+b.dataset.out)));
       box.querySelectorAll('[data-pin]').forEach((b) => b.addEventListener('click', () => putFromPouch(+b.dataset.pin)));

@@ -40,6 +40,8 @@
   const dayIdx = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * M) / (24 * H));
   const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const factor = (i, d) => 0.9 + hash(i + 101, d) * 0.2;
+  // 1.24 작물 도감: 수확하거나 친구한테 사면 등록 (황금은 따로)
+  function colAdd(k, gold, bought) { st.col = st.col || {}; const c = st.col[k] || (st.col[k] = {}); const nw = !c.n || (gold && !c.g); c.n = 1; if (gold) c.g = 1; if (nw && bought && api.sysLog) api.sysLog('🧺 작물 도감 등록: ' + (gold ? '황금 ' : '') + (CROPS.find((x) => x[0] === k) || [0, k])[1] + ' (친구한테 삼)', true); }
   const sellPrice = (k, gold) => { const i = CROPS.findIndex((c) => c[0] === k); const td = root.EB_TODAY ? root.EB_TODAY() : {}; return Math.max(1, Math.round(CROPS[i][4] * factor(i, dayIdx()) * (gold ? 2 : 1) * (td.crop === k ? 2 : 1))); };
   const change = (k) => { const i = CROPS.findIndex((c) => c[0] === k), d = dayIdx(); return Math.round((factor(i, d) / factor(i, d - 1) - 1) * 1000) / 10; };
   const dur = (ms) => { if (ms <= 0) return '다 자랐어요'; const tm = Math.ceil(ms / M), h = Math.floor(tm / 60), m = tm % 60; return ((h ? h + '시간 ' : '') + (m ? m + '분' : '')).trim() + ' 남음'; };
@@ -48,6 +50,7 @@
     const { me, $, load, store, esc, sysLog } = api;
     const S = () => root.EB_SPRITES;
     let st = load('eb_farm', null) || {}; if (!st.plots) st.plots = {}; if (!st.water) st.water = 0; if (!st.inv) st.inv = {};
+    if (!st.col) { st.col = {}; Object.keys(st.inv).forEach((key) => { const g = key.startsWith('g:'), k = g ? key.slice(2) : key; const c = st.col[k] || (st.col[k] = {}); c.n = 1; if (g) c.g = 1; }); Object.entries(st.hv || {}).forEach(([k, v]) => { const c = st.col[k] || (st.col[k] = {}); c.n = 1; if (v.g) c.g = 1; }); }   // 1.24 작물 도감: 이미 가진 것부터 등록
     let wq = load('eb_waterq', { d: '', n: 0 }) || { d: '', n: 0 };
     const save = () => store('eb_farm', st);
     let picking = null, view = 'field';
@@ -90,7 +93,7 @@
       const c = crop(p.c), gold = c[6] && Math.random() < GOLD_CHANCE, key = (gold ? 'g:' : '') + c[0];
       const rq = Math.random() - (p.rot ? 0.15 : 0), wetNow = wet(), q = rq < (wetNow ? 0.2 : 0.1) ? 3 : rq < (wetNow ? 0.6 : 0.4) ? 2 : 1;
       st.inv[key] = (st.inv[key] || 0) + 1; addQ(key, [q]);
-      st.hv = st.hv || {}; const hv = st.hv[c[0]] || (st.hv[c[0]] = { n: 0, g: 0, q3: 0 }); hv.n++; if (gold) hv.g++; if (q === 3) hv.q3++; st.plots[id] = { c: null, prog: 0, last: Date.now(), gold: false, lastC: c[0] }; save();
+      st.hv = st.hv || {}; const hv = st.hv[c[0]] || (st.hv[c[0]] = { n: 0, g: 0, q3: 0 }); hv.n++; if (gold) hv.g++; if (q === 3) hv.q3++; colAdd(c[0], gold); st.plots[id] = { c: null, prog: 0, last: Date.now(), gold: false, lastC: c[0] }; save();
       api.bubble(me, (gold ? '황금 ' + c[1] + '!!' : c[1] + ' 수확!') + ' ' + '⭐'.repeat(q), 2200);
       if (me.walker) me.walker.start('cheer', 1.2);
       if (window.EB_CELEB) window.EB_CELEB((gold ? '✨ 황금 ' : '🌱 ') + c[1] + ' 수확!', '⭐'.repeat(q) + (gold ? ' · 값 2배' : ''), gold ? 'gold' : 'green');
@@ -159,9 +162,11 @@
           return '<li class="' + (g ? 'goldrow' : '') + '"><span class="ic' + (g ? ' gold' : '') + '">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + S().TIERS_INFO.badge(CTIER[k], true) + (g ? '황금 ' : '') + c[1] + ' ×' + st.inv[key] + '<span class="sub">' + qText(key) + '</span><button type="button" class="cbrag" data-brag="' + key + '" title="채팅에 자랑하기">📸 자랑</button></span><b>' + invValue(key, 1) + '♥ <em class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲' : '▼') + Math.abs(ch) + '%</em></b><button type="button" class="btn sm" data-sell="' + key + '">1개</button><button type="button" class="btn sm ghost" data-sellall="' + key + '">전부</button><button type="button" class="btn sm ghost" data-list="' + key + '">장터</button></li>'; }).join('') + '</ul>' : '<p class="empty">수확한 작물이 여기 모여요.</p>';
         h += '<p class="hint">작물 시세도 매일 ±10% 안에서 바뀌어요.</p></section>';
       } else {
-        h += '<section class="card"><header class="ch"><b>작물 도감</b><span class="sub">비쌀수록 오래 걸려요</span></header><ul class="lst">' + CROPS.slice().reverse().map((c, r) => '<li><span class="ic">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + (r < 3 ? '<i class="crank">' + (r + 1) + '</i>' : '') + c[1] + '<br><span class="sub">' + dur(c[2]).replace(' 남음', '') + ' · 씨앗 ' + c[3] + '♥</span></span><b>' + sellPrice(c[0]) + '♥' + (c[6] ? '<br><span class="sub gold">황금 ' + sellPrice(c[0], true) + '♥</span>' : '') + '</b></li>').join('') + '</ul></section>';
+        const col = st.col || {}, nCol = CROPS.filter((c) => col[c[0]] && col[c[0]].n).length, gAll = CROPS.filter((c) => c[6]).length, nG = CROPS.filter((c) => c[6] && col[c[0]] && col[c[0]].g).length;
+        h += '<section class="card"><header class="ch"><b>작물 도감</b><span class="sub">모음 ' + nCol + '/' + CROPS.length + ' · ✨황금 ' + nG + '/' + gAll + ' · 친구한테 사도 등록돼요</span></header><ul class="lst">' + CROPS.slice().reverse().map((c, r) => { const cc = col[c[0]] || {}, wN = api.wanting && api.wanting('c:' + c[0]), wG = c[6] && api.wanting && api.wanting('c:g:' + c[0]); return '<li class="' + (cc.n ? 'got' : '') + '"><span class="ic">' + S().sprite(c[5], S().FURNI_PAL, 2) + '</span><span>' + (r < 3 ? '<i class="crank">' + (r + 1) + '</i>' : '') + c[1] + (cc.n ? ' ✅' : '') + (cc.g ? ' ✨' : '') + '<br><span class="sub">' + dur(c[2]).replace(' 남음', '') + ' · 씨앗 ' + c[3] + '♥</span>' + (!cc.n ? '<button type="button" class="cbrag' + (wN ? ' on' : '') + '" data-want="c:' + c[0] + '">🔎 구해요</button>' : '') + (c[6] && !cc.g ? '<button type="button" class="cbrag' + (wG ? ' on' : '') + '" data-want="c:g:' + c[0] + '">✨ 황금 구해요</button>' : '') + '</span><b>' + sellPrice(c[0]) + '♥' + (c[6] ? '<br><span class="sub gold">황금 ' + sellPrice(c[0], true) + '♥</span>' : '') + '</b></li>'; }).join('') + '</ul></section>';
       }
       box.innerHTML = h;
+      box.querySelectorAll('[data-want]').forEach((b) => b.addEventListener('click', () => { if (api.wantItem) { api.wantItem(b.dataset.want); render(); } }));
       box.querySelectorAll('[data-fv]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.fv; render(); }));
       box.querySelectorAll('[data-water]').forEach((b) => b.addEventListener('click', () => water()));
       box.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { picking = picking === b.dataset.pick ? null : b.dataset.pick; render(); }));
@@ -216,7 +221,7 @@
       cropSvg: (key, px) => { const x = ck(key); return x ? '<span class="' + (x.g ? 'ic gold' : '') + '">' + S().sprite(x.c[5], S().FURNI_PAL, px || 2) + '</span>' : ''; },
       have: (key) => st.inv[key] || 0,
       take: (key, n) => { dropQ(key, n, false); st.inv[key] = (st.inv[key] || 0) - n; if (st.inv[key] <= 0) delete st.inv[key]; save(); render(); },
-      give: (key, n) => { if (!ck(key)) return; st.inv[key] = (st.inv[key] || 0) + n; save(); render(); },
+      give: (key, n) => { if (!ck(key)) return; st.inv[key] = (st.inv[key] || 0) + n; const g = key.startsWith('g:'); colAdd(g ? key.slice(2) : key, g, true); save(); render(); },
       price: (key) => { const x = ck(key); return x ? sellPrice(x.k, x.g) : 0; }
     };
     // 1.16 홈 화면용: 상태 한눈에 + 한 번에 처리하기

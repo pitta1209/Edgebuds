@@ -195,8 +195,27 @@
   let lastT = performance.now();
   // 모두 가만히 걷거나 서 있을 땐 초당 30번만 그려요 (던지기·들기 중엔 60번)
   const busyMove = (r) => r.walker && (r.walker.mode === 'air' || r.walker.mode === 'held' || r.walker.mode === 'wall' || r.walker.bug || r.walker.charging);
+  // 1.24.2 최적화: 다들 가만히 있으면 초당 10번만, 배터리로 쓰면 더 아껴요.
+  // 가만히 있을 땐 requestAnimationFrame 대신 타이머로 쉬어서 그 사이엔 아예 안 깨어나요.
+  const CALM_ACT = { idle: 1, nap: 1, sit: 1, study: 1, perch: 1, fish: 1, sad: 1, hug: 1, melt: 1, eat: 1 };
+  const calmOne = (r) => { const w = r.walker; if (!w) return true; if (w.bug || w.charging || w.landT > 0 || Math.abs(w.sq || 0) > 0.02) return false; if (w.mode !== 'ground' && w.mode !== 'ride' && !(w.mode === 'wall' && w.act !== 'climb')) return false; return !!CALM_ACT[w.act] || (w.act === 'walk' && Math.abs(w.walkV || 0) <= 4); };
+  let onBattery = false;
+  try { if (navigator.getBattery) navigator.getBattery().then((b) => { const f = () => { onBattery = !b.charging; }; f(); b.addEventListener('chargingchange', f); }).catch(() => {}); } catch (e) {}
+  // 1.26 절전 모드: 자동(배터리일 때만) · 켜기 · 끄기. 켜지면 캐릭터와 어항을 덜 자주 그려서 배터리를 아껴요.
+  window.EB_SAVER = {
+    mode: () => { const m = load('eb_saver', 'auto'); return m === 'on' || m === 'off' ? m : 'auto'; },
+    set: (m) => { store('eb_saver', m); window.EB_SAVER.apply(); },
+    active: () => { const m = window.EB_SAVER.mode(); return m === 'on' || (m === 'auto' && onBattery); },
+    onBattery: () => onBattery,
+    apply: () => { document.body.classList.toggle('eb-saver', window.EB_SAVER.active()); const el = document.getElementById('eSaver'); if (el) el.value = window.EB_SAVER.mode(); const h = document.getElementById('eSaverNow'); if (h) h.textContent = window.EB_SAVER.active() ? '지금 절전 중' : (onBattery ? '배터리 사용 중' : '충전 중'); },
+  };
+  try { if (navigator.getBattery) navigator.getBattery().then((b) => { b.addEventListener('chargingchange', () => setTimeout(window.EB_SAVER.apply, 50)); }).catch(() => {}); } catch (e) {}
+  let nextAt = 0;
+  function schedule(gap) { if (gap > 40) setTimeout(() => requestAnimationFrame(loop), gap - 16); else requestAnimationFrame(loop); }
   function loop(t) {
-    if (t - lastT < 30 && !busyMove(me) && !Array.from(peers.values()).some(busyMove)) { requestAnimationFrame(loop); return; }
+    const busy = busyMove(me) || Array.from(peers.values()).some(busyMove);
+    if (!busy && t < nextAt) { schedule(nextAt - t); return; }
+    if (!busy && t - lastT < 30) { requestAnimationFrame(loop); return; }
     const dt = Math.min(0.1, (t - lastT) / 1000);
     lastT = t;
     const maxW = window.innerWidth, maxH = window.innerHeight;
@@ -207,7 +226,11 @@
       r.walker.hold = !!(r.me && panelOpen);
       r.walker.tick(reduceMotion ? 0 : dt, 8, maxW - r.walker.width() - 8, maxH - 160, maxW);
     });
-    requestAnimationFrame(loop);
+    if (busy) { nextAt = 0; requestAnimationFrame(loop); return; }
+    const calm = all.every(calmOne);
+    const sv = window.EB_SAVER && window.EB_SAVER.active();
+    const gap = calm ? (sv ? 250 : onBattery ? 160 : 100) : (sv ? 66 : onBattery ? 50 : 33);
+    nextAt = t + gap; schedule(gap);
 
   // 캐릭터가 화면 밖이나 엉뚱한 상태에 갇히면 1초 안에 다시 보이게 되돌려요
   function rescue(r, maxW, maxH) {
@@ -801,7 +824,7 @@
   const cardsKey = () => 'eb_cards_' + (group ? group.code : 'none');
   let cardsT = 0;
   const saveCards = () => { clearTimeout(cardsT); cardsT = setTimeout(() => store(cardsKey(), cards), 800); };
-  const slimP = (p) => { const o = {}; ['sb', 'wk', 'pf', 'aq', 'stg', 'co', 'aqd'].forEach((k) => { if (p[k] != null) o[k] = p[k]; }); return o; };
+  const slimP = (p) => { const o = {}; ['sb', 'wk', 'pf', 'aq', 'stg', 'co', 'aqd', 'mk', 'ds', 'want', 'aqL'].forEach((k) => { if (p[k] != null) o[k] = p[k]; }); return o; };
   function cardRec(id) {
     const c = cards[id]; if (!c) return null;
     const r = recCache[id] || (recCache[id] = { id, extra: {} });
@@ -1053,6 +1076,8 @@
     cards = load('eb_cards_' + group.code, {}) || {}; votes = load('eb_votes_' + group.code, {}); pin = load('eb_pin_' + group.code, null); logLimit = 80; reacts = load('eb_react_' + group.code, {}); reads = load('eb_reads_' + group.code, {}); seenTs = load('eb_seen_' + group.code, 0); myRead = seenTs; divTs = seenTs;
     renderLog();
     renderDock();
+    // 시험판에서 백업을 불러왔다면: 진짜 계정 데이터를 덮어쓰지 않게 서버에 아예 연결하지 않아요 (오프라인 모드)
+    if (window.EB_TESTBUILD && localStorage.getItem('eb_from_backup')) { setConn('bad', '시험판 오프라인 모드'); sysLog('🧪 시험판 오프라인 모드: 백업을 불러와서 서버와 친구에게 아무것도 보내지 않아요.', true); return; }
     setConn('retry');
     joinedAt = Date.now();
     let firstOk = true;
@@ -1079,7 +1104,7 @@
         presence: onPresence,
         leave: onLeave,
         event: onEvent,
-        mail: (m) => { if (api.aqua && api.aqua.onMail(m)) return; if (extras3) extras3.onMail(m); },
+        mail: (m) => { if (market && market.onMail && market.onMail(m)) return; if (api.aqua && api.aqua.onMail(m)) return; if (extras3) extras3.onMail(m); },
         card: onCard,
         hist: onSaved
       }
@@ -1457,7 +1482,7 @@
   // ---------- 메인 프로세스 이벤트 ----------
   eb.on('idle', (sec) => { const a = sec >= 300; if (a !== autoAway) { autoAway = a; updateMyStatus(); } });
   eb.on('quiet', (v) => setQuiet(v));
-  eb.on('toggle-panel', (force) => togglePanel(force === true ? true : undefined));
+  eb.on('toggle-panel', (force) => { if (force === 'aqua') { openAqua(); return; } togglePanel(force === true ? true : undefined); });
   // 1.21: 전역 단축키 · 알림에서 답장
   eb.on('hotkey', () => {
     if (panelOpen && curTab === 'chat') { togglePanel(false); if (eb.unfocus) eb.unfocus(); return; }
@@ -1646,7 +1671,7 @@
     presenceText, cardRec, offlineRecs, groupCode: () => (group ? N.fmtCode(group.code) : ''), sendPhotoFile: (f) => sendPhoto(f), cardsRaw: () => cards, syncAcc: () => extras && extras.syncExtra(), equippedAcc: () => (extras ? extras.equipped() : []),
     grantTrial: (k, ms) => !!(grow && grow.grantTrial(k, ms)),
     listItem: (i, n, p) => market && market.addListing(i, n, p),
-    listedOf: (i) => (market ? market.listedOf(i) : 0),
+    listedOf: (i) => (market ? market.listedOf(i) : 0), wantItem: (i) => (market ? market.want(i) : false), wanting: (i) => (market ? market.wanting(i) : false),
     refreshAcc: () => { if (!extras) return; extras.applyAcc(me); peers.forEach((r) => extras.applyAcc(r)); },
     onFloor: () => api.farm && api.farm.overlay(),
     setExtra: (o) => {
@@ -1662,6 +1687,7 @@
     pushDoodle: (rec, d) => pushHist({ mid: N.newId(), from: rec.id, name: rec.name, animal: rec.animal, text: '(그림 쪽지)', doodle: d, ts: Date.now() }),
     dragging: (v) => { draggingAny = !!v; if (v) eb.setIgnore(false); },
     menuAction: (a) => {
+      if (a === 'aqua') { openAqua(); return; }
       if (!extras2) return;
       if (a === 'follow') extras2.startFollowPick();
       else if (a === 'unfollow') extras2.stopFollow();
@@ -1671,6 +1697,7 @@
   };
   extras = window.EB_EXTRAS.init(api);
   extras2 = window.EB_EXTRAS2.init(api);
+  api.fishDexAdd = (i, how) => extras2 && extras2.dexAdd ? extras2.dexAdd(i, how) : false;
   extras3 = window.EB_EXTRAS3.init(api);
   grow = window.EB_GROW.init(api);
   daily = window.EB_DAILY.init(api);
@@ -1686,6 +1713,7 @@
   if (window.EB_CHAMP) api.champ = window.EB_CHAMP.init(api);
   if (window.EB_DESK) api.desk = window.EB_DESK.init(api, eb, { tempQuiet: (v) => { if (v) { if (!quiet) { api._tq = true; setQuiet(true); } } else if (api._tq) { api._tq = false; setQuiet(false); } } });
   window.EB_DEBUG = { throwAt: (item) => { const o = Array.from(peers.values())[0] || me; animateThrow(o, me, item); }, meteor: () => playMeteor(me, me) };
+  if ($('eSaver')) { $('eSaver').value = window.EB_SAVER.mode(); $('eSaver').addEventListener('change', (e) => { window.EB_SAVER.set(e.target.value); game.toast(e.target.value === 'on' ? '절전 모드를 켰어요' : e.target.value === 'off' ? '절전 모드를 껐어요' : '배터리로 쓸 때만 절전해요', 1600); }); setTimeout(window.EB_SAVER.apply, 600); }
   if (window.EB_AMB && $('eAmb')) { $('eAmb').checked = window.EB_AMB.isOn(); $('eAmb').addEventListener('change', (e) => { window.EB_AMB.set(e.target.checked); const bt = $('bgmToggle'); if (bt) { bt.textContent = e.target.checked ? '🔊 켜짐' : '🔇 꺼짐'; bt.classList.toggle('on', e.target.checked); bt.setAttribute('aria-pressed', String(e.target.checked)); } }); }
   if (window.EB_BIGDRAGON) {
     api.bigdragon = window.EB_BIGDRAGON.init(api);
@@ -1743,6 +1771,8 @@
   }
   tabBtns.forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   api.openTab = (n, sub) => { togglePanel(true); showTab(n, sub); };
+  function openAqua() { api.openTab('sea'); setTimeout(() => { const b = document.querySelector('[data-msub=aqua]'); if (b) b.click(); }, 30); }   // 1.25 어항 바로 가기
+  api.openAqua = openAqua;
   api.showTab = showTab; api.curTab = () => curTab;
   { const sb = $('shopBar'); if (sb) sb.addEventListener('click', (e) => { const b = e.target.closest('[data-shop]'); if (b) showTab('shop', b.dataset.shop); }); }
   if ($('toFriends')) $('toFriends').addEventListener('click', () => { if (view !== 'chat') showView('chat'); showTab('friends'); });

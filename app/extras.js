@@ -243,7 +243,7 @@
     // ---------- 감정 표현: 내 캐릭터 우클릭 ----------
     const menu = document.createElement('div');
     menu.className = 'emomenu'; menu.hidden = true; menu.setAttribute('role', 'menu');
-    const ACTIONS = [['stage', '특별 동작'], ['follow', '따라가기'], ['unfollow', '그만 따라가기'], ['snack', '간식 먹기']];
+    const ACTIONS = [['aqua', '🐟 어항 바로 가기'], ['stage', '특별 동작'], ['follow', '따라가기'], ['unfollow', '그만 따라가기'], ['snack', '간식 먹기']];
     menu.innerHTML = Object.entries(S().EMO).filter(([, e]) => e.menu !== false).map(([k, e]) =>
       '<button type="button" role="menuitem" data-e="' + k + '" title="' + e.label + '">' + S().sprite(e.rows, S().EMO_PAL, 3) + '<span>' + e.label + '</span></button>').join('') +
       '<div class="acts">' + ACTIONS.map(([k, l]) => '<button type="button" role="menuitem" data-a="' + k + '">' + l + '</button>').join('') + '</div>';

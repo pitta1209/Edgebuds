@@ -11,10 +11,11 @@
     const V = C.BASE_V, loss = (1 - (U.prepMult == null ? 1 : U.prepMult)) * (U.prep || 0) * V + (U.endMult ? (1 - U.endMult) * (U.end || 0) * V : 0);
     const o = Object.assign({}, U);
     const G = C.ULT_GAIN * (U.gainK || 1);
-    if (U.kind === 'acc' || U.kind === 'shield') o.mult = 1 + (G + loss) / (V * U.go);
-    if (U.kind === 'warp' && typeof U.warp === 'number') o.warp = G + loss - (U.mult - 1) * V * U.go;
-    if (U.kind === 'block') o.mult = 1 + (G * 0.6 + loss) / (V * U.go);   // 방해 + 가속을 같이
-    if (U.kind === 'warp' && U.warp === 'pass') o.mult = 1 + (G * 0.6 + loss) / (V * U.go);
+    const TX = C.ULT_TAX || 0;   // 1.24: 급가속으로 더 앞서고(TX m), 끝난 뒤 숨 고르며 그만큼 돌려줘요 → 눈에 띄는 추월, 순이득은 그대로
+    if (U.kind === 'acc' || U.kind === 'shield') o.mult = 1 + (G + TX + loss) / (V * U.go * (C.ULT_GO_K || 1));
+    if (U.kind === 'warp' && typeof U.warp === 'number') o.warp = G + TX + loss - (U.mult - 1) * V * U.go * (C.ULT_GO_K || 1);
+    if (U.kind === 'block') o.mult = 1 + (G * 0.6 + TX + loss) / (V * U.go * (C.ULT_GO_K || 1));   // 방해 + 가속을 같이
+    if (U.kind === 'warp' && U.warp === 'pass') o.mult = 1 + (G * 0.6 + TX + loss) / (V * U.go * (C.ULT_GO_K || 1));
     return (norm[U.id] = o);
   }
   const charOf = (k) => { const c = C.CHARS[k] || C.DEFAULT_CHAR; return { type: c.type, T: C.TYPES[c.type], spurt: c.spurt || C.SPURT_DEFAULT, ult: fair(c.ult) || null }; };
@@ -35,6 +36,8 @@
     // 날씨 일정: 경고 → 0.5초 뒤 발생 (대상은 그때 아직 달리는 말 중에서 정해요)
     const wx = []; { let t = C.WEATHER.first[0] + R() * (C.WEATHER.first[1] - C.WEATHER.first[0]); while (t < 150) { wx.push({ t, pick: R(), buff: R() < C.WEATHER.buff, state: 0, i: -1 }); t += C.WEATHER.every[0] + R() * (C.WEATHER.every[1] - C.WEATHER.every[0]); } }
     S.wx = wx; S.opt = opt || {};
+    // 1.24 막판 각성: 한 판에 많아야 한 명. 출발 순간 씨앗값으로만 정해져요 (판돈·캐릭터 무관)
+    { const RF = rng((Math.imul(seed, 2654435761) ^ 0x165667b1) >>> 0); if (C.FINALE && RF() < C.FINALE.chance) S.run[Math.floor(RF() * S.run.length)].finale = 1; }
     // 맵 장애물 (별도 난수)
     { const HC = C.HAZARD && C.HAZARD[map], RH = rng((seed ^ 0x27d4eb2d) >>> 0); S.haz = []; if (HC) C.HAZARD.at.forEach(([a, b2]) => S.haz.push({ c: HC, t: a + RH() * (b2 - a), p: [RH(), RH()], state: 0, ids: [] })); }
     // 맵 보스 (별도 난수 → 다른 결과에 영향 없음)
@@ -121,11 +124,14 @@
           } else if (!halted(r)) {   // 멈춰 있는 동안엔 궁극기 시간이 흐르지 않아요 (풀린 뒤 이어서)
             u.t -= DT;
             if (u.ph === 'cut' && u.t <= 0) { u.ph = 'prep'; u.t = U.prep; }
-            else if (u.ph === 'prep') { v *= U.prepMult; if (u.t <= 0) { u.ph = 'go'; u.t = U.go; ev.push({ t: S.t, k: 'ultgo', i: r.i }); goEffect(r, U); } }
-            else if (u.ph === 'go') { v *= 1 + (U.mult - 1) * r.boostK; if (u.t <= 0) { u.ph = 'end'; u.t = U.end; } }
-            else if (u.ph === 'end') { if (U.endMult) v *= U.endMult; if (u.t <= 0) { u.ph = 'done'; ev.push({ t: S.t, k: 'ultend', i: r.i }); } }
+            else if (u.ph === 'prep') { v *= U.prepMult; if (u.t <= 0) { u.ph = 'go'; u.t = U.go * (C.ULT_GO_K || 1); ev.push({ t: S.t, k: 'ultgo', i: r.i }); goEffect(r, U); } }
+            else if (u.ph === 'go') { v *= 1 + (U.mult - 1) * r.boostK; if (u.t <= 0) { u.ph = 'end'; u.t = U.end || 0; u.tax = C.ULT_TAX || 0; } }
+            else if (u.ph === 'end') { if (U.endMult && u.t > 0) v *= U.endMult; if (u.tax > 0) { const R = C.ULT_TAX_R || 0.3; v *= 1 - R; u.tax -= C.BASE_V * R * DT; r.puff = 1; } else r.puff = 0; if (u.t <= 0 && !(u.tax > 0)) { u.ph = 'done'; ev.push({ t: S.t, k: 'ultend', i: r.i }); } }
           }
         }
+        // 막판 각성: 남은 거리가 at 이하가 되면 t초 동안 크게 빨라져요 (멈춤 상태이상은 그대로 받아요)
+        if (r.finale === 1 && left <= C.FINALE.at) { r.finale = 2; r.finT = C.FINALE.t; ev.push({ t: S.t, k: 'finale', i: r.i }); }
+        if (r.finT > 0) { r.finT -= DT; v *= C.FINALE.mult; }
         // 슬립스트림: 바로 앞에 붙으면 조금 빨라요
         { let gap = 1e9; S.run.forEach((q) => { if (q !== r && !q.fin) { const d = q.x - r.x; if (d > 0 && d < gap) gap = d; } }); if (gap >= C.SLIP.min && gap <= C.SLIP.max) v *= C.SLIP.mult; }
         // 날씨 버프
@@ -156,6 +162,7 @@
     S.pose = (r) => {
       if (r.fin) return S.order[0] === r.i ? 'win' : 'jog';
       if (S.t < 0.05) return 'ready';
+      if (r.puff) return 'tired';   // 1.24: 궁극기 뒤 숨 고르기
       const u = r.ult;
       if (r.st === 'stun' || r.st === 'trip' || r.mis === 'trip') return 'trip';
       if (u && u.ph === 'prep') return 'ultprep';
