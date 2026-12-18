@@ -1713,6 +1713,8 @@
   if (window.EB_CHAMP) api.champ = window.EB_CHAMP.init(api);
   if (window.EB_DESK) api.desk = window.EB_DESK.init(api, eb, { tempQuiet: (v) => { if (v) { if (!quiet) { api._tq = true; setQuiet(true); } } else if (api._tq) { api._tq = false; setQuiet(false); } } });
   window.EB_DEBUG = { throwAt: (item) => { const o = Array.from(peers.values())[0] || me; animateThrow(o, me, item); }, meteor: () => playMeteor(me, me) };
+  // 1.26 보상: 어항 업그레이드 버튼을 여러 번 누르면 하트만 빠지던 오류 보상 3000하트 (기기마다 한 번)
+  setTimeout(() => { try { if (!load('eb_comp126', 0) && extras && load('eb_profile', null)) { store('eb_comp126', Date.now()); extras.addHearts(3000, '어항 업그레이드 오류 보상'); } } catch (e) {} }, 4000);
   if ($('eSaver')) { $('eSaver').value = window.EB_SAVER.mode(); $('eSaver').addEventListener('change', (e) => { window.EB_SAVER.set(e.target.value); game.toast(e.target.value === 'on' ? '절전 모드를 켰어요' : e.target.value === 'off' ? '절전 모드를 껐어요' : '배터리로 쓸 때만 절전해요', 1600); }); setTimeout(window.EB_SAVER.apply, 600); }
   if (window.EB_AMB && $('eAmb')) { $('eAmb').checked = window.EB_AMB.isOn(); $('eAmb').addEventListener('change', (e) => { window.EB_AMB.set(e.target.checked); const bt = $('bgmToggle'); if (bt) { bt.textContent = e.target.checked ? '🔊 켜짐' : '🔇 꺼짐'; bt.classList.toggle('on', e.target.checked); bt.setAttribute('aria-pressed', String(e.target.checked)); } }); }
   if (window.EB_BIGDRAGON) {

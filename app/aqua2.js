@@ -11,7 +11,14 @@
   const OLD_SPENT = [0, 300, 1000, 2500, 5500], OLD_CAP = [3, 5, 7, 9, 12];
   const r50 = (x) => Math.round(x / 50) * 50;
   const stageOf = (L) => Math.ceil(L / 3), gradeOf = (L) => (L - 1) % 3;
-  const cost = (L) => (L <= 1 ? 0 : r50(200 * Math.pow(1.22, stageOf(L) - 1) * [1, 0.5, 0.8][gradeOf(L)]));
+  // 옛 가격 (1.25): 옛 어항 유저를 옮길 때만 써요 (이미 쓴 하트 기준이 바뀌지 않게)
+  const costOld = (L) => (L <= 1 ? 0 : r50(200 * Math.pow(1.22, stageOf(L) - 1) * [1, 0.5, 0.8][gradeOf(L)]));
+  const cumOld = (L) => { let s = 0; for (let i = 2; i <= L; i++) s += costOld(i); return s; };
+  // 1.26 새 가격: 한 번 올릴 때 평균 — 10단계 약 3,330 (세 번 합쳐 약 1만) · 15단계 약 5,000 · 18단계 약 10,000
+  //   1→10단계 ×1.408씩, 10→15단계 ×1.0845씩, 15단계 이후 ×1.26씩. 등급 비율은 그대로 (일반 1 : 은테 0.5 : 금테 0.8)
+  const AVG = (s) => (s <= 10 ? 153 * Math.pow(1.408, s - 1) : s <= 15 ? 3333 * Math.pow(1.0845, s - 10) : 5000 * Math.pow(1.26, s - 15));
+  const r100 = (x) => (x >= 1000 ? Math.round(x / 100) * 100 : r50(x));
+  const cost = (L) => (L <= 1 ? 0 : r100(AVG(stageOf(L)) / 0.7667 * [1, 0.5, 0.8][gradeOf(L)]));
   const cum = (L) => { let s = 0; for (let i = 2; i <= L; i++) s += cost(i); return s; };
   const baseSlots = (s) => s + 2;
   const on = () => { if (root.EB_AQ2_ON === false) return false; try { const t = localStorage.getItem('eb_aq2test'); if (t !== null) return JSON.parse(t) === true; } catch (e) { /* 무시 */ } return root.EB_AQ2_ON === true; };
@@ -48,8 +55,8 @@
   }
   function migrate(st) {
     const lv = Math.max(0, Math.min(4, st.lv | 0)), spent = OLD_SPENT[lv];
-    let L = 1; while (L < MIG_CAP && cum(L + 1) <= spent) L++;   // 옮기기는 항상 10단계까지
-    st.v2 = { L, guar: Math.max(OLD_CAP[lv], (st.tank || []).length), disc: spent - cum(L), decoBonus: 0, from: lv };
+    let L = 1; while (L < MIG_CAP && cumOld(L + 1) <= spent) L++;   // 옮기기는 항상 10단계까지, 옛 가격 기준
+    st.v2 = { L, guar: Math.max(OLD_CAP[lv], (st.tank || []).length), disc: spent - cumOld(L), decoBonus: 0, from: lv };
   }
   const slotsRaw = (st) => Math.max(baseSlots(stageOf(st.v2.L)), st.v2.guar);
   const slots = (st) => { const v = ensure(st); return v ? slotsRaw(st) : OLD_CAP[Math.max(0, Math.min(4, st.lv | 0))]; };
@@ -258,9 +265,14 @@
     const b = document.querySelector('[data-msub=bag]'); if (b) b.click();
     setTimeout(() => { const t = where === 'dex' ? (document.querySelector('.dexgrid, .dx') || null) : document.querySelector('[data-msub=bag]'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120);
   }
+  let upgrading = false;
   function upgrade(nx) {
     const { st, api } = ctx; if (!nx || nx.locked || !nx.okN) return;
-    if (!api.spendHearts(nx.pay)) { api.toast('하트가 ' + nx.pay + '개 필요해요', 1600); return; }
+    // 1.26 버그 수정: 업그레이드 버튼을 빠르게 여러 번 누르면 연출 중에 같은 업그레이드가 다시 실행돼 하트만 빠졌어요.
+    // 이제 연출 중이거나, 이미 올라간 레벨이거나, 처리 중이면 하트를 쓰지 않아요.
+    if (upgrading || (cur && cur.tr) || nx.L !== st.v2.L + 1) return;
+    upgrading = true; document.querySelectorAll('[data-aq2up]').forEach((b) => { b.disabled = true; });
+    if (!api.spendHearts(nx.pay)) { upgrading = false; document.querySelectorAll('[data-aq2up]').forEach((b) => { b.disabled = false; }); api.toast('하트가 ' + nx.pay + '개 필요해요', 1600); return; }
     const v = st.v2, from = cur.scene, o = opt();
     v.disc = Math.max(0, (v.disc || 0) - nx.price); v.L = nx.L; v.look = null;   // 새 레벨로 올리면 새 어항이 보여요
     if (nx.g === 2) v.decoBonus = (v.decoBonus || 0) + 1;
@@ -284,7 +296,7 @@
       f.type = 'lowpass'; f.frequency.value = 120; g.gain.setValueAtTime(0, A.currentTime); g.gain.linearRampToValueAtTime(0.18, A.currentTime + 1.2); g.gain.linearRampToValueAtTime(0, A.currentTime + 3.8);
       o.connect(f); f.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + 4); setTimeout(() => A.close(), 4300); } catch (e) { /* 무시 */ }
   }
-  function finishUp() { const tr = cur.tr; cur.tr = null; if (cur.revBig) { if (bigCur === cur.revBig) closeBig(); cur.revBig = null; } cur.scene = tr.b; const sk = document.querySelector('.aq2skip'); if (sk) sk.remove(); if (ctx) { ctx.api.toast(stageOf(ctx.st.v2.L) + '단계 ' + GRADE[gradeOf(ctx.st.v2.L)] + '!', 1600); setTimeout(() => ctx.rerender(), 50); } }
+  function finishUp() { upgrading = false; const tr = cur.tr; cur.tr = null; if (cur.revBig) { if (bigCur === cur.revBig) closeBig(); cur.revBig = null; } cur.scene = tr.b; const sk = document.querySelector('.aq2skip'); if (sk) sk.remove(); if (ctx) { ctx.api.toast(stageOf(ctx.st.v2.L) + '단계 ' + GRADE[gradeOf(ctx.st.v2.L)] + '!', 1600); setTimeout(() => ctx.rerender(), 50); } }
   function visitScene(box, v) {
     const L = +v.L; if (!(L >= 1 && L <= maxStage() * 3) || !Number.isInteger(L)) return null;
     const s = stageOf(L), g = gradeOf(L), key = tankKey(s), o = opt();

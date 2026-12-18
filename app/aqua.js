@@ -428,7 +428,9 @@
     }
     setTimeout(syncExtra, 2500);
     const feedReady = () => st.tank.length > 0 && Date.now() >= st.fed + FEED_COOL && !(st.hbDay === today() && st.hb >= DAY_CAP);
-    return { dexCard, onRec, stat: (i) => fst[i], feed, feedReady, onCatch, render, mini, animateIn, visit, onMail, share, cleanDeco, record: (i) => rec[i] || 0, pouchCount: () => st.pouch.length, tankList: () => st.tank.map((f) => [f.i, f.v || 0]) };
+    return { dexCard, onRec, stat: (i) => fst[i], feed, feedReady, onCatch, render, mini, animateIn, visit, onMail, share, cleanDeco, record: (i) => rec[i] || 0, pouchCount: () => st.pouch.length, tankList: () => st.tank.map((f) => [f.i, f.v || 0]),
+      room: () => Math.max(0, cap() - st.tank.length),   // 1.26: 물고기 가방에서 바로 어항에 넣기
+      putIn: (i) => { const n = st.tank.length; putFromBag(i); const ok = st.tank.length > n; if (ok) api.toast(nm(i) + '을(를) 어항에 넣었어요 · 남은 자리 ' + Math.max(0, cap() - st.tank.length) + '칸', 1800); return ok; } };
   }
   root.EB_AQUA = { init };
 })(window);
