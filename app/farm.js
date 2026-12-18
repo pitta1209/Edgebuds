@@ -41,7 +41,7 @@
   const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   const factor = (i, d) => 0.9 + hash(i + 101, d) * 0.2;
   // 1.24 작물 도감: 수확하거나 친구한테 사면 등록 (황금은 따로)
-  function colAdd(k, gold, bought) { st.col = st.col || {}; const c = st.col[k] || (st.col[k] = {}); const nw = !c.n || (gold && !c.g); c.n = 1; if (gold) c.g = 1; if (nw && bought && api.sysLog) api.sysLog('🧺 작물 도감 등록: ' + (gold ? '황금 ' : '') + (CROPS.find((x) => x[0] === k) || [0, k])[1] + ' (친구한테 삼)', true); }
+  // (1.26.2: colAdd는 텃밭 상태 st 를 써야 해서 init 안으로 옮겼어요)
   const sellPrice = (k, gold) => { const i = CROPS.findIndex((c) => c[0] === k); const td = root.EB_TODAY ? root.EB_TODAY() : {}; return Math.max(1, Math.round(CROPS[i][4] * factor(i, dayIdx()) * (gold ? 2 : 1) * (td.crop === k ? 2 : 1))); };
   const change = (k) => { const i = CROPS.findIndex((c) => c[0] === k), d = dayIdx(); return Math.round((factor(i, d) / factor(i, d - 1) - 1) * 1000) / 10; };
   const dur = (ms) => { if (ms <= 0) return '다 자랐어요'; const tm = Math.ceil(ms / M), h = Math.floor(tm / 60), m = tm % 60; return ((h ? h + '시간 ' : '') + (m ? m + '분' : '')).trim() + ' 남음'; };
@@ -50,6 +50,8 @@
     const { me, $, load, store, esc, sysLog } = api;
     const S = () => root.EB_SPRITES;
     let st = load('eb_farm', null) || {}; if (!st.plots) st.plots = {}; if (!st.water) st.water = 0; if (!st.inv) st.inv = {};
+    // 1.26.2 버그 수정: 이 함수가 init 밖에 있어서 수확할 때마다 오류가 나고, 밭이 비워지지 않아 누를 때마다 다시 수확됐어요
+    function colAdd(k, gold, bought) { st.col = st.col || {}; const c = st.col[k] || (st.col[k] = {}); const nw = !c.n || (gold && !c.g); c.n = 1; if (gold) c.g = 1; if (nw && bought && api.sysLog) api.sysLog('🧺 작물 도감 등록: ' + (gold ? '황금 ' : '') + (CROPS.find((x) => x[0] === k) || [0, k])[1] + ' (친구한테 삼)', true); }
     if (!st.col) { st.col = {}; Object.keys(st.inv).forEach((key) => { const g = key.startsWith('g:'), k = g ? key.slice(2) : key; const c = st.col[k] || (st.col[k] = {}); c.n = 1; if (g) c.g = 1; }); Object.entries(st.hv || {}).forEach(([k, v]) => { const c = st.col[k] || (st.col[k] = {}); c.n = 1; if (v.g) c.g = 1; }); }   // 1.24 작물 도감: 이미 가진 것부터 등록
     let wq = load('eb_waterq', { d: '', n: 0 }) || { d: '', n: 0 };
     const save = () => store('eb_farm', st);
