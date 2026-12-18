@@ -1713,6 +1713,17 @@
   if (window.EB_CHAMP) api.champ = window.EB_CHAMP.init(api);
   if (window.EB_DESK) api.desk = window.EB_DESK.init(api, eb, { tempQuiet: (v) => { if (v) { if (!quiet) { api._tq = true; setQuiet(true); } } else if (api._tq) { api._tq = false; setQuiet(false); } } });
   window.EB_DEBUG = { throwAt: (item) => { const o = Array.from(peers.values())[0] || me; animateThrow(o, me, item); }, meteor: () => playMeteor(me, me) };
+  // 1.26.1 선물 코드: 피터가 준 코드를 넣으면 기기마다 딱 한 번 하트 (rewards.js 의 해시와 맞춰봐요)
+  if ($('eGiftGo')) $('eGiftGo').addEventListener('click', async () => {
+    const code = String($('eGift').value || '').trim().toUpperCase(); if (!code) return;
+    try {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)); const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const g = (window.EB_GIFTS || []).find((x) => x && x.hash === hex); const got = load('eb_rewards', []) || [];
+      if (!g) { game.toast('맞지 않는 코드예요', 1600); return; }
+      if (got.includes(g.key)) { game.toast('이미 받은 선물이에요', 1600); return; }
+      if (!extras) return; got.push(g.key); store('eb_rewards', got); extras.addHearts(Math.min(100000, g.hearts | 0), g.why || '선물'); $('eGift').value = '';
+    } catch (e) { game.toast('지금은 코드를 확인할 수 없어요', 1600); }
+  });
   // 1.26 보상: 어항 업그레이드 버튼을 여러 번 누르면 하트만 빠지던 오류 보상 3000하트 (기기마다 한 번)
   setTimeout(() => { try { if (!load('eb_comp126', 0) && extras && load('eb_profile', null)) { store('eb_comp126', Date.now()); extras.addHearts(3000, '어항 업그레이드 오류 보상'); } } catch (e) {} }, 4000);
   if ($('eSaver')) { $('eSaver').value = window.EB_SAVER.mode(); $('eSaver').addEventListener('change', (e) => { window.EB_SAVER.set(e.target.value); game.toast(e.target.value === 'on' ? '절전 모드를 켰어요' : e.target.value === 'off' ? '절전 모드를 껐어요' : '배터리로 쓸 때만 절전해요', 1600); }); setTimeout(window.EB_SAVER.apply, 600); }
